@@ -547,6 +547,15 @@ var touch_id1 = -1;
 var touch_id2 = -1;
 var touch_zoom0;
 var touch_dst0;
+var touch_freq0;
+
+function touch_distance(t1, t2) {
+    return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+}
+
+function touch_middle(t1, t2) {
+    return (t1.clientX + t2.clientX) / 2;
+}
 
 function process_touch(evt) {
     var t0 = null;
@@ -574,7 +583,8 @@ function process_touch(evt) {
                                 // Initialize initial distance & zoom level
                                 var t1 = evt.touches[i];
                                 touch_zoom0 = zoom_level;
-                                touch_dst0  = Math.abs(t2.clientX - t1.clientX);
+                                touch_dst0  = touch_distance(t1, t2);
+                                touch_freq0 = zoom_offset_at(touch_middle(t1, t2));
                                 touch_id2   = t2.identifier;
                                 break;
                             }
@@ -627,13 +637,11 @@ function process_touch(evt) {
                 }
                 // If both fingers found...
                 if ((t1 != null) && (t2 != null)) {
-                    // Zoom by distance ratio
-                    var dst = Math.abs(t2.clientX - t1.clientX);
-                    if (dst >= touch_dst0) {
-                        zoom_set(touch_zoom0 + Math.round(dst / touch_dst0) - 1);
-                    } else {
-                        zoom_set(touch_zoom0 - Math.round(touch_dst0 / dst) + 1);
-                    }
+                    // Zoom by distance ratio, keeping frequency under fingers
+                    zoom_pinch(
+                        touch_zoom0, touch_distance(t1, t2) / touch_dst0,
+                        touch_freq0, touch_middle(t1, t2)
+                    );
                     // Cancel mouse movement
                     t0 = null;
                 }
@@ -840,6 +848,27 @@ function zoom_set(level) {
     var demodulator = UI.getDemodulator();
     zoom_center_rel = demodulator != null? demodulator.get_offset_frequency() : 0;
     zoom_center_where = 0.5 + (zoom_center_rel / bandwidth); //this is a kind of hack
+    resize_canvases(true);
+    mkscale();
+    bandplan.draw();
+    bookmarks.position();
+}
+
+// Get frequency offset at given screen position
+function zoom_offset_at(x) {
+    var width = waterfallWidth() * zoom_levels[zoom_level];
+    return ((x - zoom_offset_px) / width - 0.5) * bandwidth;
+}
+
+// Zoom from given level by given ratio, placing frequency offset at given
+// screen position
+function zoom_pinch(level, ratio, offset, x) {
+    if (zoom_levels.length < 2 || !(ratio > 0)) return;
+    // Zoom levels are logarithmic
+    level = Math.round(level + Math.log(ratio) / Math.log(zoom_levels[1]));
+    zoom_level = Math.min(zoom_levels.length - 1, Math.max(0, level));
+    zoom_center_rel = offset;
+    zoom_center_where = zoom_center_where_calc(x);
     resize_canvases(true);
     mkscale();
     bandplan.draw();
