@@ -1,0 +1,514 @@
+/*
+ * Phone layout for the map, files, settings, and other secondary pages,
+ * see lib/MobilePages.js
+ */
+
+body:not(.mobile-page) #openwebrx-mobile-home {
+    display: none;
+}
+
+body.mobile-page {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+/*
+ * Header
+ */
+
+body.mobile-page .webrx-top-container {
+    position: sticky;
+    top: 0;
+    flex: 0 0 auto;
+    background-image: none;
+    background-color: #333;
+    padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+
+body.mobile-page .webrx-top-logo,
+body.mobile-page .webrx-rx-avatar,
+body.mobile-page .webrx-rx-texts,
+body.mobile-page .openwebrx-description-container,
+body.mobile-page .openwebrx-rx-details-arrow,
+body.mobile-page #pstt {
+    display: none;
+}
+
+body.mobile-page .webrx-top-bar {
+    height: auto;
+    background: none;
+}
+
+body.mobile-page .openwebrx-main-buttons {
+    flex: 1;
+    padding: 0;
+}
+
+body.mobile-page .openwebrx-main-buttons a.button {
+    flex: 1 1 0;
+    box-sizing: border-box;
+    width: auto;
+    min-width: 0;
+    padding: 6px 0 5px;
+    border-bottom: 3px solid transparent;
+    font-size: 11px;
+}
+
+body.mobile-page .openwebrx-main-buttons a.button[aria-current] {
+    border-bottom-color: #FFFF50;
+    color: #FFFF50;
+}
+
+body.mobile-page .openwebrx-main-buttons .button svg {
+    height: 26px;
+    filter: none;
+}
+
+/*
+ * Common
+ */
+
+body.mobile-page .container {
+    max-width: none;
+}
+
+body.mobile-page h1 {
+    margin: 16px 0;
+    font-size: 24px;
+}
+
+body.mobile-page h3 {
+    font-size: 19px;
+}
+
+/* iOS zooms the page in when a smaller field gets focus */
+body.mobile-page .container input:not([type="checkbox"]):not([type="radio"]),
+body.mobile-page .container select,
+body.mobile-page .container textarea,
+body.mobile-page .container .input-group-text,
+body.mobile-page .login input {
+    font-size: 16px;
+}
+
+body.mobile-page .container input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+body.mobile-page .container select,
+body.mobile-page .container .btn {
+    min-height: 44px;
+}
+
+body.mobile-page .container a.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/*
+ * Map
+ */
+
+body.mobile-page:has(> .openwebrx-map) {
+    height: 100vh;
+    height: 100dvh;
+}
+
+body.mobile-page .openwebrx-map {
+    min-height: 0;
+}
+
+body.mobile-page .openwebrx-map .openwebrx-map-legend {
+    max-width: 260px;
+    font-size: 16px;
+}
+
+body.mobile-page #openwebrx-map-selectors {
+    max-height: calc(100vh - 190px);
+    max-height: calc(100dvh - 190px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+body.mobile-page #openwebrx-map-selectors h3 {
+    margin: 12px 0 6px !important;
+    font-size: 16px;
+}
+
+body.mobile-page #openwebrx-map-selectors select {
+    min-height: 44px;
+    font-size: 16px;
+}
+
+body.mobile-page #openwebrx-map-extralayers label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
+}
+
+body.mobile-page #openwebrx-map-extralayers input {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+}
+
+body.mobile-page .openwebrx-map-legend ul li {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+}
+
+body.mobile-page .openwebrx-map-legend li.square .feature {
+    line-height: 20px;
+}
+
+/* The clock opens and closes the legend */
+body.mobile-page #openwebrx-clock-utc {
+    margin: 0 !important;
+    padding: 12px 8px;
+    font-size: 16px;
+    white-space: nowrap;
+}
+
+body.mobile-page #openwebrx-clock-utc::before {
+    content: "\2630";
+    margin-right: 10px;
+}
+
+body.mobile-page .leaflet-popup-content {
+    max-width: calc(100vw - 90px);
+    max-height: 45vh;
+    overflow: auto;
+}
+
+body.mobile-page .leaflet-bar a {
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
+}
+
+body.mobile-page .leaflet-control-attribution {
+    max-width: calc(100vw - 20px);
+    font-size: 10px;
+}
+
+/*
+ * Files
+ */
+
+body.mobile-page .openwebrx-files,
+body.mobile-page .openwebrx-files tbody {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 12px;
+}
+
+body.mobile-page .openwebrx-files tbody {
+    grid-column: 1 / -1;
+}
+
+body.mobile-page .openwebrx-files tr {
+    display: contents;
+}
+
+body.mobile-page .openwebrx-files .file-tile {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: auto;
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid #666;
+    border-radius: 8px;
+}
+
+body.mobile-page .openwebrx-files .file-tile a {
+    flex: 1;
+}
+
+body.mobile-page .openwebrx-files img {
+    height: 110px;
+    object-fit: contain;
+}
+
+body.mobile-page .openwebrx-files .file-title {
+    margin: 8px 0;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+body.mobile-page .openwebrx-files .file-delete {
+    bottom: 0;
+    width: 100%;
+}
+
+body.mobile-page .openwebrx-files.empty::after {
+    content: "No files yet. Received pictures, messages, and recordings appear here.";
+    grid-column: 1 / -1;
+    padding: 30px 10px;
+    text-align: center;
+}
+
+/*
+ * Settings
+ */
+
+body.mobile-page .settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 10px;
+    margin: 0;
+}
+
+body.mobile-page .settings-grid > div {
+    max-width: none;
+    padding: 0;
+}
+
+body.mobile-page .settings-grid .btn {
+    height: 100%;
+    min-height: 64px;
+    padding: 10px;
+    font-size: 16px;
+}
+
+/* Labels go above their fields */
+body.mobile-page .form-group.row {
+    margin-left: 0;
+    margin-right: 0;
+}
+
+body.mobile-page .form-group.row > .col-3,
+body.mobile-page .form-group.row > .col-9 {
+    flex: 0 0 100%;
+    max-width: 100%;
+    padding-left: 0;
+    padding-right: 0;
+}
+
+body.mobile-page .form-group.row > .col-form-label {
+    padding-bottom: 4px;
+    font-size: 15px;
+    font-weight: bold;
+}
+
+body.mobile-page .form-group small {
+    font-size: 13px;
+}
+
+body.mobile-page .form-check {
+    min-height: 40px;
+    padding: 8px 0 8px 32px;
+}
+
+body.mobile-page .form-check-input {
+    width: 20px;
+    height: 20px;
+    margin-left: -32px;
+    margin-top: 1px;
+}
+
+body.mobile-page .tab-body {
+    padding: 0 12px;
+}
+
+body.mobile-page .tab-body .form-group {
+    padding-right: 0;
+}
+
+body.mobile-page .nav-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+body.mobile-page .nav-tabs .nav-link {
+    padding: 11px 14px;
+    white-space: nowrap;
+}
+
+body.mobile-page .matrix {
+    overflow-x: auto;
+}
+
+body.mobile-page .scheduler-static-time-inputs {
+    flex-wrap: wrap;
+}
+
+body.mobile-page .sdr-device-list .col-6 {
+    flex: 0 0 100%;
+    max-width: 100%;
+}
+
+body.mobile-page .device-log-messages {
+    max-height: 40vh;
+    font-size: 12px;
+}
+
+body.mobile-page .row > .map-input {
+    margin: 15px 0 0;
+}
+
+/* Buttons stay in reach at the bottom of the screen */
+body.mobile-page {
+    margin-bottom: 0;
+    padding-bottom: calc(80px + env(safe-area-inset-bottom));
+}
+
+body.mobile-page:has(> .openwebrx-map),
+body.mobile-page:has(> .login-container) {
+    padding-bottom: 0;
+}
+
+body.mobile-page .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    box-sizing: border-box;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+}
+
+/* Band profiles have more buttons, taking two rows */
+body.mobile-page:has(.buttons .move-up) {
+    padding-bottom: calc(150px + env(safe-area-inset-bottom));
+}
+
+body.mobile-page .buttons .btn {
+    flex: 1 1 0;
+    min-width: min-content;
+    padding: 6px 12px;
+    line-height: 1.25;
+}
+
+/*
+ * Bookmarks, one card each
+ */
+
+body.mobile-page .bookmarks {
+    margin-left: 0;
+    margin-right: 0;
+}
+
+body.mobile-page .bookmarks table,
+body.mobile-page .bookmarks tbody {
+    display: block;
+    width: 100%;
+}
+
+body.mobile-page .bookmarks tr:has(th) {
+    display: none;
+}
+
+body.mobile-page .bookmarks tr {
+    display: block;
+    margin-bottom: 12px;
+    padding: 6px 12px;
+    border: 1px solid #666;
+    border-radius: 8px;
+}
+
+body.mobile-page .bookmarks table tr td,
+body.mobile-page .bookmarks table tr td:last-child {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+body.mobile-page .bookmarks td[data-editor]::before {
+    flex: 0 0 105px;
+    color: #AAA;
+    font-size: 13px;
+    pointer-events: none;
+}
+
+body.mobile-page .bookmarks td[data-editor="name"]::before { content: "Name"; }
+body.mobile-page .bookmarks td[data-editor="frequency"]::before { content: "Frequency"; }
+body.mobile-page .bookmarks td[data-editor="modulation"]::before { content: "Modulation"; }
+body.mobile-page .bookmarks td[data-editor="underlying"]::before { content: "Underlying"; }
+body.mobile-page .bookmarks td[data-editor="description"]::before { content: "Description"; }
+body.mobile-page .bookmarks td[data-editor="scannable"]::before { content: "Scan"; }
+
+body.mobile-page .bookmarks td .btn,
+body.mobile-page .bookmarks td .btn-group {
+    flex: 1;
+}
+
+body.mobile-page .bookmarks td input[type="checkbox"] {
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+}
+
+body.mobile-page .openwebrx-bookmark-hint {
+    font-size: 0;
+}
+
+body.mobile-page .openwebrx-bookmark-hint::after {
+    content: "Tap a value to edit it.";
+    font-size: 15px;
+}
+
+/*
+ * Clients, services, feature report
+ */
+
+body.mobile-page .client-list,
+body.mobile-page .service-list {
+    display: block;
+    margin: 0;
+    overflow-x: auto;
+}
+
+body.mobile-page .container > .row > .form-control {
+    margin: 0 15px;
+}
+
+body.mobile-page table.features {
+    table-layout: fixed;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+body.mobile-page table.features th,
+body.mobile-page table.features td {
+    padding: 8px 6px;
+}
+
+body.mobile-page table.features th:first-child {
+    width: 32%;
+}
+
+body.mobile-page table.features th:last-child {
+    width: 52px;
+    font-size: 0;
+}
+
+body.mobile-page table.features td[style*="padding-left"] {
+    padding-left: 12px !important;
+}
+
+/*
+ * Login, usage policy
+ */
+
+body.mobile-page .login {
+    position: static;
+    box-sizing: border-box;
+    width: auto;
+    max-width: 500px;
+    margin: 20px auto;
+    border: 0;
+    box-shadow: none;
+    transform: none;
+}
+
+body.mobile-page > div[style*="20%"] {
+    margin: 20px !important;
+}

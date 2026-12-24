@@ -1,3 +1,4 @@
+<link rel="stylesheet" type="text/css" href="${document_root}static/css/mobile-pages.css" />
 <div class="webrx-top-container">
     <div class="webrx-top-bar">
         <a href="https://www.openwebrx.de/" target="_blank"><svg viewBox="0 0 591 100" class="webrx-top-logo"><title>Visit the OpenWebRX homepage</title><use xlink:href="${document_root}static/gfx/svg-defs.svg#top-logo"></use></svg></a>
@@ -7,6 +8,7 @@
             <div class="webrx-rx-desc">${receiver_location} | Loc: ${locator}, ASL: ${receiver_asl} m</div>
         </div>
         <section class="openwebrx-main-buttons">
+            <a class="button" id="openwebrx-mobile-home" href="${document_root}."><svg viewBox="0 -960 960 960"><use xlink:href="${document_root}static/gfx/svg-defs.svg#panel-receiver"></use></svg><br/>Receiver</a>
             <a class="button" href="${receiver_help}" target="openwebrx-help"><svg viewBox="0 -960 960 960"><use xlink:href="${document_root}static/gfx/svg-defs.svg#panel-help"></use></svg><br/>Help</a>
             <div class="button" data-toggle-panel="openwebrx-panel-status"><svg viewBox="0 -960 960 960"><use xlink:href="${document_root}static/gfx/svg-defs.svg#panel-status"></use></svg><br/>Status</div>
             <div class="button" data-toggle-panel="openwebrx-panel-log"><svg viewBox="0 -960 960 960"><use xlink:href="${document_root}static/gfx/svg-defs.svg#panel-log"></use></svg><br/><span id="openwebrx-chat-label">Chat</span></div>
@@ -35,3 +37,4 @@
         <svg class="up" viewBox="0 0 43 12"><use xlink:href="${document_root}static/gfx/svg-defs.svg#rx-details-arrow-up"></use></svg>
     </a>
 </div>
+<script src="${document_root}static/lib/MobilePages.js"></script>
