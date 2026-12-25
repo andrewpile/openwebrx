@@ -1491,22 +1491,37 @@ function update_dmr_timeslot_filtering() {
 // Start playing right away. Browsers may hold the sound back until the first
 // click, tap, or key press, so let any of those start it.
 function startAudio() {
-    if (audioEngine.isAllowed()) return;
+    // Like a video, play on an iPhone that is set to silent
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
 
-    var events = ['pointerup', 'touchend', 'click', 'keydown'];
-    var resume = function() { audioEngine.resume(); };
-    events.forEach(function(e) { document.addEventListener(e, resume, true); });
+    var context = audioEngine.audioContext;
+    if (!context) return;
 
-    // Do not flash the hint when the sound is about to start by itself
     var $hint = $('#openwebrx-sound-hint');
-    var timer = setTimeout(function() { $hint.show(); }, 1500);
-
-    audioEngine.onStart(function() {
+    var timer;
+    var update = function() {
         clearTimeout(timer);
-        $hint.hide();
-        events.forEach(function(e) { document.removeEventListener(e, resume, true); });
+        if (audioEngine.isAllowed()) {
+            $hint.hide();
+        } else {
+            // Do not flash the hint when the sound is about to start by itself
+            timer = setTimeout(function() { $hint.show(); }, 1500);
+        }
+    };
+    var resume = function() {
+        if (!audioEngine.isAllowed()) audioEngine.resume();
+    };
+
+    // Phones also stop the sound later, for calls or when switching apps
+    context.addEventListener('statechange', update);
+    ['pointerup', 'touchend', 'click', 'keydown'].forEach(function(e) {
+        document.addEventListener(e, resume, true);
+    });
+    document.addEventListener('visibilitychange', function() {
+        if (!document.hidden) resume();
     });
 
+    update();
     resume();
 }
 

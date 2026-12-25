@@ -1673,6 +1673,8 @@ dialog::backdrop {
 
 .openwebrx-bubble,
 #openwebrx-sound-hint {
+    position: fixed;
+    z-index: 1000;
     top: calc(100% - 96px);
     bottom: auto;
     left: 50%;
