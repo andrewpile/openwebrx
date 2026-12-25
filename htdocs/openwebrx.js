@@ -794,6 +794,20 @@ function zoom_set(level) {
     bookmarks.position();
 }
 
+// Move the view along when the tuned signal comes close to its edges
+function zoom_follow() {
+    var range = get_visible_freq_range();
+    if (!range) return;
+    var x = scale_px_from_freq(UI.getFrequency(), range) / waterfallWidth();
+    if (x >= 0.15 && x <= 0.85) return;
+    zoom_center_rel = UI.getFrequency() - center_freq;
+    zoom_center_where = Math.min(0.85, Math.max(0.15, x));
+    resize_canvases(true);
+    mkscale();
+    bandplan.draw();
+    bookmarks.position();
+}
+
 // Get frequency offset at given screen position
 function zoom_offset_at(x) {
     var width = waterfallWidth() * zoom_levels[zoom_level];
@@ -1421,6 +1435,7 @@ function openwebrx_init() {
     initProgressBars();
     Output.init();
     SignalTag.init();
+    TuningDial.init();
     SquelchLine.init();
     CommandMenu.init();
     Mobile.init();
@@ -1773,10 +1788,12 @@ function sdr_profile_changed() {
 function tuning_step_changed() {
     tuning_step = parseInt($('#openwebrx-tuning-step-listbox').val());
     SignalTag.updateStep();
+    TuningDial.draw();
 }
 
 function tuning_step_reset() {
     $('#openwebrx-tuning-step-listbox').val(tuning_step_default);
     tuning_step = tuning_step_default;
     SignalTag.updateStep();
+    TuningDial.draw();
 }

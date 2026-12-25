@@ -114,6 +114,7 @@ DemodulatorPanel.prototype.setMode = function(requestedModulation, underlyingMod
         var delta = self.demodulator.get_modulation() === 'cw'? UI.getCwOffset() : 0;
         self.tuneableFrequencyDisplay.setFrequency(self.center_freq + freq + delta);
         self.updateHash();
+        TuningDial.draw();
         SignalTag.open();
     };
     this.demodulator.on("frequencychange", updateFrequency);
@@ -350,11 +351,19 @@ DemodulatorPanel.prototype.validateInitialParams = function(params) {
     );
 };
 
+// Update the address once tuning settles. Browsers limit how often it may
+// change, and the back button should not go through every frequency.
 DemodulatorPanel.prototype.updateHash = function() {
+    var self = this;
+    clearTimeout(this.hashTimer);
+    this.hashTimer = setTimeout(function() { self.writeHash(); }, 300);
+};
+
+DemodulatorPanel.prototype.writeHash = function() {
     var demod = this.getDemodulator();
     if (!demod) return;
     var self = this;
-    window.location.hash = $.map({
+    history.replaceState(null, '', '#' + $.map({
         freq: demod.get_offset_frequency() + self.center_freq,
         mod: demod.get_modulation(),
         secondary_mod: demod.get_secondary_demod(),
@@ -367,7 +376,7 @@ DemodulatorPanel.prototype.updateHash = function() {
             return key + '=' + value;
     }).filter(function(v) {
         return !!v;
-    }).join(',');
+    }).join(','));
 };
 
 DemodulatorPanel.prototype.updateSquelch = function() {

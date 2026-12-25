@@ -481,6 +481,60 @@ b {
     outline: none;
 }
 
+.webrx-actual-freq .digit.turning {
+    background: var(--accent);
+    color: var(--ground);
+}
+
+/* Dial to tune by touch, see lib/FrequencyDisplay.js */
+.openwebrx-dial {
+    position: relative;
+    display: none;
+    height: 44px;
+    border-top: 1px solid var(--line);
+    cursor: ew-resize;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+/* Marks are 10px apart, and the tuned one is in the middle */
+.openwebrx-dial::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(to right, transparent 49px, var(--text) 49px 51px, transparent 51px),
+        linear-gradient(to right, transparent 4px, var(--muted) 4px 5px, transparent 5px);
+    background-size: 100px 24px, 10px 12px;
+    background-position: calc(50% + var(--turn, 0px)) 10px, calc(50% + var(--turn, 0px)) 16px;
+    background-repeat: repeat-x;
+    mask-image: linear-gradient(to right, transparent, #000 25% 75%, transparent);
+}
+
+.openwebrx-dial::after {
+    content: '';
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: calc(50% - 1.5px);
+    width: 3px;
+    background: var(--accent);
+}
+
+@media (any-pointer: coarse) {
+    .openwebrx-dial {
+        display: block;
+    }
+
+    .webrx-actual-freq {
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+}
+
 .openwebrx-tag-level {
     display: flex;
     align-items: center;

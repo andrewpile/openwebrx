@@ -27,3 +27,7 @@ _Avoid_: Threshold
 **Palette**:
 One set of colors for the whole page, waterfall included. A listener picks it, and it stays on their device.
 _Avoid_: Theme, skin
+
+**Tuning dial**:
+The row of marks on the signal tag that a listener swipes to change the frequency, one tuning step per mark.
+_Avoid_: Slider, wheel

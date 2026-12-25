@@ -88,6 +88,14 @@ TuneableFrequencyDisplay.prototype.setupElements = function() {
     this.element.append(this.inputGroup);
 };
 
+// Add given number of units to one of the digits.
+TuneableFrequencyDisplay.prototype.changeDigit = function($digit, units) {
+    var index = this.digitContainer.find('.digit').index($digit);
+    if (index < 0) return;
+    var unit = 10 ** (Math.floor(Math.max(this.exponent, Math.log10(this.frequency))) - index);
+    this.element.trigger('frequencychange', this.frequency + units * unit);
+};
+
 TuneableFrequencyDisplay.prototype.setupEvents = function() {
     var me = this;
 
@@ -95,14 +103,7 @@ TuneableFrequencyDisplay.prototype.setupEvents = function() {
         e.preventDefault();
         e.stopPropagation();
 
-        var index = me.digitContainer.find('.digit').index(e.target);
-        if (index < 0) return;
-
-        var delta = 10 ** (Math.floor(Math.max(me.exponent, Math.log10(me.frequency))) - index);
-        if (e.originalEvent.deltaY > 0) delta *= -1;
-        var newFrequency = me.frequency + delta;
-
-        me.element.trigger('frequencychange', newFrequency);
+        me.changeDigit($(e.target), e.originalEvent.deltaY > 0? -1 : 1);
     });
 
     var submit = function(){
@@ -186,3 +187,160 @@ $.fn.tuneableFrequencyDisplay = function() {
     }
     return this.data('frequencyDisplay');
 }
+
+//
+// Tuning by touch
+//
+// Swiping the dial or the frequency sideways turns the dial, one tuning step
+// per mark, and a flick keeps it turning. Swiping a digit up or down changes
+// that digit only.
+//
+
+function TuningDial() {}
+
+TuningDial.stepWidth = 10;    // pixels per tuning step, as in css/signal.css
+TuningDial.digitHeight = 24;  // pixels per unit of a digit
+TuningDial.minDelta = 8;      // pixels before a touch becomes a swipe
+TuningDial.turned = 0;        // pixels turned since the last full step
+
+TuningDial.init = function() {
+    var me = this;
+    this.$dial = $('.openwebrx-dial');
+    this.$freq = $('.webrx-actual-freq');
+
+    // Touching anything stops the dial
+    document.addEventListener('pointerdown', function() { me.stop(); }, true);
+
+    this.$dial.add(this.$freq).on('pointerdown', function(e) {
+        me.start(this, e.originalEvent);
+    }).on('pointermove', function(e) {
+        me.move(this, e.originalEvent);
+    }).on('pointerup pointercancel', function(e) {
+        me.end(e.originalEvent);
+    });
+
+    // A swipe over the frequency must not start typing
+    this.$freq[0].addEventListener('click', function(e) {
+        if (!me.swiped) return;
+        me.swiped = false;
+        e.preventDefault();
+        e.stopPropagation();
+    }, true);
+    this.draw();
+};
+
+TuningDial.start = function(el, e) {
+    this.swiped = false;
+    if (this.drag || !e.isPrimary || e.button !== 0) return;
+    // A mouse clicks the frequency to type, and has a wheel for its digits
+    if (el === this.$freq[0] && (e.pointerType === 'mouse' || $(e.target).closest('.input-group').length)) return;
+    this.drag = {
+        id: e.pointerId, x: e.clientX, y: e.clientY,
+        lastX: e.clientX, lastY: e.clientY, speed: 0, time: e.timeStamp,
+        $digit: $(e.target).closest('.digit')
+    };
+};
+
+TuningDial.move = function(el, e) {
+    var drag = this.drag;
+    if (!drag || drag.id !== e.pointerId) return;
+
+    if (!drag.axis) {
+        var dx = Math.abs(e.clientX - drag.x);
+        var dy = Math.abs(e.clientY - drag.y);
+        if (Math.max(dx, dy) < this.minDelta) return;
+        drag.axis = dy > dx && drag.$digit.length? 'digit' : 'dial';
+        drag.lastX = e.clientX;
+        drag.lastY = e.clientY;
+        drag.time = e.timeStamp;
+        this.swiped = true;
+        el.setPointerCapture(e.pointerId);
+        UI.toggleScanner(false);
+        if (drag.axis === 'digit') drag.$digit.addClass('turning');
+        return;
+    }
+
+    if (drag.axis === 'digit') {
+        var units = Math.trunc((drag.lastY - e.clientY) / this.digitHeight);
+        if (!units) return;
+        drag.lastY -= units * this.digitHeight;
+        this.$freq.frequencyDisplay().changeDigit(drag.$digit, units);
+        zoom_follow();
+        return;
+    }
+
+    // The marks follow the finger, so higher frequencies come from the right
+    var moved = drag.lastX - e.clientX;
+    var elapsed = Math.max(1, e.timeStamp - drag.time);
+    // Smooth out uneven events
+    var weight = Math.min(1, elapsed / 50);
+    drag.speed = drag.speed * (1 - weight) + moved / elapsed * weight;
+    drag.lastX = e.clientX;
+    drag.time = e.timeStamp;
+    this.turn(moved);
+};
+
+TuningDial.end = function(e) {
+    var drag = this.drag;
+    if (!drag || drag.id !== e.pointerId) return;
+    this.drag = null;
+    drag.$digit.removeClass('turning');
+    if (drag.axis !== 'dial') return;
+
+    // A finger that rests before it lifts does not flick
+    var flick = e.type === 'pointerup' && e.timeStamp - drag.time < 60 && Math.abs(drag.speed) > 0.3;
+    if (flick) this.spin(drag.speed); else this.settle();
+};
+
+// Turn by given pixels. Returns false at the end of the band.
+TuningDial.turn = function(pixels) {
+    this.turned += pixels;
+    var steps = Math.trunc(this.turned / this.stepWidth);
+    if (steps) {
+        this.turned -= steps * this.stepWidth;
+        var before = UI.getFrequency();
+        tuneBySteps(steps);
+        if (UI.getFrequency() === before) {
+            this.settle();
+            return false;
+        }
+        zoom_follow();
+    }
+    this.draw();
+    return true;
+};
+
+// Keep turning, slower and slower. Speed is in pixels per millisecond.
+TuningDial.spin = function(speed) {
+    var me = this;
+    var last = performance.now();
+    var frame = function(now) {
+        var elapsed = Math.max(0, Math.min(100, now - last));
+        last = now;
+        speed *= Math.exp(-elapsed / 325);
+        if (Math.abs(speed) < 0.03) return me.settle();
+        if (me.turn(speed * elapsed)) me.frame = requestAnimationFrame(frame);
+    };
+    this.frame = requestAnimationFrame(frame);
+};
+
+TuningDial.stop = function() {
+    if (!this.frame) return;
+    cancelAnimationFrame(this.frame);
+    this.settle();
+};
+
+// Rest on the tuned mark
+TuningDial.settle = function() {
+    this.frame = null;
+    this.turned = 0;
+    this.draw();
+};
+
+TuningDial.draw = function() {
+    if (!this.$dial) return;
+    var step = tuning_step > 0? tuning_step : 1;
+    // Every tenth mark is taller
+    var mark = (UI.getFrequency() / step) % 10;
+    this.$dial.css('--turn', -(mark * this.stepWidth + this.turned) + 'px');
+};
