@@ -1266,6 +1266,15 @@ function open_websocket() {
         ws.close();
     };
     ws.onerror = on_ws_error;
+
+    // Start over if nothing happens, as browsers may wait forever
+    var socket = ws;
+    setTimeout(function() {
+        if (socket !== ws || socket.readyState !== WebSocket.CONNECTING) return;
+        socket.onclose = socket.onerror = null;
+        socket.close();
+        open_websocket();
+    }, 5000);
 }
 
 var canvas_context;
@@ -1415,7 +1424,8 @@ function openwebrx_init() {
     SquelchLine.init();
     CommandMenu.init();
     Mobile.init();
-    open_websocket();
+    // Safari never connects a socket that is opened while the page still loads
+    setTimeout(open_websocket, 0);
     secondary_demod_init();
     digimodes_init();
     initSpectrum();
