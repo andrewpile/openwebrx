@@ -19,7 +19,7 @@ Header.prototype.setDetails = function(details) {
     title.html(details['receiver_name']);
 
     // If receiver name has readable text, use it for window title
-    var titleText = title.prop('textContent');
+    var titleText = $('<span></span>').html(details['receiver_name']).text();
     if (titleText.length>0) document.title = 'OpenWebRX+ | ' + titleText;
 
     // Set the rest of details

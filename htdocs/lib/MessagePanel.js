@@ -341,9 +341,6 @@ PageMessagePanel.prototype.render = function() {
 };
 
 PageMessagePanel.prototype.pushMessage = function(msg) {
-    // Get color from the message, default to white
-    var color = msg.hasOwnProperty('color')? msg.color : '#FFF';
-
     // Get channel from the message (FLEX only)
     var channel = msg.hasOwnProperty('channel')? '/' + msg.channel : '';
 
@@ -356,7 +353,7 @@ PageMessagePanel.prototype.pushMessage = function(msg) {
             '<td class="mode">' + msg.mode + msg.baud + channel + '</td>' +
             '<td class="timestamp" style="text-align:right;">' + Utils.HHMMSS(msg.timestamp) + '</td>' +
         '</tr>'
-    ).css('background-color', color).css('color', '#000'));
+    ).addClass('head').css('--sender', msg.color || ''));
 
     // Append message body (text)
     if (msg.hasOwnProperty('message')) {
@@ -405,8 +402,6 @@ HfdlMessagePanel.prototype.render = function() {
 };
 
 HfdlMessagePanel.prototype.pushMessage = function(msg) {
-    var bcolor = msg.color?  msg.color : '#000';
-    var fcolor = msg.color?  '#000' : '#FFF';
     var data   = msg.type?   msg.type : '';
 
     // Only linkify ICAO-compliant flight IDs
@@ -460,7 +455,7 @@ HfdlMessagePanel.prototype.pushMessage = function(msg) {
             '<td class="aircraft">' + aircraft + '</td>' +
             '<td class="data" style="text-align:left;">' + data + '</td>' +
         '</tr>'
-    ).css('background-color', bcolor).css('color', fcolor));
+    ).addClass('head').css('--sender', msg.color || ''));
 
     // Append messsage if present
     if (msg.message) {
@@ -514,7 +509,6 @@ AdsbMessagePanel.prototype.pushMessage = function(msg) {
 
     // Create new table body
     var body = '';
-    var odd = false;
     msg.aircraft.forEach(entry => {
         // Signal strength
         var rssi = entry.rssi? entry.rssi + '&nbsp;dB' : '';
@@ -567,7 +561,7 @@ AdsbMessagePanel.prototype.pushMessage = function(msg) {
             if (id) distance = Utils.linkToMap(id, distance);
         }
 
-        body += '<tr style="background-color:' + (odd? '#E0FFE0':'#FFFFFF') + ';">'
+        body += '<tr>'
             + '<td class="flight">'   + flight   + '</td>'
             + '<td class="aircraft">' + aircraft + '</td>'
             + '<td class="squawk">'   + squawk   + '</td>'
@@ -576,7 +570,6 @@ AdsbMessagePanel.prototype.pushMessage = function(msg) {
             + '<td class="speed">'    + speed    + '</td>'
             + '<td class="rssi">'     + rssi     + '</td>'
             + '</tr>\n';
-        odd = !odd;
     });
 
     // Assign new table body
@@ -616,8 +609,6 @@ DscMessagePanel.prototype.render = function() {
 };
 
 DscMessagePanel.prototype.pushMessage = function(msg) {
-    var bcolor = msg.color? msg.color : '#000';
-    var fcolor = msg.color? '#000' : '#FFF';
     var src    = msg.src? Utils.linkifyVessel(msg.src) : '';
     var dst    = msg.dst? Utils.linkifyVessel(msg.dst) : '';
     var data   = (
@@ -661,7 +652,7 @@ DscMessagePanel.prototype.pushMessage = function(msg) {
             '<td class="dst">' + dst + '</td>' +
             '<td class="data" style="text-align:left;">' + data + '</td>' +
         '</tr>'
-    ).css('background-color', bcolor).css('color', fcolor));
+    ).addClass('head').css('--sender', msg.color || ''));
 
     // Append messsage if present
     if (message) {
@@ -717,11 +708,10 @@ IsmMessagePanel.prototype.formatAttr = function(msg, key) {
 };
 
 IsmMessagePanel.prototype.pushMessage = function(msg) {
-    // Get basic information, assume white color if missing
+    // Get basic information
     var address = msg.id || '???';
     var device  = msg.model || '';
     var tstamp  = msg.timestamp? Utils.HHMMSS(msg.timestamp) : '';
-    var color   = msg.color || '#FFF';
 
     // Append message header (address, time, etc)
     var $b = $(this.el).find('tbody');
@@ -731,7 +721,7 @@ IsmMessagePanel.prototype.pushMessage = function(msg) {
             '<td class="device">' + Utils.htmlEscape(device) + '</td>' +
             '<td class="timestamp" style="text-align:right;" colspan="2">' + tstamp + '</td>' +
         '</tr>'
-    ).css('background-color', color).css('color', '#000'));
+    ).addClass('head').css('--sender', msg.color || ''));
 
     // Append attributes in pairs, skip basic information
     var last = null;
@@ -1136,8 +1126,6 @@ MeshtasticMessagePanel.prototype.formatAttr = function(data, key, prefix = '') {
 };
 
 MeshtasticMessagePanel.prototype.pushMessage = function(msg) {
-    var bcolor = msg.color? msg.color : '#000';
-    var fcolor = msg.color? '#000' : '#FFF';
     var tstamp = msg.timestamp? Utils.HHMMSS(msg.timestamp) : '';
     var text   = Utils.htmlEscape(msg.type || msg.longName || msg.comment || '');
     var id     = this.makeAddr(msg.src);
@@ -1154,7 +1142,7 @@ MeshtasticMessagePanel.prototype.pushMessage = function(msg) {
             '<td class="dst">' + dst + '</td>' +
             '<td class="data" style="text-align:left;">' + text + '</td>' +
         '</tr>'
-    ).css('background-color', bcolor).css('color', fcolor));
+    ).addClass('head').css('--sender', msg.color || ''));
 
     // Append message
     if (msg.message) {

@@ -5,52 +5,24 @@
 function UI() {}
 
 // We start with these values
-UI.theme = 'default';
-UI.theme0 = 'default';
 UI.wfTheme = null;
-UI.frame = false;
-UI.opacity = 100;
 UI.volume = -1;
 UI.volumeMuted = -1;
 UI.nrThreshold = -20;
 UI.nrEnabled = false;
 UI.wheelSwap = false;
-UI.spectrum = false;
 UI.bandplan = false;
 UI.cwOffset = null;
-UI.opacityBump = false;
-UI.opBumped = null;
-
-// Foldable UI sections and their initial states
-UI.sections = {
-    'modes'   : true,
-    'controls': true,
-    'settings': false,
-    'display' : true
-};
+UI.canRecord = true;
 
 // Load UI settings from local storage.
 UI.loadSettings = function() {
-    this.setTheme(LS.has('ui_theme')? LS.loadStr('ui_theme') : this.theme0);
-    this.setOpacity(LS.has('ui_opacity')? LS.loadInt('ui_opacity') : 100);
-    this.toggleOpacity(LS.has('ui_opacityBump')? LS.loadBool('ui_opacityBump') : false);
-    this.toggleCrossFreq(LS.has('ui_crossfreq')? LS.loadBool('ui_crossfreq') : false);
-    this.toggleFrame(LS.has('ui_frame')? LS.loadBool('ui_frame') : false);
+    this.toggleCrossFreq(LS.has('ui_crossfreq')? LS.loadBool('ui_crossfreq') : true);
     this.toggleWheelSwap(LS.has('ui_wheel')? LS.loadBool('ui_wheel') : false);
-    this.toggleSpectrum(LS.has('ui_spectrum')? LS.loadBool('ui_spectrum') : false);
     this.toggleBandplan(LS.has('ui_bandplan')? LS.loadBool('ui_bandplan') : false);
-    this.setWfTheme(LS.has('wf_theme')? LS.loadStr('wf_theme') : 'default');
+    this.setWfTheme(LS.has('ui_waterfall')? LS.loadStr('ui_waterfall') : 'palette');
     this.setNR(LS.has('nr_threshold')? LS.loadInt('nr_threshold') : 0);
     this.toggleNR(LS.has('nr_enabled')? LS.loadBool('nr_enabled') : false);
-
-    // Toggle UI sections
-    for (section in this.sections) {
-        var id = 'openwebrx-section-' + section;
-        var el = document.getElementById(id);
-        if (el) this.toggleSection(el,
-            LS.has(id)? LS.loadBool(id) : this.sections[section]
-        );
-    }
 };
 
 // Load audio settings from local storage.
@@ -224,7 +196,8 @@ UI.setVolume = function(x) {
     if (this.volume != x) {
         this.volume = x;
         LS.save('volume', x);
-        $('#openwebrx-panel-volume').val(x)
+        $('#openwebrx-panel-volume').val(x)[0].style.setProperty('--at', x / 1.5 + '%');
+        $('#openwebrx-volume-value').text(x);
         if (audioEngine) {
             // Map 0-150 to -55..+5db gain
             gain = x > 0? Math.pow(10, ((x / 2.5) - 55) / 20) : 0;
@@ -262,20 +235,28 @@ UI.toggleMute = function(on) {
 // Bandpass Controls
 //
 
-// Clear saved bandpasses
+// Clear saved bandpasses of all modes
 UI.resetAllBandpasses = function() {
+    Modes.getModes().forEach(function(mode) {
+        LS.delete('bp-' + mode.modulation);
+    });
+    this.resetBandpass();
+};
+
+// Go back to the default bandpass of the current mode
+UI.resetBandpass = function() {
+    var demod = this.getDemodulator();
+    if (!demod) return;
+
     // Get current frequency
     var freq = this.getFrequency();
 
-    // Delete all saved bandpass data
-    Modes.getModes().forEach(function(mode, i) {
-        LS.delete('bp-' + mode.modulation);
-    });
-
     // Reset current bandpass to default
+    LS.delete('bp-' + demod.get_modulation());
     var mode = Modes.findByModulation(this.getModulation());
+    if (mode && !mode.bandpass) mode = Modes.findByModulation(demod.get_modulation());
     var bp = mode? mode.bandpass : null;
-    if (bp) this.getDemodulator().setBandpass(bp);
+    if (bp) demod.setBandpass(bp);
 
     // Clear cached CW offset
     this.cwOffset = null;
@@ -319,6 +300,7 @@ UI.setNR = function(x) {
         this.nrThreshold = x;
         LS.save('nr_threshold', x);
         $('#openwebrx-panel-nr').attr('title', 'Noise reduction level (' + x + ' dB)').val(x);
+        SignalTag.updateNoise();
         this.updateNR();
     }
 };
@@ -332,6 +314,7 @@ UI.toggleNR = function(on) {
 
     LS.save('nr_enabled', this.nrEnabled);
     $nrPanel.prop('disabled', !this.nrEnabled);
+    SignalTag.updateNoise();
     this.updateNR();
 }
 
@@ -356,13 +339,13 @@ UI.toggleRecording = function(on) {
 
     var $recButton = $('.openwebrx-record-button');
 
-    if ($recButton.is(':visible')) {
+    if (this.canRecord) {
         if (audioEngine.recording && (toggle || !on)) {
             audioEngine.stopRecording();
-            $recButton.css('animation-name', '');
+            $recButton.removeClass('recording').attr('aria-pressed', false);
         } else if (toggle || on) {
             audioEngine.startRecording();
-            $recButton.css('animation-name', 'openwebrx-record-animation');
+            $recButton.addClass('recording').attr('aria-pressed', true);
         }
     }
 };
@@ -384,47 +367,12 @@ UI.toggleScanner = function(on) {
     // Get current scanner state
     on = scanner.isRunning();
 
-    // Update UI elements
-    var $scanButton = $('.openwebrx-squelch-auto');
-    $scanButton.css('animation-name', on? 'openwebrx-scan-animation' : '');
-    if (on) {
-        $scanButton.addClass('highlighted');
-    } else {
-        $scanButton.removeClass('highlighted');
-    }
+    $('.openwebrx-scan-button').attr('aria-pressed', on);
 };
 
 //
 // Look & Feel Controls
 //
-
-UI.toggleSection = function(el, on) {
-    // If no argument given, toggle section
-    var toggle = typeof(on) === 'undefined';
-
-    var next_el = el.nextElementSibling;
-    if (next_el) {
-        if ((next_el.classList.contains('closed')) && (toggle || on)) {
-            el.innerHTML = el.innerHTML.replace('\u25B4', '\u25BE');
-            next_el.classList.remove('closed');
-            LS.save(el.id, true);
-        } else if (toggle || !on) {
-            el.innerHTML = el.innerHTML.replace('\u25BE', '\u25B4');
-            next_el.classList.add('closed');
-            LS.save(el.id, false);
-        }
-    }
-};
-
-// Show or hide spectrum display
-UI.toggleSpectrum = function(on) {
-    // If no argument given, toggle spectrum
-    if (typeof(on) === 'undefined') on = !this.spectrum;
-
-    this.spectrum = on;
-    LS.save('ui_spectrum', on);
-    if (spectrum) spectrum.toggle(on);
-};
 
 // Show or hide bandplan display
 UI.toggleBandplan = function(on) {
@@ -434,28 +382,8 @@ UI.toggleBandplan = function(on) {
     if (this.bandplan != on) {
         this.bandplan = on;
         LS.save('ui_bandplan', on);
-        $('#openwebrx-bandplan-checkbox').attr('checked', on);
+        $('#openwebrx-bandplan-checkbox').prop('checked', on);
         if (bandplan) bandplan.toggle(on);
-    }
-};
-
-// Show or hide frame around receiver and other panels.
-UI.toggleFrame = function(on) {
-    // If no argument given, toggle frame
-    if (typeof(on) === 'undefined') on = !this.frame;
-
-    if (this.frame != on) {
-        this.frame = on;
-        LS.save('ui_frame', on);
-        $('#openwebrx-frame-checkbox').attr('checked', on);
-
-        var border = on ? '2px solid white' : '2px solid transparent';
-        $('#openwebrx-panel-receiver').css( 'border', border);
-        $('#openwebrx-dialog-bookmark').css('border', border);
-        $('#openwebrx-dialog-search-bookmarks').css('border', border);
-//        $('#openwebrx-digimode-canvas-container').css('border', border);
-//        $('.openwebrx-message-panel').css('border', border);
-//        $('.openwebrx-plugin-window').css('border', border);
     }
 };
 
@@ -469,7 +397,7 @@ UI.toggleCrossFreq = function(on) {
 
     // If setting changed...
     if (($freq.length > 0) != on) {
-        $('#openwebrx-crossfreq-checkbox').attr('checked', on);
+        $('#openwebrx-crossfreq-checkbox').prop('checked', on);
         LS.save('ui_crossfreq', on);
 
         // Remove crosshair display when disabling
@@ -485,10 +413,13 @@ UI.toggleCrossFreq = function(on) {
                 if (!e.buttons) {
                     var x = get_relative_x(e) / canvas_container.clientWidth;
                     x = center_freq + (bandwidth * x) - (bandwidth / 2);
-                    $freq.text(Utils.printFreq(Math.round(x)));
+                    // Same look as the tuned frequency: 14.250.00
+                    $freq.text(x >= 1000000?
+                        (x / 1000000).toFixed(5).replace(/(\.\d{3})/, '$1.') + ' MHz' :
+                        (x / 1000).toFixed(2) + ' kHz');
                     $freq.show();
                     $freq.css({
-                        'left': (e.pageX + 5) + 'px',
+                        'left': Math.min(e.pageX + 12, window.innerWidth - $freq.outerWidth()) + 'px',
                         'top': (e.pageY + 5) + 'px'
                     });
                 }
@@ -510,108 +441,27 @@ UI.toggleWheelSwap = function(on) {
     if (this.wheelSwap != on) {
         this.wheelSwap = on;
         LS.save('ui_wheel', on);
-        $('#openwebrx-wheel-checkbox').attr('checked', on);
-    }
-};
-
-// Set user interface opacity in 10..100% range.
-UI.setOpacity = function(x) {
-    // Limit opacity to 10..100% range
-    x = x<10? 10 : x>100? 100 : x;
-
-    if (this.opacity != x) {
-        this.opacity = x;
-        LS.save('ui_opacity', x);
-        $('.openwebrx-panel, .openwebrx-plugin-window').css('opacity', x / 100);
-        $('#openwebrx-opacity-slider')
-            .attr('title', 'Opacity (' + Math.round(x) + '%)')
-            .val(x);
-    }
-};
-
-// Set temporary user interface 100% opacity bump.
-UI.toggleOpacity = function(on) {
-    if (typeof(on) === 'undefined') on = !this.opacityBump;
-
-    if (this.opacityBump != on) {
-        this.opacityBump = on;
-        LS.save('ui_opacityBump', on);
-        var $bumpButton = $('.openwebrx-opacity-button');
-        if (on) {
-            $bumpButton.addClass('bumped');
-            this.bumpOpacity();
-        } else {
-            $bumpButton.removeClass('bumped');
-            $('.openwebrx-panel').css('opacity', this.opacity / 100);
-        }
-    }
-};
-
-// Bump user interface opacity to 100%, for a while.
-UI.bumpOpacity = function() {
-    if (this.opacityBump && this.opBumped === null && this.opacity < 100) {
-        // Bump opacity to 100%
-        $('.openwebrx-panel, .openwebrx-plugin-window').css('opacity', 1);
-        // Return back to transparency after a while
-        this.opBumped = setTimeout(function(that) {
-            $('.openwebrx-panel, .openwebrx-plugin-window').css('opacity', that.opacity / 100);
-            that.opBumped = null;
-        }, 3000, this);
-    }
-};
-
-// Set initial user interface theme.
-UI.setDefaultTheme = function(theme) {
-    this.theme0 = theme;
-};
-
-// Set user interface theme.
-UI.setTheme = function(theme) {
-    // Do not set twice
-    if (this.theme === theme) return;
-
-    // Save current theme name
-    this.theme = theme;
-    LS.save('ui_theme', theme);
-
-    // Set selector
-    var lb = $('#openwebrx-themes-listbox');
-    lb.val(theme);
-
-    // Use the initial theme if not provided with one
-    if (!theme) theme = this.theme0;
-
-    // Remove existing theme
-    var opts = lb[0].options;
-    for(j=0 ; j<opts.length ; j++) {
-        $('body').removeClass('theme-' + opts[j].value);
-    }
-    $('body').removeClass('has-theme');
-
-    // Apply new theme
-    if (theme && (theme != '') && (theme != 'default')) {
-        $('body').addClass('theme-' + theme);
-        $('body').addClass('has-theme');
+        $('#openwebrx-wheel-checkbox').prop('checked', on);
     }
 };
 
 // Set waterfall color theme.
 UI.setWfTheme = function(theme) {
     // Theme name must be valid
-    if (!(theme in this.wfThemes)) return;
+    if (theme !== 'palette' && !(theme in this.wfThemes)) return;
 
     // Do not set twice
     if (this.wfTheme === theme) return;
 
     // Save current theme name
     this.wfTheme = theme;
-    LS.save('wf_theme', theme);
+    LS.save('ui_waterfall', theme);
 
     // Set selector
     $('#openwebrx-wf-themes-listbox').val(theme);
 
     // Set new colors in the waterfall
-    Waterfall.setTheme(this.wfThemes[theme]);
+    Waterfall.setTheme(theme === 'palette'? Palette.color('waterfall') : this.wfThemes[theme]);
 };
 
 // Set default waterfall color theme.

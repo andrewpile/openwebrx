@@ -52,9 +52,9 @@ Envelope.prototype.draw = function(visible_range){
     // (beginning, ending and the line showing the offset frequency).
     var env_bounding_line_w = 5;   //
     var env_att_w = 5;             //     _______   ___env_h2 in px   ___|_____
-    var env_h1 = 17;               //   _/|      \_ ___env_h1 in px _/   |_    \_
-    var env_h2 = 5;                //   |||env_att_line_w                |_env_lineplus
-    var env_lineplus = 1;          //   ||env_bounding_line_w
+    var env_h1 = 34;               //   _/|      \_ ___env_h1 in px _/   |_    \_
+    var env_h2 = 23;               //   |||env_att_line_w                |_env_lineplus
+                                   //   ||env_bounding_line_w
     var env_line_click_area = 6;
     //range=get_visible_freq_range();
 
@@ -85,7 +85,7 @@ Envelope.prototype.draw = function(visible_range){
     from_px -= (env_att_w + env_bounding_line_w);
     to_px += (env_att_w + env_bounding_line_w);
     // do drawing:
-    var color = this.color || '#ffff00'; // yellow
+    var color = Palette.color('accent');
     scale_ctx.strokeStyle = color;
     scale_ctx.fillStyle = color;
     var drag_ranges = {envelope_on_screen: false, line_on_screen: false};
@@ -108,23 +108,25 @@ Envelope.prototype.draw = function(visible_range){
         scale_ctx.lineTo(to_px - env_bounding_line_w - env_att_w, env_h2);
         scale_ctx.lineTo(to_px - env_bounding_line_w, env_h1);
         scale_ctx.lineTo(to_px, env_h1);
-        scale_ctx.lineWidth = 3;
+        scale_ctx.lineWidth = 2;
         scale_ctx.globalAlpha = 0.3;
         scale_ctx.fill();
         scale_ctx.globalAlpha = 1;
         scale_ctx.stroke();
         scale_ctx.setLineDash([]);
 
-        scale_ctx.lineWidth = 1;
-        scale_ctx.font = "bold 11px sans-serif";
-        scale_ctx.textBaseline = "top";
-        scale_ctx.textAlign = "left";
-        if (typeof(this.demodulator.high_cut) === 'number') {
-            scale_ctx.fillText(this.demodulator.high_cut.toString(), to_px + env_att_w, env_h2);
-        }
-        scale_ctx.textAlign = "right";
-        if (typeof(this.demodulator.low_cut) === 'number') {
-            scale_ctx.fillText(this.demodulator.low_cut.toString(), from_px - env_att_w, env_h2);
+        // Show the edges while they are being moved
+        if (this.dragged_range !== Demodulator.draggable_ranges.none) {
+            scale_ctx.font = '500 13px "IBM Plex Mono", monospace';
+            scale_ctx.textBaseline = "top";
+            if (typeof(this.demodulator.high_cut) === 'number') {
+                scale_ctx.textAlign = "left";
+                scale_ctx.fillText(this.demodulator.high_cut.toString(), to_px + env_att_w, env_h2);
+            }
+            if (typeof(this.demodulator.low_cut) === 'number') {
+                scale_ctx.textAlign = "right";
+                scale_ctx.fillText(this.demodulator.low_cut.toString(), from_px - env_att_w, env_h2);
+            }
         }
     }
     if (typeof line !== "undefined") // out of screen?
@@ -133,11 +135,6 @@ Envelope.prototype.draw = function(visible_range){
         if (!(line_px < 0 || line_px > window.innerWidth)) {
             drag_ranges.line = {x1: line_px - env_line_click_area / 2, x2: line_px + env_line_click_area / 2};
             drag_ranges.line_on_screen = true;
-            scale_ctx.beginPath();
-            scale_ctx.moveTo(line_px, env_h1 + env_lineplus);
-            scale_ctx.lineTo(line_px, env_h2 - env_lineplus);
-            scale_ctx.lineWidth = 3;
-            scale_ctx.stroke();
         }
     }
     this.drag_ranges = drag_ranges;
@@ -248,7 +245,6 @@ Envelope.prototype.wheel = function(x, dir, modifier){
 function Demodulator(offset_frequency, modulation) {
     this.offset_frequency = offset_frequency;
     this.envelope = new Envelope(this);
-    this.color = Demodulator.get_next_color();
     this.modulation = modulation;
     this.filter = new Filter(this);
     this.squelch_level = -150;
@@ -288,14 +284,6 @@ Demodulator.draggable_ranges = {
     bfo: 4 /*line (while holding shift)*/,
     pbs: 5
 }; //to which parameter these correspond in envelope_draw()
-
-Demodulator.color_index = 0;
-Demodulator.colors = ["#ffff00", "#00ff00", "#00ffff", "#058cff", "#ff9600", "#a1ff39", "#ff4e39", "#ff5dbd"];
-
-Demodulator.get_next_color = function() {
-    if (this.color_index >= this.colors.length) this.color_index = 0;
-    return (this.colors[this.color_index++]);
-}
 
 
 

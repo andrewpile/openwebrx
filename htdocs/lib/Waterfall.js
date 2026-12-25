@@ -22,6 +22,7 @@ Waterfall.getRange = function() {
 // integer RGB values.
 Waterfall.setTheme = function(theme) {
     this.colors = chroma.scale(theme).colors(256, 'rgb');
+    waterfall_recolor();
 };
 
 // Configure waterfall parameters from the attributes
@@ -57,13 +58,14 @@ Waterfall.toggleContinuousRange = function(on) {
 
     this.measure_minmax_continuous = on;
 
-    var autoButton = $('#openwebrx-waterfall-colors-auto');
-    autoButton[on ? 'addClass' : 'removeClass']('highlighted');
-    $('#openwebrx-waterfall-color-min, #openwebrx-waterfall-color-max').prop('disabled', on);
+    $('#openwebrx-waterfall-colors-keep').attr('aria-pressed', on);
 };
 
 // Update waterfall min/max levels from sliders.
 Waterfall.updateColors = function(which) {
+    // Setting levels by hand ends the automatic updates
+    if (this.measure_minmax_continuous) this.toggleContinuousRange(false);
+
     var $wfmax = $("#openwebrx-waterfall-color-max");
     var $wfmin = $("#openwebrx-waterfall-color-min");
 
@@ -89,6 +91,8 @@ Waterfall.updateSliders = function() {
     $('#openwebrx-waterfall-color-min')
         .val(this.levels.min)
         .attr('title', 'Waterfall minimum level (' + Math.round(this.levels.min) + ' dB)');
+    $('#openwebrx-waterfall-level-max').text(String(Math.round(this.levels.max)).replace('-', '\u2212'));
+    $('#openwebrx-waterfall-level-min').text(String(Math.round(this.levels.min)).replace('-', '\u2212'));
 };
 
 // Update automatic min/max levels.
@@ -183,11 +187,25 @@ Waterfall.makeColor = function(db) {
     }
 };
 
-// Draw a single line of waterfall pixels based on the input data.
-Waterfall.drawLine = function(out, data, offset = 0) {
+// Draw a single line of waterfall pixels based on the input data. Optionally
+// remember where in the color scale the pixels are, to recolor them later.
+Waterfall.drawLine = function(out, data, offset = 0, history = null) {
     var y = 0;
+    var scale = 255 / (this.levels.max - this.levels.min);
     for (var x = 0; x < data.length; x++) {
         var color = this.makeColor(data[x] + offset);
+        if (history) history[x] = (data[x] + offset - this.levels.min) * scale;
+        out[y++] = color[0];
+        out[y++] = color[1];
+        out[y++] = color[2];
+        out[y++] = 255;
+    }
+};
+
+// Draw remembered pixels with current colors.
+Waterfall.drawHistory = function(out, history) {
+    for (var x = 0, y = 0; x < history.length; x++) {
+        var color = this.colors[history[x]];
         out[y++] = color[0];
         out[y++] = color[1];
         out[y++] = color[2];

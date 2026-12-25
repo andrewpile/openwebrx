@@ -10,9 +10,6 @@ function Spectrum(el, msec) {
     // Make sure canvas fills the container
     el.style.width  = '100%';
     el.style.height = '100%';
-
-    // Start with hidden spectrum display
-    this.close();
 };
 
 Spectrum.prototype.update = function(data) {
@@ -55,87 +52,55 @@ Spectrum.prototype.draw = function() {
     var data_end    = Math.round(fft_size * vis_end);
     var data_width  = data_end - data_start;
     var data_height = Math.abs(this.max - this.min);
+    var ratio       = window.devicePixelRatio || 1;
     var spec_width  = this.el.offsetWidth;
     var spec_height = this.el.offsetHeight;
 
     // If canvas got resized, or no context yet...
-    if (!this.ctx || spec_width!=this.el.width || spec_height!=this.el.height) {
-        this.el.width  = spec_width;
-        this.el.height = spec_height;
+    var pixel_width = Math.round(spec_width * ratio);
+    if (!this.ctx || pixel_width!=this.el.width) {
+        this.el.width  = pixel_width;
+        this.el.height = Math.round(spec_height * ratio);
         this.ctx = this.el.getContext("2d");
-        this.ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
-        this.ctx.strokeStyle = "rgba(255, 255, 0, 1.0)";
-        this.ctx.lineWidth = 1;
+        this.ctx.scale(ratio, ratio);
+        this.ctx.lineWidth = 1.5;
+        this.ctx.lineJoin = 'round';
     }
 
     // Clear canvas to transparency
     this.ctx.clearRect(0, 0, spec_width, spec_height);
 
-    // Mark currently tuned frequences
-//    var demodulators = getDemodulators();
-//    for (var i=0; i<demodulators.length; i++) {
-//        var f = demodulators[i].get_offset_frequency() + center_freq;
-//        var x = scale_px_from_freq(f, range);
-//        this.ctx.beginPath();
-//        this.ctx.moveTo(x, 0);
-//        this.ctx.lineTo(x, spec_height);
-//        this.ctx.stroke();
-//    }
-
-    // Draw spectrum
-    if(spec_width <= data_width) {
-        var x_ratio = data_width / spec_width;
-        var y_ratio = spec_height / data_height;
-        for(var x=0; x<spec_width; x++) {
-            var y = (this.data[data_start + ((x * x_ratio) | 0)] - this.min) * y_ratio;
-            this.ctx.fillRect(x, spec_height, 1, -y);
+    // Outline the strongest signal at each point, zoomed in or not
+    var x_ratio = data_width / spec_width;
+    var y_ratio = spec_height / data_height;
+    var step    = Math.max(1, spec_width / data_width);
+    var line    = new Path2D();
+    for (var x=0; x<=spec_width; x+=step) {
+        var from  = data_start + Math.floor(x * x_ratio);
+        var to    = Math.max(from + 1, data_start + Math.floor((x + step) * x_ratio));
+        var level = -Infinity;
+        for (var i=from; i<to; i++) {
+            if (this.data[i] > level) level = this.data[i];
         }
-    } else {
-        var x_ratio = spec_width / data_width;
-        var y_ratio = spec_height / data_height;
-        var x_pos   = 0;
-        for(var x=0; x<data_width; x++) {
-            var y = (this.data[data_start + x] - this.min) * y_ratio;
-            var k = ((x + 1) * x_ratio) | 0;
-            this.ctx.fillRect(x_pos, spec_height, k - x_pos, -y);
-            x_pos = k;
-        }
-    }
-};
-
-Spectrum.prototype.close = function() {
-    // Hide container
-    this.el.parentElement.classList.remove('expanded');
-
-    // Stop redraw timer
-    if (this.timer) {
-        clearInterval(this.timer);
-        this.timer = 0;
+        if (level === -Infinity) level = this.min;
+        line.lineTo(x, spec_height - (level - this.min) * y_ratio);
     }
 
-    // Clear spectrum data
-    this.data = [];
+    var area = new Path2D(line);
+    area.lineTo(spec_width, spec_height);
+    area.lineTo(0, spec_height);
+    this.ctx.fillStyle = Palette.color('accent') + '2B';
+    this.ctx.fill(area);
+    this.ctx.strokeStyle = Palette.color('accent');
+    this.ctx.stroke(line);
+
+    SquelchLine.update();
 };
 
 Spectrum.prototype.open = function() {
-    // Show container
-    this.el.parentElement.classList.add('expanded');
-
     // Start redraw timer
     if (!this.timer) {
         var me = this;
         this.timer = setInterval(function() { me.draw(); }, this.msec);
-    }
-};
-
-Spectrum.prototype.toggle = function(on) {
-    // If no argument given, toggle spectrum
-    if (typeof(on) === 'undefined') on = !this.timer;
-
-    // Toggle based on the current redraw timer state
-    if (this.timer && !on) {
-        this.close();
-    } else if (!this.timer && on) {
-        this.open();
     }
 };

@@ -1,0 +1,253 @@
+//
+// Signal tag: receiver controls attached to the tuned signal
+//
+// The tag follows the passband on the waterfall. After a few seconds without
+// mouse movement it shrinks to one line. Its values open popovers. Phones
+// have it docked along the bottom instead, see Mobile.js.
+//
+
+function SignalTag() {}
+
+SignalTag.width = 340;
+SignalTag.restAfter = 4000;
+
+SignalTag.init = function() {
+    var me = this;
+    this.$el = $('#openwebrx-panel-receiver');
+    this.$passband = $('#openwebrx-passband');
+
+    // Hold the tag open while it is in use
+    var woken = false;
+    this.$el.on('pointerenter focusin', function(e) {
+        if (e.type === 'pointerenter') {
+            woken = e.originalEvent.pointerType === 'touch' && me.$el.hasClass('resting');
+        }
+        me.open();
+    });
+    // The touch that opens a resting tag must not press what appears under it
+    this.$el[0].addEventListener('click', function(e) {
+        if (!woken) return;
+        woken = false;
+        e.preventDefault();
+        e.stopPropagation();
+    }, true);
+    document.addEventListener('mousemove', function() {
+        if (!me.isResting()) me.open();
+    }, { passive: true, capture: true });
+
+    this.$el.on('click', '.openwebrx-tag-arrow', function() { zoom_set(zoom_level); });
+
+    this.$el.find('[popover]').each(function() {
+        this.addEventListener('toggle', function(e) {
+            var on = e.newState === 'open';
+            $('[popovertarget=' + this.id + ']').attr('aria-expanded', on);
+            if (on) me.positionPopover(this);
+            me.open();
+        });
+    });
+
+    // Buttons should not take the keyboard away from the shortcuts
+    document.addEventListener('mousedown', function(e) {
+        if (e.target.closest('button')) e.preventDefault();
+    });
+
+    this.initSteps();
+    Palette.renderSwatches($('#openwebrx-swatches'));
+    this.open();
+};
+
+// Popover with tuning steps follows the hidden list box.
+SignalTag.initSteps = function() {
+    var $steps = $('#openwebrx-steps');
+    var $listbox = $('#openwebrx-tuning-step-listbox');
+    $listbox.find('option').each(function() {
+        $('<button type="button" class="openwebrx-choice"></button>')
+            .text(this.text).attr('data-step', this.value).appendTo($steps);
+    });
+    $steps.on('click', 'button', function() {
+        $listbox.val(this.dataset.step).change();
+        $('#openwebrx-popover-step')[0].hidePopover();
+    });
+};
+
+SignalTag.isResting = function() {
+    return this.$el.hasClass('resting');
+};
+
+SignalTag.isBusy = function() {
+    return Mobile.on || this.$el.is(':hover') || !!this.$el.find(':popover-open').length
+        || this.$el.find('.input-group').is(':visible') || this.$el[0].contains(document.activeElement);
+};
+
+// Show all controls, then shrink again after a while.
+SignalTag.open = function() {
+    this.$el.removeClass('resting');
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+        if (this.isBusy()) this.open(); else this.$el.addClass('resting');
+    }, this.restAfter);
+};
+
+// Type in a frequency.
+SignalTag.edit = function() {
+    this.$el.prop('hidden', false);
+    this.open();
+    this.$el.find('.webrx-actual-freq > div').first().click();
+};
+
+// Hide the tag, or bring it back.
+SignalTag.toggle = function() {
+    this.$el.prop('hidden', !this.$el.prop('hidden'));
+    this.position();
+};
+
+// Called whenever the frequency scale is redrawn.
+SignalTag.position = function() {
+    var demod = UI.getDemodulator();
+    var range = get_visible_freq_range();
+    if (!this.$el || !demod || !range) return;
+
+    var line = center_freq + demod.get_offset_frequency();
+    var bandpass = demod.getBandpass();
+    var low  = bandpass? bandpass.low_cut  : 0;
+    var high = bandpass? bandpass.high_cut : 0;
+    var x1 = scale_px_from_freq(line + low, range);
+    var x2 = Math.max(x1 + 2, scale_px_from_freq(line + high, range));
+    var x  = scale_px_from_freq(line, range);
+    var screen = waterfallWidth();
+
+    this.$passband.css({ left: x1 + 'px', width: (x2 - x1) + 'px' });
+    this.$passband[0].style.setProperty('--carrier', (x - x1) + 'px');
+    $('#openwebrx-passband-width').text(bandpass? this.printPassband(low, high) : 'Fixed');
+
+    if (Mobile.on) return;
+
+    // Prefer the right side of the passband
+    var margin = 16;
+    var gone = x2 < 0? 'left' : x1 > screen? 'right' : '';
+    var flip = gone? gone === 'right' : x2 + margin + this.width > screen - margin;
+    var left  = Math.max(margin, Math.min(x2, screen - this.width - margin * 2) + margin);
+    var right = Math.max(margin, Math.min(screen - x1, screen - this.width - margin * 2) + margin);
+    this.$el.toggleClass('flipped', flip).attr('data-gone', gone)
+        .css(flip? { left: 'auto', right: right + 'px' } : { left: left + 'px', right: 'auto' });
+
+    var popover = this.$el.find(':popover-open')[0];
+    if (popover) this.positionPopover(popover);
+};
+
+SignalTag.printPassband = function(low, high) {
+    var khz = Math.max(Math.abs(low), Math.abs(high)) >= 10000;
+    var print = (hz) => String(khz? hz / 1000 : hz).replace('-', '\u2212');
+    return print(low) + ' to ' + print(high) + (khz? ' kHz' : ' Hz');
+};
+
+// Popovers are not laid out with the tag, so place them under it. On phones
+// the tag is at the bottom, and popovers go above it.
+SignalTag.positionPopover = function(popover) {
+    var tag = this.$el.find('.openwebrx-tag')[0].getBoundingClientRect();
+    popover.style.left = tag.left + 'px';
+    popover.style.width = tag.width + 'px';
+    if (Mobile.on) {
+        popover.style.top = 'auto';
+        popover.style.bottom = (window.innerHeight - tag.top) + 'px';
+        popover.style.maxHeight = (tag.top - 8) + 'px';
+    } else {
+        popover.style.top = (tag.bottom + 8) + 'px';
+        popover.style.bottom = 'auto';
+        popover.style.maxHeight = (window.innerHeight - tag.bottom - 16) + 'px';
+    }
+};
+
+SignalTag.updateStep = function() {
+    var $listbox = $('#openwebrx-tuning-step-listbox');
+    $('#openwebrx-value-step').text($listbox.find('option:selected').text());
+    $('#openwebrx-steps button').each(function() {
+        this.setAttribute('aria-pressed', this.dataset.step === $listbox.val());
+    });
+};
+
+SignalTag.updateNoise = function() {
+    $('#openwebrx-value-noise').text(UI.nrEnabled? UI.nrThreshold + ' dB' : 'Off');
+    $('#openwebrx-nr-checkbox').prop('checked', UI.nrEnabled);
+    $('#openwebrx-nr-level').text(UI.nrThreshold + ' dB');
+    $('#openwebrx-panel-nr')[0].style.setProperty('--at', (UI.nrThreshold + 20) * 2.5 + '%');
+};
+
+SignalTag.updateMode = function() {
+    var mode = Modes.findByModulation(UI.getModulation());
+    $('.openwebrx-value-mode').text(mode? mode.name : '');
+};
+
+//
+// Squelch line on the spectrum strip
+//
+
+function SquelchLine() {}
+
+// The spectrum reads about 13 dB lower than the signal meter
+SquelchLine.offset = 13;
+
+SquelchLine.init = function() {
+    var me = this;
+    this.$el = $('#openwebrx-squelch');
+    this.$handle = $('#openwebrx-squelch-handle');
+    this.$slider = $('#openwebrx-panel-receiver .openwebrx-squelch-slider');
+
+    this.$el.on('pointerdown', '.openwebrx-squelch-grip', function(e) {
+        if (me.$slider.prop('disabled') || e.button) return;
+        e.preventDefault();
+        this.setPointerCapture(e.pointerId);
+        me.drag = { y: e.clientY, from: me.y(), moved: false };
+    }).on('pointermove', '.openwebrx-squelch-grip', function(e) {
+        if (!me.drag) return;
+        var delta = e.clientY - me.drag.y;
+        if (Math.abs(delta) > 2) me.drag.moved = true;
+        if (me.drag.moved) me.set(me.drag.from + delta);
+    }).on('pointerup pointercancel', '.openwebrx-squelch-grip', function(e) {
+        // The line lies across the spectrum, where a click tunes
+        if (me.drag && !me.drag.moved && e.type === 'pointerup' && this !== me.$handle[0]) {
+            UI.setFrequency(UI.getFrequency(e.pageX - zoom_offset_px));
+            UI.toggleScanner(false);
+        }
+        me.drag = null;
+    });
+
+    this.$handle.on('keydown', function(e) {
+        var step = { ArrowUp: 1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        e.stopPropagation();
+        Shortcuts.moveSlider(me.$slider, step);
+    });
+};
+
+SquelchLine.y = function() {
+    var level = parseInt(this.$slider.val()) - this.offset;
+    var height = $('.openwebrx-spectrum-container').height();
+    return Math.max(12, Math.min(height - 1,
+        height * (1 - (level - spectrum.min) / (spectrum.max - spectrum.min))));
+};
+
+// Set squelch to a place on the spectrum. The very bottom turns it off.
+SquelchLine.set = function(y) {
+    var height = $('.openwebrx-spectrum-container').height();
+    var level = spectrum.min + (1 - y / height) * (spectrum.max - spectrum.min) + this.offset;
+    this.$slider.val(y >= height - 3? this.$slider.attr('min') : Math.min(0, Math.round(level))).change();
+};
+
+// Called whenever the spectrum is redrawn, as its range may change.
+SquelchLine.update = function() {
+    if (!this.$el || !(spectrum.max > spectrum.min)) return;
+    var value = parseInt(this.$slider.val());
+    var none = this.$slider.prop('disabled');
+    var off = none || value <= parseInt(this.$slider.attr('min'));
+    var y = off? $('.openwebrx-spectrum-container').height() - 1 : this.y();
+    this.$el.toggleClass('off', off)[0].style.setProperty('--y', y + 'px');
+
+    var text = none? 'none' : off? 'off' : String(value).replace('-', '\u2212');
+    if (text === this.text) return;
+    this.text = text;
+    this.$handle.prop('disabled', none).find('b').text(text);
+    this.$handle.attr({ 'aria-valuenow': value, 'aria-valuetext': off? 'Off' : value + ' dB' });
+    $('.openwebrx-squelch-auto').prop('disabled', none);
+};

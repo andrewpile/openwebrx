@@ -1,6 +1,6 @@
 /*
- * Main menu, see lib/Menu.js. Phones have their own layout for it,
- * in mobile.css and mobile-pages.css.
+ * Main menu, see lib/Menu.js. Phones have their own layout for it, in
+ * mobile-pages.css. The receiver page has its own menu, in signal.css.
  */
 
 .webrx-top-container {
@@ -52,27 +52,12 @@
     stroke-linecap: round;
 }
 
-/* On the receiver page the button floats, leaving the height to the waterfall */
-#webrx-page-container > .webrx-top-container {
-    position: absolute;
-    top: 0;
-    left: 0;
-    z-index: 105;
-    background: none;
-}
-
-body.mobile #openwebrx-menu-button,
 body.mobile-page #openwebrx-menu-button,
 #pstt {
     display: none;
 }
 
-/* Keep the button beside the bookmarks and the tuning arrow, not over them */
-body:not(.mobile) #openwebrx-bookmarks-container > .openwebrx-tune-button:first-child {
-    left: 42px !important;
-}
-
-body:not(.mobile):not(.mobile-page) .webrx-top-bar > .openwebrx-main-buttons {
+body:not(.mobile-page) .webrx-top-bar > .openwebrx-main-buttons {
     position: absolute;
     top: 44px;
     left: 4px;
@@ -90,7 +75,7 @@ body:not(.mobile):not(.mobile-page) .webrx-top-bar > .openwebrx-main-buttons {
     font-weight: normal;
 }
 
-body:not(.mobile):not(.mobile-page) .menu-open .openwebrx-main-buttons {
+body:not(.mobile-page) .menu-open .openwebrx-main-buttons {
     display: flex;
 }
 
@@ -98,7 +83,7 @@ body:not(.mobile-page) .webrx-top-bar > .openwebrx-main-buttons br {
     display: none;
 }
 
-body:not(.mobile):not(.mobile-page) .webrx-top-bar > .openwebrx-main-buttons .button {
+body:not(.mobile-page) .webrx-top-bar > .openwebrx-main-buttons .button {
     display: flex !important;
     align-items: center;
     gap: 12px;
@@ -115,41 +100,12 @@ body #webrx-page-container .openwebrx-main-buttons #openwebrx-mobile-home {
     display: none !important;
 }
 
-body:not(.mobile):not(.mobile-page) .webrx-top-bar > .openwebrx-main-buttons #openwebrx-mobile-home {
+body:not(.mobile-page) .webrx-top-bar > .openwebrx-main-buttons #openwebrx-mobile-home {
     display: flex;
 }
 
-body:not(.mobile):not(.mobile-page) .webrx-top-bar > .openwebrx-main-buttons .button svg {
+body:not(.mobile-page) .webrx-top-bar > .openwebrx-main-buttons .button svg {
     width: 24px;
     height: 24px;
     filter: none;
-}
-
-/* Panel is showing */
-body:not(.mobile):not(.mobile-page) .openwebrx-main-buttons .button.on::after {
-    content: '';
-    width: 7px;
-    height: 7px;
-    margin-left: auto;
-    border-radius: 50%;
-    background: #FFFF50;
-}
-
-/*
- * Browser is holding the sound back
- */
-
-#openwebrx-sound-hint {
-    position: fixed;
-    top: 150px;
-    left: 50%;
-    z-index: 104;
-    transform: translateX(-50%);
-    padding: 7px 14px;
-    border-radius: 16px;
-    background: rgba(0, 0, 0, .7);
-    color: #fff;
-    font-size: 10.5pt;
-    white-space: nowrap;
-    pointer-events: none;
 }

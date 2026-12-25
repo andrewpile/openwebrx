@@ -4,6 +4,7 @@ function BookmarkBar() {
     me.localBookmarks = new BookmarkLocalStorage();
     me.$container = $('#openwebrx-bookmarks-container');
     me.bookmarks = {};
+    me.byPriority = [];
 
     me.$container.on('click', '.bookmark', function(e){
         var $bookmark = $(e.target).closest('.bookmark');
@@ -27,51 +28,41 @@ function BookmarkBar() {
         me.loadLocalBookmarks();
     });
 
-    var $bookmarkButton = $('#openwebrx-panel-receiver').find('.openwebrx-bookmark-button');
-    if (typeof(Storage) !== 'undefined') {
-        $bookmarkButton.show();
-    } else {
-        $bookmarkButton.hide();
-    }
-    $bookmarkButton.click(function(){
-        me.showEditDialog();
-    });
-    $bookmarkButton.on('contextmenu', function(e){
-        me.showSearchDialog();
-        e.preventDefault();
-    });
+    $('.openwebrx-bookmark-button').click(function() { me.showEditDialog(); });
 
     // Add bookmark dialog
     me.$dialog = $('#openwebrx-dialog-bookmark');
-    me.$dialog.find('.openwebrx-button[data-action=cancel]').click(function(){
-        me.$dialog.hide();
-    });
-    me.$dialog.find('.openwebrx-button[data-action=submit]').click(function(){
-        me.storeBookmark();
+    me.$dialog.find('[data-action=cancel]').click(function(){
+        me.$dialog[0].close();
     });
     me.$dialog.find('form').on('submit', function(e){
         e.preventDefault();
         me.storeBookmark();
     });
-
-    // Search bookmarks dialog
-    me.$search = $('#openwebrx-dialog-search-bookmarks');
-    me.$search.find('.openwebrx-button[data-action=cancel]').click(function(){
-        me.$search.hide();
-    });
-    me.$search.find('.openwebrx-button[data-action=submit]').click(function(){
-        me.searchBookmarks();
-    });
-    me.$search.find('form').on('submit', function(e){
-        e.preventDefault();
-        me.searchBookmarks();
-    });
 }
 
+// Place labels at their frequencies. Those that do not fit become ticks,
+// with user's own bookmarks being the last ones to go.
 BookmarkBar.prototype.position = function(){
     var range = get_visible_freq_range();
-    $('#openwebrx-bookmarks-container').find('.bookmark').each(function(){
-        $(this).css('left', scale_px_from_freq($(this).data('frequency'), range));
+    if (!range) return;
+
+    var width = waterfallWidth();
+    var menu  = $('#openwebrx-menu-button').outerWidth();
+    var taken = [];
+
+    this.byPriority.forEach(function($b) {
+        var x = scale_px_from_freq($b.data('frequency'), range);
+        var w = $b.data('width');
+        var visible = x > menu + 4 && x < width;
+        // Labels stay on the screen, only their stems go to the very edge
+        var left = Math.min(Math.max(x - w / 2, menu + 4), width - w - 4);
+        var fits = visible && !taken.some(function(t) {
+            return left < t[1] + 4 && left + w + 4 > t[0];
+        });
+        if (fits) taken.push([left, left + w]);
+        $b.toggleClass('tick', !fits).css({ display: visible? '' : 'none', left: x });
+        $b[0].style.setProperty('--shift', (left - x) + 'px');
     });
 };
 
@@ -110,36 +101,32 @@ BookmarkBar.prototype.render = function(){
         }
     });
 
+    var icon = function(action, title, path) {
+        return '<button type="button" class="action" data-action="' + action + '" title="' + title + '" aria-label="' + title + '">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '" /></svg></button>';
+    };
     var elements = bookmarks.map(function(b) {
-        var $bookmark = $(
-            '<div class="bookmark" data-source="' + b.source + '"' + (b.editable?' editable="editable"':'') + '>' +
-                '<div class="bookmark-actions">' +
-                    '<div class="openwebrx-button action" data-action="edit"><svg viewBox="0 0 80 80"><use xlink:href="static/gfx/svg-defs.svg#edit"></use></svg></div>' +
-                    '<div class="openwebrx-button action" data-action="delete"><svg viewBox="0 0 80 80"><use xlink:href="static/gfx/svg-defs.svg#trashcan"></use></svg></div>' +
-                '</div>' +
-                '<div class="bookmark-content">' + b.name + '</div>' +
-            '</div>'
+        var $label = $('<div class="bookmark-content"></div>').append($('<span></span>').text(b.name));
+        if (b.editable) $label.append(
+            icon('edit', 'Edit', 'M5 19h3L19 8l-3-3L5 16z'),
+            icon('delete', 'Delete', 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13')
         );
+        var $bookmark = $('<div class="bookmark"></div>').attr('data-source', b.source).append($label);
         if (b.description) {
             $bookmark.prop('title', b.description);
         }
-        $bookmark.data(b);
-        return $bookmark;
+        // All letters have the same width, so there is no need to measure
+        return $bookmark.data(b).data('width', Math.min(b.name.length, 18) * 8.4 + 14);
+    });
+
+    var order = ['local', 'dial_frequencies', 'server'];
+    this.byPriority = elements.slice().sort(function(a, b) {
+        return order.indexOf(a.data('source')) - order.indexOf(b.data('source'));
     });
 
     this.$container.find('.bookmark').remove();
     this.$container.append(elements);
     this.position();
-};
-
-BookmarkBar.prototype.showSearchDialog = function(text = null) {
-    this.$search.show();
-    this.$search.find('#search-results').html('');
-
-    var $input = this.$search.find('#search-text');
-    if (text != null) $input.val(text);
-    $input.focus();
-    $input.select();
 };
 
 BookmarkBar.prototype.showEditDialog = function(bookmark) {
@@ -162,8 +149,9 @@ BookmarkBar.prototype.showEditDialog = function(bookmark) {
         }
     }
     this.$dialog.bookmarkDialog().setValues(bookmark);
-    this.$dialog.show();
-    this.$dialog.find('#name').focus();
+    this.$dialog.find('.openwebrx-dialog-error').text('');
+    this.$dialog.find('h2').text(bookmark.id? 'Edit bookmark' : 'Add bookmark');
+    this.$dialog[0].showModal();
 };
 
 BookmarkBar.prototype.sanitizeBookmark = function(b) {
@@ -200,7 +188,8 @@ BookmarkBar.prototype.storeBookmark = function() {
     if (!bookmark) return;
 
     var error = this.sanitizeBookmark(bookmark);
-    if (error) { alert(error); return; }
+    this.$dialog.find('.openwebrx-dialog-error').text(error || '');
+    if (error) return;
 
     var bookmarks = me.localBookmarks.getBookmarks();
 
@@ -217,38 +206,11 @@ BookmarkBar.prototype.storeBookmark = function() {
 
     me.localBookmarks.setBookmarks(bookmarks);
     me.loadLocalBookmarks();
-    me.$dialog.hide();
+    me.$dialog[0].close();
 };
 
 BookmarkBar.prototype.getAllBookmarks = function() {
     var sb = this.bookmarks['server'];
     var lb = this.bookmarks['local'];
     return !sb.length? (!lb.length? [] : lb) : !lb.length? sb : sb.concat(lb);
-};
-
-BookmarkBar.prototype.searchBookmarks = function() {
-    var text = this.$search.find('#search-text').val().toLowerCase();
-
-    // Search bookmark names for text
-    var result = this.getAllBookmarks().filter((b, i, array) => {
-        return (b.name.toLowerCase().indexOf(text) >= 0);
-    });
-
-    // Sort results alphabetically, then by frequency
-    result.sort((a, b) => {
-        return (a.name.localeCompare(b.name) || (a.frequency - b.frequency))
-    });
-
-    // Prepare search results
-    text = result.map(b =>
-        '<tr><td class="search-left">' + b.name +
-        '</td><td class="search-right">' +
-        Utils.linkifyFreq(b.frequency, b.modulation) +
-        '</td></tr>'
-    ).join('\n');
-
-    // Output results
-    this.$search.find('#search-results').html(
-        '<table class="search-results">' + text + '</table>'
-    );
 };

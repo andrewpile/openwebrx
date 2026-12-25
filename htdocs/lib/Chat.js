@@ -21,17 +21,15 @@ Chat.setNickname = function(nickname) {
     }
 };
 
-Chat.recvMessage = function(nickname, text, color = 'white') {
-    // Show chat panel
-    toggle_panel('openwebrx-panel-log', true);
-
-    divlog(
-        Utils.HHMMSS(Date.now(), true) + '&nbsp;['
+Chat.recvMessage = function(nickname, text, color = 'inherit') {
+    $('#openwebrx-chat-messages').append('<div>'
+      + Utils.HHMMSS(Date.now(), true) + '&nbsp;['
       + '<span class="chatname" style="color:' + color + ';">'
       + Utils.htmlEscape(nickname) + '</span>]:&nbsp;'
       + '<span class="chatmessage">' + Utils.htmlEscape(text)
-      + '</span>'
-    );
+      + '</span></div>'
+    ).scrollTop(1e9);
+    Output.notify('chat');
 };
 
 Chat.sendMessage = function(text, nickname = '') {

@@ -139,32 +139,7 @@ function jumpBySteps(steps) {
 function setSmeterRelativeValue(value) {
     if (value < 0) value = 0;
     if (value > 1.0) value = 1.0;
-    var $meter = $("#openwebrx-smeter");
-    var $bar = $meter.find(".openwebrx-smeter-bar");
-    $bar.css({transform: 'translate(' + ((value - 1) * 100) + '%) translateZ(0)'});
-    if (value > 0.9) {
-        // red
-        $bar.css({background: 'linear-gradient(to top, #ff5939 , #961700)'});
-    } else if (value > 0.7) {
-        // yellow
-        $bar.css({background: 'linear-gradient(to top, #fff720 , #a49f00)'});
-    } else {
-        // red
-        $bar.css({background: 'linear-gradient(to top, #22ff2f , #008908)'});
-    }
-}
-
-function setSquelchSliderBackground(val) {
-    var $slider = $('#openwebrx-panel-receiver .openwebrx-squelch-slider');
-    var min = Number($slider.attr('min'));
-    var max = Number($slider.attr('max'));
-    var sliderPosition = $slider.val();
-    var relative = (val - min) / (max - min);
-    // use a brighter color when squelch is open
-    var color = val >= sliderPosition ? '#22ff2f' : '#008908';
-    // we don't use the gradient, but separate the colors discretely using css tricks
-    var style = 'linear-gradient(90deg, ' + color + ', ' + color + ' ' + relative * 100 + '%, #B6B6B6 ' + relative * 100 + '%)';
-    $slider.css('--track-background', style);
+    $('.openwebrx-smeter-bar').css('width', value * 100 + '%');
 }
 
 function getLogSmeterValue(value) {
@@ -175,10 +150,15 @@ function setSmeterAbsoluteValue(value) //the value that comes from `csdr squelch
 {
     var logValue = getLogSmeterValue(value);
     var levels = Waterfall.getRange();
-    var percent = (logValue - (levels.min - 20)) / ((levels.max + 20) - (levels.min - 20));
-    setSquelchSliderBackground(logValue);
-    setSmeterRelativeValue(percent);
-    $("#openwebrx-smeter-db").html(logValue.toFixed(1) + " dB");
+    var percent = function(x) { return (x - (levels.min - 20)) / ((levels.max + 20) - (levels.min - 20)); };
+    var squelch = $('#openwebrx-panel-receiver .openwebrx-squelch-slider').val();
+    setSmeterRelativeValue(percent(logValue));
+    // Signals below the squelch are not heard
+    $('#openwebrx-smeter').toggleClass('closed', logValue < squelch)
+        .css('--squelch', Math.min(1, Math.max(0, percent(squelch))) * 100 + '%');
+    $('.openwebrx-value-level').text(
+        isFinite(logValue)? logValue.toFixed(0).replace('-', '\u2212') + ' dB' : ''
+    );
 }
 
 function typeInAnimation(element, timeout, what, onFinish) {
@@ -204,7 +184,8 @@ function getDemodulators() {
 function mkenvelopes(visible_range) //called from mkscale
 {
     var demodulators = getDemodulators();
-    scale_ctx.clearRect(0, 0, scale_ctx.canvas.width, 22); //clear the upper part of the canvas (where filter envelopes reside)
+    scale_ctx.clearRect(0, 0, scale_ctx.canvas.width, scale_ctx.canvas.height);
+    draw_scale(visible_range);
     for (var i = 0; i < demodulators.length; i++) {
         demodulators[i].envelope.draw(visible_range);
     }
@@ -212,6 +193,7 @@ function mkenvelopes(visible_range) //called from mkscale
         var bandpass = demodulators[0].getBandpass();
         secondary_demod_waterfall_set_zoom(bandpass.low_cut, bandpass.high_cut);
     }
+    SignalTag.position();
 }
 
 function waterfallWidth() {
@@ -237,8 +219,6 @@ function scale_setup() {
     scale_canvas.addEventListener("touchend", process_touch, false);
     scale_canvas.addEventListener("touchstart", process_touch, false);
     resize_scale();
-    var frequency_container = $("#openwebrx-frequency-container");
-    frequency_container.on("mousemove", frequency_container_mousemove, false);
 }
 
 var scale_canvas_drag_params = {
@@ -275,7 +255,7 @@ function scale_canvas_mousemove(evt) {
     {
         scale_canvas_drag_params.drag = true;
         //call the drag_start for all demodulators (and they will decide if they're dragged, based on X coordinate)
-        for (i = 0; i < demodulators.length; i++) event_handled |= demodulators[i].envelope.drag_start(evt.pageX, scale_canvas_drag_params.key_modifiers);
+        for (i = 0; i < demodulators.length; i++) event_handled |= demodulators[i].envelope.drag_start(scale_canvas_drag_params.start_x, scale_canvas_drag_params.key_modifiers);
         scale_canvas.style.cursor = "move";
     }
     else if (scale_canvas_drag_params.drag) {
@@ -284,11 +264,6 @@ function scale_canvas_mousemove(evt) {
         if (!event_handled)
             UI.setFrequency(UI.getFrequency(get_relative_x(evt)));
     }
-}
-
-function frequency_container_mousemove(evt) {
-    var freq = UI.getFrequency(get_relative_x(evt));
-    UI.getDemodulatorPanel().setMouseFrequency(freq);
 }
 
 function scale_canvas_end_drag(evt) {
@@ -345,65 +320,65 @@ var scale_markers_levels = [
     {
         "large_marker_per_hz": 10000000, //large
         "estimated_text_width": 70,
-        "format": "{x} MHz",
+        "format": "{x}",
         "pre_divide": 1000000,
         "decimals": 0
     },
     {
         "large_marker_per_hz": 5000000,
         "estimated_text_width": 70,
-        "format": "{x} MHz",
+        "format": "{x}",
         "pre_divide": 1000000,
         "decimals": 0
     },
     {
         "large_marker_per_hz": 1000000,
         "estimated_text_width": 70,
-        "format": "{x} MHz",
+        "format": "{x}",
         "pre_divide": 1000000,
         "decimals": 0
     },
     {
         "large_marker_per_hz": 500000,
         "estimated_text_width": 70,
-        "format": "{x} MHz",
+        "format": "{x}",
         "pre_divide": 1000000,
         "decimals": 1
     },
     {
         "large_marker_per_hz": 100000,
         "estimated_text_width": 70,
-        "format": "{x} MHz",
+        "format": "{x}",
         "pre_divide": 1000000,
         "decimals": 1
     },
     {
         "large_marker_per_hz": 50000,
         "estimated_text_width": 70,
-        "format": "{x} MHz",
+        "format": "{x}",
         "pre_divide": 1000000,
         "decimals": 2
     },
     {
         "large_marker_per_hz": 10000,
         "estimated_text_width": 70,
-        "format": "{x} MHz",
+        "format": "{x}",
         "pre_divide": 1000000,
         "decimals": 2
     },
     {
         "large_marker_per_hz": 5000,
         "estimated_text_width": 70,
-        "format": "{x} MHz",
+        "format": "{x}",
         "pre_divide": 1000000,
         "decimals": 3
     },
     {
         "large_marker_per_hz": 1000,
         "estimated_text_width": 70,
-        "format": "{x} MHz",
+        "format": "{x}",
         "pre_divide": 1000000,
-        "decimals": 1
+        "decimals": 3
     }
 ];
 var scale_min_space_bw_texts = 50;
@@ -438,79 +413,48 @@ function get_scale_mark_spacing(range) {
 var range;
 
 function mkscale() {
-    //clear the lower part of the canvas (where frequency scale resides; the upper part is used by filter envelopes):
     range = get_visible_freq_range();
-    if (!range) return;
-    mkenvelopes(range); //when scale changes we will always have to redraw filter envelopes, too
-    scale_ctx.clearRect(0, 22, scale_ctx.canvas.width, scale_ctx.canvas.height - 22);
-    scale_ctx.strokeStyle = "#fff";
-    scale_ctx.font = "bold 11px sans-serif";
-    scale_ctx.textBaseline = "top";
-    scale_ctx.fillStyle = "#fff";
+    // when scale changes we will always have to redraw filter envelopes, too
+    if (range) mkenvelopes(range);
+}
+
+// Ticks sit at the bottom of the canvas, filter envelopes are drawn over them
+function draw_scale(range) {
+    var height = scale_canvas.clientHeight;
+    var width = waterfallWidth();
     var spacing = get_scale_mark_spacing(range);
-    //console.log(spacing);
-    var marker_hz = Math.ceil(range.start / spacing.smallbw) * spacing.smallbw;
-    var text_h_pos = 22 + 10 + ((is_firefox) ? 3 : 0);
-    var text_to_draw = '';
-    var ftext = function (f) {
-        text_to_draw = format_frequency(spacing.params.format, f, spacing.params.pre_divide, spacing.params.decimals);
-    };
-    var last_large;
-    var x;
-    while ((x = scale_px_from_freq(marker_hz, range)) <= window.innerWidth) {
+    var large = spacing.params.large_marker_per_hz;
+    var tuned = UI.getFrequency();
+
+    scale_ctx.font = '14px "IBM Plex Mono", monospace';
+    scale_ctx.textBaseline = 'middle';
+    scale_ctx.textAlign = 'center';
+    scale_ctx.lineWidth = 1;
+    scale_ctx.strokeStyle = Palette.color('muted');
+
+    // Start outside of the screen, so that labels do not disappear at the edges
+    var marker_hz = Math.floor(range.start / large) * large;
+    for (var i = 0, x = 0; x <= width + spacing.large; i++) {
+        var hz = marker_hz + i * spacing.smallbw;
+        var is_large = i % spacing.ratio === 0;
+        x = scale_px_from_freq(hz, range);
         scale_ctx.beginPath();
-        scale_ctx.moveTo(x, 22);
-        if (marker_hz % spacing.params.large_marker_per_hz === 0) {  //large marker
-            if (typeof first_large === "undefined") var first_large = marker_hz;
-            last_large = marker_hz;
-            scale_ctx.lineWidth = 3.5;
-            scale_ctx.lineTo(x, 22 + 11);
-            ftext(marker_hz);
-            var text_measured = scale_ctx.measureText(text_to_draw);
-            scale_ctx.textAlign = "center";
-            //advanced text drawing begins
-            if (zoom_level === 0 && (range.start + spacing.smallbw * spacing.ratio > marker_hz) && (x < text_measured.width / 2)) { //if this is the first overall marker when zoomed out...                  and if it would be clipped off the screen...
-                if (scale_px_from_freq(marker_hz + spacing.smallbw * spacing.ratio, range) - text_measured.width >= scale_min_space_bw_texts) { //and if we have enough space to draw it correctly without clipping
-                    scale_ctx.textAlign = "left";
-                    scale_ctx.fillText(text_to_draw, 0, text_h_pos);
-                }
-            }
-            else if (zoom_level === 0 && (range.end - spacing.smallbw * spacing.ratio < marker_hz) && (x > window.innerWidth - text_measured.width / 2)) { //     if this is the last overall marker when zoomed out...                 and if it would be clipped off the screen...
-                if (window.innerWidth - text_measured.width - scale_px_from_freq(marker_hz - spacing.smallbw * spacing.ratio, range) >= scale_min_space_bw_texts) { //and if we have enough space to draw it correctly without clipping
-                    scale_ctx.textAlign = "right";
-                    scale_ctx.fillText(text_to_draw, window.innerWidth, text_h_pos);
-                }
-            }
-            else scale_ctx.fillText(text_to_draw, x, text_h_pos); //draw text normally
-        }
-        else {  //small marker
-            scale_ctx.lineWidth = 2;
-            scale_ctx.lineTo(x, 22 + 8);
-        }
-        marker_hz += spacing.smallbw;
+        scale_ctx.moveTo(x + 0.5, height - (is_large? 8 : 4));
+        scale_ctx.lineTo(x + 0.5, height);
         scale_ctx.stroke();
-    }
-    if (zoom_level !== 0) { // if zoomed, we don't want the texts to disappear because their markers can't be seen
-        // on the left side
-        scale_ctx.textAlign = "center";
-        var f = first_large - spacing.smallbw * spacing.ratio;
-        x = scale_px_from_freq(f, range);
-        ftext(f);
-        var w = scale_ctx.measureText(text_to_draw).width;
-        if (x + w / 2 > 0) scale_ctx.fillText(text_to_draw, x, 22 + 10);
-        // on the right side
-        f = last_large + spacing.smallbw * spacing.ratio;
-        x = scale_px_from_freq(f, range);
-        ftext(f);
-        w = scale_ctx.measureText(text_to_draw).width;
-        if (x - w / 2 < window.innerWidth) scale_ctx.fillText(text_to_draw, x, 22 + 10);
+        if (is_large) {
+            scale_ctx.fillStyle = Palette.color(Math.abs(hz - tuned) < spacing.smallbw / 2? 'accent' : 'muted');
+            scale_ctx.fillText(format_frequency(
+                spacing.params.format, hz, spacing.params.pre_divide, spacing.params.decimals
+            ), x, 18);
+        }
     }
 }
 
 function resize_scale() {
     var ratio = window.devicePixelRatio || 1;
     var w = window.innerWidth;
-    var h = 47;
+    var h = 36;
     scale_canvas.style.width = w + "px";
     scale_canvas.style.height = h + "px";
     w *= ratio;
@@ -705,11 +649,7 @@ function canvas_mousedown(evt) {
 
 function canvas_mousemove(evt) {
     if (!waterfall_setup_done) return;
-    if (!canvas_mouse_down) {
-        UI.getDemodulatorPanel().setMouseFrequency(
-            UI.getFrequency(get_relative_x(evt))
-        );
-    } else {
+    if (canvas_mouse_down) {
         if (!canvas_drag && Math.abs(evt.pageX - canvas_drag_start_x) > canvas_drag_min_delta) {
             canvas_drag = true;
             canvas_container.style.cursor = "move";
@@ -923,9 +863,6 @@ function on_ws_recv(evt) {
                         if ('waterfall_colors' in config)
                             UI.setDefaultWfTheme(config['waterfall_colors']);
 
-                        if ('ui_theme' in config)
-                            UI.setDefaultTheme(config['ui_theme']);
-
                         var initial_demodulator_params = {};
                         if ('start_mod' in config)
                             initial_demodulator_params['mod'] = config['start_mod'];
@@ -1000,14 +937,12 @@ function on_ws_recv(evt) {
                         }
 
                         if ('allow_audio_recording' in config) {
-                            var x = config['allow_audio_recording'];
-                            $('.openwebrx-record-button').css('display', x? '':'none');
+                            UI.canRecord = !!config['allow_audio_recording'];
+                            $('.openwebrx-record-button').prop('hidden', !UI.canRecord);
                         }
 
                         if ('allow_chat' in config) {
-                            var x = config['allow_chat'];
-                            $('#openwebrx-chat-inputs').css('display', x? '':'none');
-                            $('#openwebrx-chat-label').html(x? 'Chat':'Log');
+                            $('#openwebrx-output [role=tab][data-tab=chat]').prop('hidden', !config['allow_chat']);
                         }
 
                         if ('receiver_gps' in config) {
@@ -1083,6 +1018,7 @@ function on_ws_recv(evt) {
                             return '<option value="' + profile['id'] + '">' + profile['name'] + "</option>";
                         }).join(""));
                         $('#openwebrx-sdr-profiles-listbox').val(currentprofile.toString());
+                        CommandMenu.updateBand();
                         // this is a bit hacky since it only makes sense if the error is actually "no sdr devices"
                         // the only other error condition for which the overlay is used right now is "too many users"
                         // so there shouldn't be a problem here
@@ -1103,6 +1039,7 @@ function on_ws_recv(evt) {
                         $('.openwebrx-meta-panel').metaPanel().each(function(){
                             this.update(json['value']);
                         });
+                        Output.update();
                         break;
                     case "dial_frequencies":
                         var as_bookmarks = json['value'].map(function (d) {
@@ -1252,19 +1189,13 @@ function on_ws_opened() {
     }));
 }
 
-var was_error = 0;
-
 function divlog(what, is_error) {
     is_error = !!is_error;
-    was_error |= is_error;
     if (is_error) {
         what = "<span class=\"webrx-error\">" + what + "</span>";
-        toggle_panel("openwebrx-panel-log", true); //show panel if any error is present
+        Output.notify('messages'); //show panel if any error is present
     }
-    $('#openwebrx-messages')[0].innerHTML += what + "<br />";
-    var nano = $('#openwebrx-log-scroll');
-    nano.nanoScroller();
-    nano.nanoScroller({scroll: 'bottom'});
+    $('#openwebrx-messages').append('<div>' + what + '</div>').scrollTop(1e9);
 }
 
 var volumeBeforeMute = 100.0;
@@ -1347,6 +1278,7 @@ function add_canvas() {
     var new_canvas = document.createElement("canvas");
     new_canvas.width = fft_size;
     new_canvas.height = canvas_default_height;
+    new_canvas.history = new Uint8ClampedArray(fft_size * canvas_default_height);
     canvas_actual_line = canvas_default_height;
     new_canvas.openwebrx_top = -canvas_default_height;
     new_canvas.style.transform = 'translate(0, ' + new_canvas.openwebrx_top.toString() + 'px)';
@@ -1411,11 +1343,25 @@ function waterfall_add(data) {
 
     // add line to waterfall image
     var oneline_image = canvas_context.createImageData(w, 1);
-    Waterfall.drawLine(oneline_image.data, data);
+    var canvas = canvases[canvases.length - 1];
+    Waterfall.drawLine(oneline_image.data, data, 0,
+        canvas.history.subarray((canvas_actual_line - 1) * w, canvas_actual_line * w));
 
     // draw image
     canvas_context.putImageData(oneline_image, 0, --canvas_actual_line);
     shift_canvases();
+}
+
+// Repaint what is already on the screen, after the colors have changed
+function waterfall_recolor() {
+    canvases.forEach(function(canvas, i) {
+        // The last canvas is still being filled, from the bottom up
+        var top = i === canvases.length - 1? canvas_actual_line : 0;
+        if (top >= canvas.height) return;
+        var image = new ImageData(canvas.width, canvas.height - top);
+        Waterfall.drawHistory(image.data, canvas.history.subarray(top * canvas.width));
+        canvas.getContext('2d').putImageData(image, 0, top);
+    });
 }
 
 function waterfall_clear() {
@@ -1464,11 +1410,17 @@ function openwebrx_init() {
     startAudio();
     fft_codec = new ImaAdpcmCodec();
     initProgressBars();
+    Output.init();
+    SignalTag.init();
+    SquelchLine.init();
+    CommandMenu.init();
+    Mobile.init();
     open_websocket();
     secondary_demod_init();
     digimodes_init();
     initSpectrum();
-    initPanels();
+    // Apply nano-scroller to all panels that have 'nano' class
+    $('.nano').nanoScroller();
     $('#openwebrx-panel-receiver').demodulatorPanel();
     window.addEventListener('resize', openwebrx_resize);
     bookmarks = new BookmarkBar();
@@ -1483,12 +1435,15 @@ function openwebrx_init() {
     // Create and run clock
     clock = new Clock($('#openwebrx-clock-utc'));
 
+    // Canvases do not wait for the font
+    document.fonts.load('14px "IBM Plex Mono"').then(mkscale);
+
     // Request screen wake lock
     WakeLock.enable();
 }
 
 function initSliders() {
-    $('#openwebrx-panel-receiver').on('wheel', 'input[type=range]', function(ev){
+    $(document).on('wheel', 'input[type=range]', function(ev){
         var $slider = $(this);
         if (!$slider.attr('step') || $slider.attr('disabled')) return;
         var val = Number($slider.val());
@@ -1498,19 +1453,6 @@ function initSliders() {
         }
         $slider.val(val + step);
         $slider.trigger('change');
-    });
-
-    // Enable continuous waterfall color adjustment by pressing the
-    // right mouse button on AUTO
-    $('#openwebrx-waterfall-colors-auto').on('contextmenu', function() {
-        Waterfall.toggleContinuousRange();
-        return false;
-    });
-
-    // Enable scanner by pressing the right mouse button on SQUELCH
-    $('.openwebrx-squelch-auto').on('contextmenu', function() {
-        UI.toggleScanner();
-        return false;
     });
 }
 
@@ -1539,11 +1481,6 @@ function update_dmr_timeslot_filtering() {
 // Start playing right away. Browsers may hold the sound back until the first
 // click, tap, or key press, so let any of those start it.
 function startAudio() {
-    // Hide log panel shortly (if user has not hidden it yet)
-    window.setTimeout(function () {
-        toggle_panel("openwebrx-panel-log", !!was_error);
-    }, 2000);
-
     if (audioEngine.isAllowed()) return;
 
     var events = ['pointerup', 'touchend', 'click', 'keydown'];
@@ -1574,71 +1511,16 @@ var rt = function (s, n) {
 // ========================================================
 
 function panel_displayed(el){
-    return !(el.style && el.style.display && el.style.display === 'none') && !(el.movement && el.movement === 'collapse');
+    return el.style.display !== 'none';
 }
 
+// Decoder panels show in the output panel, see lib/Output.js
 function toggle_panel(what, on) {
     var item = $('#' + what)[0];
     if (!item) return;
-    var displayed = panel_displayed(item);
-    if (typeof on !== "undefined" && displayed === on) {
-        return;
-    }
-    if (displayed) {
-        item.movement = 'collapse';
-        item.style.transform = "perspective(600px) rotateX(90deg)";
-        item.style.transitionProperty = 'transform';
-    } else {
-        item.movement = 'expand';
-        item.style.display = null;
-        setTimeout(function(){
-            item.style.transitionProperty = 'transform';
-            item.style.transform = 'perspective(600px) rotateX(0deg)';
-        }, 20);
-    }
-    item.style.transitionDuration = "600ms";
-    item.style.transitionDelay = "0ms";
-}
-
-function first_show_panel(panel) {
-    panel.style.transitionDuration = 0;
-    panel.style.transitionDelay = 0;
-    var rotx = (Math.random() > 0.5) ? -90 : 90;
-    var roty = 0;
-    if (Math.random() > 0.5) {
-        var rottemp = rotx;
-        rotx = roty;
-        roty = rottemp;
-    }
-    if (rotx !== 0 && Math.random() > 0.5) rotx = 270;
-    panel.style.transform = "perspective(600px) rotateX(%1deg) rotateY(%2deg)"
-        .replace("%1", rotx.toString()).replace("%2", roty.toString());
-    window.setTimeout(function () {
-        panel.style.transitionDuration = "600ms";
-        panel.style.transitionDelay = (Math.floor(Math.random() * 500)).toString() + "ms";
-        panel.style.transform = "perspective(600px) rotateX(0deg) rotateY(0deg)";
-    }, 1);
-}
-
-function initPanels() {
-    $('#openwebrx-panels-container').find('.openwebrx-panel').each(function(){
-        var el = this;
-        el.openwebrxPanelTransparent = (!!el.dataset.panelTransparent);
-        el.addEventListener('transitionend', function(ev){
-            if (ev.target !== el) return;
-            el.style.transitionDuration = null;
-            el.style.transitionDelay = null;
-            el.style.transitionProperty = null;
-            if (el.movement && el.movement === 'collapse') {
-                el.style.display = 'none';
-            }
-            delete el.movement;
-        });
-        if (panel_displayed(el)) first_show_panel(el);
-    });
-
-    // Apply nano-scroller to all panels that have 'nano' class
-    $('.nano').nanoScroller();
+    if (typeof on === "undefined") on = !panel_displayed(item);
+    item.style.display = on? null : 'none';
+    Output.update();
 }
 
 function initSpectrum() {
@@ -1653,8 +1535,12 @@ function initSpectrum() {
     canvas.addEventListener("touchend", process_touch, false);
     canvas.addEventListener("touchstart", process_touch, false);
 
+    // The squelch line lies over the spectrum
+    $('#openwebrx-squelch')[0].addEventListener('wheel', canvas_mousewheel, false);
+
     // Create spectrum display
     spectrum = new Spectrum(canvas, 150);
+    spectrum.open();
 }
 
 /*
@@ -1793,7 +1679,8 @@ function secondary_demod_update_channel_freq_from_event(evt) {
     if (!secondary_demod_waiting_for_set) {
         secondary_demod_waiting_for_set = true;
         window.setTimeout(function () {
-                UI.getDemodulator().set_secondary_offset_freq(Math.floor(secondary_demod_channel_freq));
+                var demodulator = UI.getDemodulator();
+                if (demodulator) demodulator.set_secondary_offset_freq(Math.floor(secondary_demod_channel_freq));
                 secondary_demod_waiting_for_set = false;
             },
             50
@@ -1860,9 +1747,11 @@ function sdr_profile_changed() {
 
 function tuning_step_changed() {
     tuning_step = parseInt($('#openwebrx-tuning-step-listbox').val());
+    SignalTag.updateStep();
 }
 
 function tuning_step_reset() {
     $('#openwebrx-tuning-step-listbox').val(tuning_step_default);
     tuning_step = tuning_step_default;
+    SignalTag.updateStep();
 }

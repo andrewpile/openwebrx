@@ -8,7 +8,7 @@ function FrequencyDisplay(element) {
     };
     this.element = $(element);
     this.digits = [];
-    this.precision = 2;
+    this.precision = 1;
     this.setupElements();
     this.setFrequency(0);
 }
@@ -37,10 +37,10 @@ FrequencyDisplay.prototype.setFrequency = function(freq) {
     }
 
     var digits = Math.max(0, this.exponent - this.precision);
-    var formatted = (freq / 10 ** this.exponent).toLocaleString(
-        undefined,
-        {maximumFractionDigits: digits, minimumFractionDigits: digits}
-    );
+    // Group digits below the first point in threes: 14.250.00
+    var formatted = (freq / 10 ** this.exponent).toFixed(digits)
+        .replace(/\.(\d{3})(?=\d)/, '.$1.');
+    $('.openwebrx-value-frequency').text(formatted);
     var children = this.digitContainer.children();
     for (var i = 0; i < formatted.length; i++) {
         if (!this.digits[i]) {
@@ -63,7 +63,8 @@ FrequencyDisplay.prototype.setFrequency = function(freq) {
 
 FrequencyDisplay.prototype.setTuningPrecision = function(precision) {
     if (typeof(precision) == 'undefined') return;
-    this.precision = precision;
+    // Always show tens of Hz, or decoders would seem to be off frequency
+    this.precision = Math.min(precision, 1);
     this.setFrequency(this.frequency);
 };
 
@@ -128,6 +129,8 @@ TuneableFrequencyDisplay.prototype.setupEvents = function() {
         submit();
     });
     me.input.on('keydown', function(e){
+        // Do not let these keys act as shortcuts, too
+        if (e.keyCode == 13 || e.keyCode == 27) e.stopPropagation();
         if (e.keyCode == 13) return submit();
         if (e.keyCode == 27) {
             me.inputGroup.hide();
@@ -165,7 +168,8 @@ TuneableFrequencyDisplay.prototype.setupEvents = function() {
         me.suffixInput.val(me.exponent);
         me.inputGroup.show();
         me.displayContainer.hide();
-        me.input.focus();
+        // Typing replaces the old frequency
+        me.input.focus().select();
     });
 };
 

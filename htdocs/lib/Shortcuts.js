@@ -11,14 +11,13 @@ Shortcuts.init = function(target) {
     var that = this;
     target.addEventListener('keydown', function(e) { that.handleKey(e); });
 
-    this.overlay = jQuery('<div id="ks-overlay"></div>');
-    this.overlay.hide();
+    this.overlay = jQuery('<dialog id="ks-overlay" aria-label="Keyboard shortcuts"></dialog>');
+    // Close when clicked outside
+    this.overlay.on('click', function(e) { if (e.target === this) this.close(); });
     this.overlay.appendTo(target);
 
     this.overlay.html(`
-    <div class="ks-title">Keyboard Shortcuts</div>
-    <div class="ks-subtitle">Hide this help panel by pressing ${this.keycap('?')}</div>
-    <div class="ks-separator"></div>
+    <h2>Keyboard shortcuts</h2>
     <div class="ks-content">
 
       <div class="ks-item">
@@ -48,7 +47,7 @@ Shortcuts.init = function(target) {
       </div>
 
       <div class="ks-item">
-        <div class="ks-item-txt">toggle receiver panel</div>
+        <div class="ks-item-txt">hide signal tag</div>
         <div class="ks-item-kbd">${this.keycap('Enter')}</div>
       </div>
       <div class="ks-item">
@@ -74,11 +73,11 @@ Shortcuts.init = function(target) {
       </div>
 
       <div class="ks-item">
-        <div class="ks-item-txt">auto-set colors once</div>
+        <div class="ks-item-txt">fit colors once</div>
         <div class="ks-item-kbd">${this.keycap('Z')}</div>
       </div>
       <div class="ks-item">
-        <div class="ks-item-txt">auto-set colors</div>
+        <div class="ks-item-txt">keep colors fit</div>
         <div class="ks-item-kbd">${this.keycap('X')}</div>
       </div>
       <div class="ks-item">
@@ -108,7 +107,7 @@ Shortcuts.init = function(target) {
         <div class="ks-item-kbd">${this.keycap('[')}|${this.keycap(']')}</div>
       </div>
       <div class="ks-item">
-        <div class="ks-item-txt">toggle log/chat</div>
+        <div class="ks-item-txt">messages and chat</div>
         <div class="ks-item-kbd">${this.keycap('L')}</div>
       </div>
 
@@ -117,8 +116,8 @@ Shortcuts.init = function(target) {
         <div class="ks-item-kbd">${this.keycap('R')}</div>
       </div>
       <div class="ks-item">
-        <div class="ks-item-txt">toggle spectrum</div>
-        <div class="ks-item-kbd">${this.keycap('V')}</div>
+        <div class="ks-item-txt">open menu</div>
+        <div class="ks-item-kbd">${this.keycap('/')}</div>
       </div>
       <div class="ks-item">
         <div class="ks-item-txt">toggle bandplan</div>
@@ -139,7 +138,7 @@ Shortcuts.init = function(target) {
       </div>
 
       <div class="ks-item">
-        <div class="ks-item-txt">select profile</div>
+        <div class="ks-item-txt">choose band</div>
         <div class="ks-item-kbd">${this.keycap('P')}</div>
       </div>
       <div class="ks-item">
@@ -147,21 +146,27 @@ Shortcuts.init = function(target) {
         <div class="ks-item-kbd">${this.keycap('T')}</div>
       </div>
       <div class="ks-item">
-        <div class="ks-item-txt">search bookmarks</div>
+        <div class="ks-item-txt">find bookmark</div>
         <div class="ks-item-kbd">${this.keycap('Y')}</div>
       </div>
 
       <div class="ks-item">
-        <div class="ks-item-txt">clear bandpass settings</div>
+        <div class="ks-item-txt">reset all passbands</div>
         <div class="ks-item-kbd">${this.keycap('|')}</div>
       </div>
 
       <div class="ks-item">
-        <div class="ks-item-txt">side-step current profile</div>
+        <div class="ks-item-txt">move the receiver</div>
         <div class="ks-item-kbd">${this.keycap('PageUp')}|${this.keycap('PageDown')}</div>
       </div>
     </div>
     `);
+};
+
+// Show or hide the help
+Shortcuts.toggle = function() {
+    var dialog = this.overlay[0];
+    if (dialog.open) dialog.close(); else dialog.showModal();
 };
 
 Shortcuts.moveSlider = function(slider, delta) {
@@ -184,11 +189,17 @@ Shortcuts.moveSelector = function(selector, steps) {
 Shortcuts.handleKey = function(event) {
     // Do not handle shortcuts when focused on an input or list selector
     var tag = document.activeElement? document.activeElement.tagName : null;
-    if (tag && (tag === 'INPUT' || tag === 'TEXTAREA'))
+    if (tag && (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'))
         return;
 
-    // Leave CTRL+<LETTER> combinations to the browser
-    if (event.ctrlKey && event.key.match(/^[a-z]$/i)) return;
+    // Focused buttons are pressed with these
+    if (tag === 'BUTTON' && (event.key === ' ' || event.key === 'Enter')) return;
+
+    // Leave CTRL+<LETTER> and CMD+<LETTER> combinations to the browser
+    if ((event.ctrlKey || event.metaKey) && event.key.match(/^[a-z]$/i)) return;
+
+    // Only the help itself works while it is open
+    if (document.querySelector('dialog[open]') && !(event.key === '?' && this.overlay[0].open)) return;
 
     switch (event.key.toLowerCase()) {
         case 'arrowleft':
@@ -302,11 +313,11 @@ Shortcuts.handleKey = function(event) {
         case '1': case '2': case '3': case '4': case '5':
         case '6': case '7': case '8': case '9': case '0':
             // [CTRL+]0-9: Select modulation
-            var $modes = $('.openwebrx-demodulator-button');
+            var modes = Modes.getModes().filter(function(m) { return m.type === 'analog'; });
             var n = parseInt(event.key);
             n = n > 0? n - 1 : 9;
             if (event.ctrlKey) n += 10;
-            if (n < $modes.length) $modes[n].click();
+            if (n < modes.length) $('#openwebrx-button-' + modes[n].modulation).click();
             break;
 
         case 'a':
@@ -334,17 +345,12 @@ Shortcuts.handleKey = function(event) {
 
         case 'x':
             // X: Continuously auto-set waterfall colors
-            $('#openwebrx-waterfall-colors-auto').triggerHandler('contextmenu');
+            Waterfall.toggleContinuousRange();
             break;
 
         case 'c':
             // C: Set default waterfall colors
             $('#openwebrx-waterfall-colors-default').click();
-            break;
-
-        case 'v':
-            // V: Toggle spectrum display
-            UI.toggleSpectrum();
             break;
 
         case 'b':
@@ -404,31 +410,27 @@ Shortcuts.handleKey = function(event) {
 
         case 'l':
             // L: Toggle log/chat panel
-            $('div.button[data-toggle-panel="openwebrx-panel-log"]')[0].click();
+            Output.toggle('messages');
             break;
 
         case 't':
             // T: Open frequency input
-            $('.webrx-actual-freq > div').click();
-            $('.webrx-actual-freq > div > input[type="number"]').focus();
-            $('.webrx-actual-freq > div > input[type="number"]').select();
+            SignalTag.edit();
             break;
 
         case 'y':
             // Y: Search bookmarks
-            $('.openwebrx-bookmark-button').triggerHandler('contextmenu');
+            CommandMenu.open('bookmarks');
             break;
 
         case 'p':
             // P: Open profile selection
-            var profiles = $('#openwebrx-sdr-profiles-listbox')[0];
-            profiles.focus();
-            profiles.showPicker();
+            CommandMenu.open('bands');
             break;
 
         case 'enter':
             // ENTER: Toggle receiver panel
-            $('div.button[data-toggle-panel="openwebrx-panel-receiver"]')[0].click();
+            SignalTag.toggle();
             break;
 
         case '|':
@@ -436,9 +438,14 @@ Shortcuts.handleKey = function(event) {
             UI.resetAllBandpasses();
             break;
 
-        case '/': case '?':
+        case '/':
+            // /: Open the menu
+            CommandMenu.open();
+            break;
+
+        case '?':
             // ?: Show keyboard shortcuts help
-            Shortcuts.overlay.slideToggle(100);
+            this.toggle();
             break;
 
         default:

@@ -36,7 +36,7 @@ AudioBufferProgressBar = function(el) {
 AudioBufferProgressBar.prototype = new ProgressBar();
 
 AudioBufferProgressBar.prototype.getDefaultText = function() {
-    return 'Audio buffer [0 ms]';
+    return '';
 };
 
 AudioBufferProgressBar.prototype.setSampleRate = function(sampleRate) {
@@ -54,7 +54,7 @@ AudioBufferProgressBar.prototype.setBuffersize = function(buffersize) {
     if (underrun) {
         text = "underrun";
     }
-    this.set(audio_buffer_value, "Audio " + text + " [" + (audio_buffer_value).toFixed(1) + " s]", overrun || underrun);
+    this.set(audio_buffer_value, "Audio " + text, overrun || underrun);
 };
 
 
@@ -65,12 +65,12 @@ NetworkSpeedProgressBar = function(el) {
 NetworkSpeedProgressBar.prototype = new ProgressBar();
 
 NetworkSpeedProgressBar.prototype.getDefaultText = function() {
-    return 'Network usage [0 kbps]';
+    return '';
 };
 
 NetworkSpeedProgressBar.prototype.setSpeed = function(speed) {
     var speedInKilobits = speed * 8 / 1000;
-    this.set(speedInKilobits / 2000, "Network usage [" + speedInKilobits.toFixed(1) + " kbps]", false);
+    this.set(speedInKilobits / 2000, speedInKilobits.toFixed(0) + " kbps", false);
 };
 
 AudioSpeedProgressBar = function(el) {
@@ -80,11 +80,11 @@ AudioSpeedProgressBar = function(el) {
 AudioSpeedProgressBar.prototype = new ProgressBar();
 
 AudioSpeedProgressBar.prototype.getDefaultText = function() {
-    return 'Audio stream [0 kbps]';
+    return '';
 };
 
 AudioSpeedProgressBar.prototype.setSpeed = function(speed) {
-    this.set(speed / 1000000, "Audio stream [" + (speed / 1000).toFixed(0) + " kbps]", false);
+    this.set(speed / 1000000, "Audio " + (speed / 1000).toFixed(0) + " kbps", false);
 };
 
 AudioOutputProgressBar = function(el, sampleRate) {
@@ -94,7 +94,7 @@ AudioOutputProgressBar = function(el, sampleRate) {
 AudioOutputProgressBar.prototype = new ProgressBar();
 
 AudioOutputProgressBar.prototype.getDefaultText = function() {
-    return 'Audio output [0 sps]';
+    return '';
 };
 
 AudioOutputProgressBar.prototype.setSampleRate = function(sampleRate) {
@@ -103,7 +103,7 @@ AudioOutputProgressBar.prototype.setSampleRate = function(sampleRate) {
 };
 
 AudioOutputProgressBar.prototype.setAudioRate = function(audioRate) {
-    this.set(audioRate / this.maxRate, "Audio output [" + (audioRate / 1000).toFixed(1) + " ksps]", audioRate > this.maxRate || audioRate < this.minRate);
+    this.set(audioRate / this.maxRate, "Audio output " + (audioRate / 1000).toFixed(1) + " ksps", audioRate > this.maxRate || audioRate < this.minRate);
 };
 
 ClientsProgressBar = function(el) {
@@ -115,7 +115,7 @@ ClientsProgressBar = function(el) {
 ClientsProgressBar.prototype = new ProgressBar();
 
 ClientsProgressBar.prototype.getDefaultText = function() {
-    return 'Clients [1]';
+    return '';
 };
 
 ClientsProgressBar.prototype.setClients = function(clients) {
@@ -129,7 +129,7 @@ ClientsProgressBar.prototype.setMaxClients = function(maxClients) {
 };
 
 ClientsProgressBar.prototype.render = function() {
-    this.set(this.clients / this.maxClients, "Clients [" + this.clients + "]", this.clients > this.maxClients * 0.85);
+    this.set(this.clients / this.maxClients, this.clients + (this.clients == 1? " listener" : " listeners"), this.clients > this.maxClients * 0.85);
 };
 
 CpuProgressBar = function(el) {
@@ -139,12 +139,12 @@ CpuProgressBar = function(el) {
 CpuProgressBar.prototype = new ProgressBar();
 
 CpuProgressBar.prototype.getDefaultText = function() {
-    return 'Server CPU [0%]';
+    return '';
 };
 
 CpuProgressBar.prototype.setUsage = function(usage) {
-    const temp = this.temp? "/" + this.temp + "&deg;C" : "";
-    this.set(usage, "Server CPU [" + Math.round(usage * 100) + "%" + temp + "]", usage > .85);
+    const temp = this.temp? " " + this.temp + "&deg;C" : "";
+    this.set(usage, "CPU " + Math.round(usage * 100) + "%" + temp, usage > .85);
 };
 
 CpuProgressBar.prototype.setTemp = function(temp) {
@@ -162,16 +162,12 @@ BatteryProgressBar.prototype.getDefaultText = function() {
 };
 
 BatteryProgressBar.prototype.setBattery = function(battery) {
-    var voltage = battery.voltage || 0.0;
-    var current = battery.current || 0.0;
     var charger = battery.charger? 'Charging' : 'Battery';
     var charge  = battery.charge || 0;
 
-    current = current > 0? ('/' + current + 'A') : '';
-
     this.set(
         charge / 100.0,
-        charger + ' [' + charge + '%/' + voltage + 'V' + current + ']',
+        charger + ' ' + charge + '%',
         charge < 20
     );
 };

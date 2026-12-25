@@ -13,19 +13,6 @@ function Bandplan(el) {
     el.parentElement.addEventListener("transitionend", function(ev) {
         me.draw();
     });
-
-    // Colors used for band types
-    this.colors = {
-        'hamradio' : '#006000',
-        'broadcast': '#000080',
-        'public'   : '#400040',
-        'service'  : '#800000'
-    };
-};
-
-Bandplan.prototype.getColor = function(type) {
-    // Default color is gray
-    return type in this.colors? this.colors[type] : '#808080';
 };
 
 Bandplan.prototype.update = function(bands) {
@@ -54,9 +41,8 @@ Bandplan.prototype.draw = function() {
 
             this.ctx = this.el.getContext('2d');
             this.ctx.lineWidth = height - 2;
-            this.ctx.fillStyle = '#FFFFFF';
             this.ctx.textAlign = 'center';
-            this.ctx.font = 'bold 11px sans-serif';
+            this.ctx.font = '500 11px "IBM Plex Mono", monospace';
             this.ctx.textBaseline = 'middle';
         }
     }
@@ -75,6 +61,8 @@ Bandplan.prototype.draw = function() {
     var range = get_visible_freq_range();
     if (!range || !this.bands.length) return;
 
+    this.ctx.fillStyle = Palette.color('text');
+
     // Center of the ribbon
     var center = (height - 2) / 2;
 
@@ -84,16 +72,16 @@ Bandplan.prototype.draw = function() {
         if (x.low_bound < range.end && x.high_bound > range.start) {
             var start = Math.max(scale_px_from_freq(x.low_bound, range), 0);
             var end = Math.min(scale_px_from_freq(x.high_bound, range), width);
-            var tag = x.tags.length > 0? x.tags[0] : '';
 
-            //console.log("Drawing " + x.name + "(" + tag + ", " + x.low_bound
+            //console.log("Drawing " + x.name + "(" + x.low_bound
             //    + ", " + x.high_bound + ") => " + start + " - " + end);
 
-            this.ctx.strokeStyle = this.getColor(tag);
+            // Neighbors stay apart, as all bands have the same color
+            this.ctx.strokeStyle = Palette.color('fill');
 
             this.ctx.beginPath();
-            this.ctx.moveTo(start, center);
-            this.ctx.lineTo(end, center);
+            this.ctx.moveTo(start + 1, center);
+            this.ctx.lineTo(end - 1, center);
             this.ctx.stroke();
 
             var label = x.name;

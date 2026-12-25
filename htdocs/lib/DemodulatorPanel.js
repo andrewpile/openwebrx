@@ -14,8 +14,6 @@ function DemodulatorPanel(el) {
         demod.set_offset_frequency(freq - self.center_freq - delta);
     });
 
-    this.mouseFrequencyDisplay = el.find('.webrx-mouse-freq').frequencyDisplay();
-
     Modes.registerModePanel(this);
     el.on('click', '.openwebrx-demodulator-button', function() {
         var modulation = $(this).data('modulation');
@@ -30,15 +28,8 @@ function DemodulatorPanel(el) {
             self.disableDigiMode();
         }
     });
-    el.on('change', '.openwebrx-secondary-demod-listbox', function() {
-        var value = $(this).val();
-        if (value === 'none') {
-            self.disableDigiMode();
-        } else {
-            self.setMode(value);
-        }
-    });
-    el.on('click', '.openwebrx-squelch-auto', function() {
+    // The button is on the spectrum, outside of this panel
+    $(document).on('click', '.openwebrx-squelch-auto', function() {
         if (!self.squelchAvailable()) return;
         el.find('.openwebrx-squelch-slider').val(getLogSmeterValue(smeter_level) + self.getSquelchMargin());
         self.updateSquelch();
@@ -52,40 +43,29 @@ function DemodulatorPanel(el) {
 };
 
 DemodulatorPanel.prototype.render = function() {
-    var normalModes = Modes.getModes()
-        .filter(function(m){ return m.type === 'analog'; });
-
-    var digiModes = Modes.getModes()
-        .filter(function(m){ return m.type === 'digimode'; })
-        .sort(function(a, b){ return a.name.localeCompare(b.name) });
-
-    var html = []
-
-    var buttons = normalModes.map(function(m){
-        return $(
-            '<div ' +
-                'class="openwebrx-button openwebrx-demodulator-button" ' +
-                'data-modulation="' + m.modulation + '" ' +
-                'id="openwebrx-button-' + m.modulation + '" r' +
-            '>' + m.name + '</div>'
-        );
+    var groups = {};
+    Object.keys(ModeGroups.list).concat('Other').forEach(function(name) { groups[name] = []; });
+    Modes.getModes().filter(function(m){ return m.type === 'analog'; }).forEach(function(m) {
+        groups[ModeGroups.find(m.modulation)].push(m);
     });
 
-    var $modegrid = $('<div class="openwebrx-modes-grid"></div>');
-    $modegrid.append.apply($modegrid, buttons);
-    html.push($modegrid);
-
-    html.push($(
-        '<div class="openwebrx-panel-line openwebrx-panel-flex-line">' +
-            '<div class="openwebrx-button openwebrx-demodulator-button openwebrx-button-dig">DIG</div>' +
-            '<select class="openwebrx-secondary-demod-listbox">' +
-                '<option value="none"></option>' +
-                digiModes.map(function(m){
-                    return '<option value="' + m.modulation + '">' + m.name + '</option>';
-                }).join('') +
-            '</select>' +
-        '</div>'
-    ));
+    var html = [];
+    for (var name in groups) {
+        if (!groups[name].length) continue;
+        // Keep the order given above
+        var order = ModeGroups.list[name];
+        if (order) groups[name].sort(function(a, b) {
+            return order.indexOf(a.modulation) - order.indexOf(b.modulation);
+        });
+        html.push(
+            $('<div class="openwebrx-popover-heading"></div>').text(name),
+            $('<div class="openwebrx-choices"></div>').append(groups[name].map(function(m) {
+                return $('<button type="button" class="openwebrx-choice openwebrx-demodulator-button"></button>')
+                    .attr({ 'data-modulation': m.modulation, 'id': 'openwebrx-button-' + m.modulation })
+                    .text(m.name);
+            }))
+        );
+    }
 
     this.el.find(".openwebrx-modes").html(html);
 };
@@ -134,6 +114,7 @@ DemodulatorPanel.prototype.setMode = function(requestedModulation, underlyingMod
         var delta = self.demodulator.get_modulation() === 'cw'? UI.getCwOffset() : 0;
         self.tuneableFrequencyDisplay.setFrequency(self.center_freq + freq + delta);
         self.updateHash();
+        SignalTag.open();
     };
     this.demodulator.on("frequencychange", updateFrequency);
     updateFrequency(this.demodulator.get_offset_frequency());
@@ -226,6 +207,8 @@ DemodulatorPanel.prototype.startDemodulator = function() {
 
     if (Modes.initComplete() && this.center_freq)
         this._apply(params);
+
+    if (this.demodulator) CommandMenu.arrived();
 };
 
 DemodulatorPanel.prototype.stopDemodulator = function() {
@@ -285,16 +268,16 @@ DemodulatorPanel.prototype.squelchAvailable = function () {
 
 DemodulatorPanel.prototype.updateButtons = function() {
     var $buttons = this.el.find(".openwebrx-demodulator-button");
-    $buttons.removeClass("highlighted").removeClass('same-mod');
+    $buttons.attr('aria-pressed', false).removeClass('same-mod');
     var demod = this.getDemodulator()
     if (!demod) return;
-    this.el.find('[data-modulation=' + demod.get_modulation() + ']').addClass("highlighted");
     var secondary_demod = demod.get_secondary_demod()
+    this.el.find('[data-modulation=' + demod.get_modulation() + ']').attr('aria-pressed', true);
+    this.el.find('.openwebrx-button-dig').prop('hidden', !secondary_demod);
     if (secondary_demod) {
-        this.el.find(".openwebrx-button-dig").addClass("highlighted");
-        this.el.find('.openwebrx-secondary-demod-listbox').val(secondary_demod);
         var mode = Modes.findByModulation(secondary_demod);
         if (mode) {
+            this.el.find('.openwebrx-button-dig b').text(mode.name);
             var self = this;
             mode.underlying.filter(function(m) {
                 return m !== demod.get_modulation();
@@ -302,12 +285,9 @@ DemodulatorPanel.prototype.updateButtons = function() {
                 self.el.find('[data-modulation=' + m + ']').addClass('same-mod')
             });
         }
-    } else {
-        this.el.find('.openwebrx-secondary-demod-listbox').val('none');
     }
-    var squelch_disabled = !this.squelchAvailable();
-    this.el.find('.openwebrx-squelch-slider').prop('disabled', squelch_disabled);
-    this.el.find('.openwebrx-squelch-auto')[squelch_disabled ? 'addClass' : 'removeClass']('disabled');
+    this.el.find('.openwebrx-squelch-slider').prop('disabled', !this.squelchAvailable());
+    SignalTag.updateMode();
 }
 
 DemodulatorPanel.prototype.setCenterFrequency = function(center_freq) {
@@ -405,13 +385,8 @@ DemodulatorPanel.prototype.getSquelchMargin = function() {
     return this.squelchMargin;
 };
 
-DemodulatorPanel.prototype.setMouseFrequency = function(freq) {
-    this.mouseFrequencyDisplay.setFrequency(freq);
-};
-
 DemodulatorPanel.prototype.setTuningPrecision = function(precision) {
     this.tuneableFrequencyDisplay.setTuningPrecision(precision);
-    this.mouseFrequencyDisplay.setTuningPrecision(precision);
 };
 
 $.fn.demodulatorPanel = function(){

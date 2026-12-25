@@ -2,21 +2,18 @@
  * Phone layout for the receiver page, see lib/Mobile.js
  */
 
-body:not(.mobile) .openwebrx-mobile-only {
-    display: none;
-}
-
 body.mobile, body.mobile #webrx-page-container {
-    height: 100vh;
     height: 100dvh;
     overscroll-behavior: none;
 }
 
-body.mobile .webrx-top-container,
-body.mobile .openwebrx-tune-button,
-body.mobile .webrx-mouse-freq,
-body.mobile .openwebrx-main-buttons [data-toggle-panel="openwebrx-panel-receiver"] {
-    display: none !important;
+body.mobile .openwebrx-waterfall-container {
+    --strip: 140px;
+    padding-bottom: var(--dock, 0);
+}
+
+body.mobile .openwebrx-waterfall-container:has(.openwebrx-bandplan-container.expanded) {
+    --strip: 158px;
 }
 
 /* The page handles these gestures itself */
@@ -26,293 +23,372 @@ body.mobile #webrx-canvas-container {
     touch-action: none;
 }
 
-body.mobile .openwebrx-button {
+body.mobile button {
     touch-action: manipulation;
 }
 
+body.mobile #openwebrx-status {
+    display: none;
+}
+
+body.mobile .openwebrx-spectrum-container {
+    height: 76px;
+}
+
+body.mobile #openwebrx-passband {
+    top: calc(var(--strip) - 76px);
+    bottom: var(--dock, 0);
+}
+
+body.mobile #webrx-page-container #openwebrx-menu-button {
+    width: 56px;
+}
+
+/* Squelch is held on the left, away from the scrolling thumb */
+body.mobile .openwebrx-squelch-controls {
+    right: auto;
+    left: 0;
+    top: clamp(0px, calc(var(--y) - 14px), calc(100% - 28px));
+    grid-template-columns: auto auto auto;
+    width: auto;
+}
+
+body.mobile .openwebrx-squelch-controls button {
+    height: 28px;
+    padding: 0 10px;
+}
+
+body.mobile #openwebrx-squelch-handle {
+    grid-column: auto;
+    touch-action: none;
+}
+
+body.mobile #openwebrx-squelch-handle .long {
+    display: none;
+}
+
+body.mobile #openwebrx-squelch-handle .short {
+    display: inline;
+}
+
 /*
- * Bar
+ * Signal tag
  */
 
 body.mobile #openwebrx-panel-receiver {
     position: fixed;
+    top: auto;
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 110;
-    display: flex !important;
-    flex-wrap: wrap;
-    gap: 8px 12px;
-    width: auto !important;
-    margin: 0;
-    padding: 8px 10px;
-    border: 0;
-    border-radius: 14px 14px 0 0;
-    transform: none !important;
-    box-shadow: 0 -2px 12px rgba(0, 0, 0, .5);
+    width: auto;
+    background: var(--ground);
 }
 
-body.mobile #openwebrx-mobile-meter {
-    flex: 1 0 100%;
+body.mobile .openwebrx-tag {
+    border: 0;
+    border-top: 4px solid var(--accent);
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+body.mobile .openwebrx-tag-arrow {
+    display: none;
+}
+
+body.mobile .openwebrx-tag-full {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+}
+
+body.mobile .webrx-actual-freq {
+    grid-column: 1;
+    height: 60px;
+    padding: 6px 8px 0 16px;
+    font-size: 40px;
+    line-height: 52px;
+}
+
+body.mobile .webrx-actual-freq > div:first-child {
+    justify-content: flex-start;
+}
+
+body.mobile .webrx-actual-freq > div > span:last-child {
+    display: none;
+}
+
+/* Level goes beside the frequency, its bar below both */
+body.mobile .openwebrx-tag-level {
+    display: contents;
+}
+
+body.mobile .openwebrx-tag-level .openwebrx-value-level {
+    grid-column: 2;
+    grid-row: 1;
+    padding-right: 16px;
 }
 
 body.mobile #openwebrx-smeter {
-    width: 100%;
-    height: 5px;
+    grid-column: 1 / -1;
+    height: 6px;
+    margin: 6px 16px 12px;
 }
 
-body.mobile #openwebrx-panel-receiver .frequencies-container,
-body.mobile .openwebrx-mobile-band {
-    display: flex;
-    flex: 1 1 320px;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    padding: 0;
+body.mobile .openwebrx-tag-values,
+body.mobile .openwebrx-tag-actions {
+    grid-column: 1 / -1;
+    align-self: stretch;
 }
 
-body.mobile #openwebrx-panel-receiver .frequencies {
-    min-width: 0;
-    text-align: center;
+body.mobile .openwebrx-tag-values button {
+    flex: none;
+    padding: 9px 14px;
 }
 
-body.mobile .webrx-actual-freq,
-body.mobile .webrx-actual-freq .input-group input,
-body.mobile .webrx-actual-freq .input-group select {
-    font-size: 20pt;
-    text-align: center;
+body.mobile .openwebrx-tag-values .openwebrx-band-button {
+    flex: 1;
 }
 
-body.mobile #openwebrx-smeter-db {
-    float: none;
-    margin: 0;
+body.mobile .openwebrx-tag-values b {
+    font-size: 17px;
 }
 
-body.mobile .openwebrx-mobile-band .openwebrx-button,
-body.mobile .openwebrx-mobile-tune,
-body.mobile #openwebrx-panel-receiver .openwebrx-bookmark-button {
-    display: flex;
-    flex: 0 0 auto;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    width: auto;
-    min-width: 46px;
-    height: 46px;
-    margin: 0;
-    font-size: 12pt;
+body.mobile .openwebrx-tag-actions button {
+    height: 52px !important;
 }
 
-/* Hidden by the script until bookmarks can be added */
-body.mobile #openwebrx-panel-receiver .openwebrx-bookmark-button[style*="none"] {
-    display: none;
+body.mobile .openwebrx-popover {
+    border: 0;
+    border-top: 4px solid var(--accent);
+    background: var(--ground);
 }
 
-body.mobile .openwebrx-mobile-band svg,
-body.mobile .openwebrx-mobile-tune svg {
-    height: 26px;
+body.mobile .openwebrx-choice {
+    height: 42px;
+    padding: 0 12px;
+    font-size: 17px;
 }
 
-body.mobile #openwebrx-mobile-mode {
-    color: #FFFF50;
-    padding: 0 10px;
-    white-space: nowrap;
+body.mobile .openwebrx-popover-line {
+    min-height: 48px;
 }
 
-body.mobile #openwebrx-sdr-profiles-listbox {
-    flex: 1 1 0;
-    min-width: 0;
-    height: 46px;
-    margin: 0;
-    padding: 0 8px;
+body.mobile .openwebrx-popover-line button:not(.openwebrx-swatch),
+body.mobile #webrx-page-container select {
+    min-width: 38px;
+    height: 38px;
 }
 
-body.mobile.mobile-sheet-open #openwebrx-mobile-more {
-    transform: scaleY(-1);
+body.mobile #openwebrx-swatches {
+    flex: 0 1 262px;
+    margin-left: 8px;
 }
 
-/* iOS zooms the page in when a smaller field gets focus */
-body.mobile #openwebrx-panel-receiver select,
-body.mobile .openwebrx-panel input,
-body.mobile .openwebrx-dialog input,
-body.mobile .openwebrx-dialog select {
-    font-size: 18px;
+body.mobile .openwebrx-swatch {
+    flex: 1;
+    height: 34px;
 }
 
-/*
- * Sheet
- */
-
-body.mobile #openwebrx-mobile-sheet {
-    display: none;
-    flex: 1 0 100%;
-    max-height: 55vh;
-    max-height: 55dvh;
-    overflow-y: auto;
-    overscroll-behavior: contain;
+body.mobile .openwebrx-switch {
+    min-height: 44px;
 }
 
-body.mobile.mobile-sheet-open #openwebrx-mobile-sheet {
-    display: block;
-}
-
-body.mobile .openwebrx-section-divider {
-    margin: 6px 0;
-    padding: 6px 0;
-    font-size: 12pt;
-}
-
-body.mobile .openwebrx-section:not(.closed) {
-    max-height: none;
-}
-
-body.mobile #openwebrx-mobile-sheet .openwebrx-section > .openwebrx-panel-line:not(.openwebrx-modes) {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-body.mobile .openwebrx-modes-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
-}
-
-body.mobile .openwebrx-demodulator-button,
-body.mobile .openwebrx-secondary-demod-listbox {
-    height: 32px;
-    line-height: 32px;
-}
-
-body.mobile .openwebrx-secondary-demod-listbox {
+body.mobile .openwebrx-slider,
+body.mobile .openwebrx-range input,
+body.mobile .openwebrx-range {
     height: 40px;
 }
 
-body.mobile #openwebrx-mobile-sheet .openwebrx-slider-button,
-body.mobile #openwebrx-mobile-sheet .openwebrx-square-button {
-    display: flex;
-    flex: 0 0 auto;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    min-width: 42px;
-    height: 42px;
-    margin: 0;
+body.mobile input.openwebrx-slider::-webkit-slider-thumb {
+    width: 16px;
+    height: 28px;
+    margin-top: -12px;
 }
 
-body.mobile #openwebrx-mobile-sheet .openwebrx-slider-button svg {
-    top: 0;
-    height: 20px;
+body.mobile .openwebrx-range input[type]::-webkit-slider-thumb {
+    width: 16px;
+    height: 28px;
+    margin-top: -10px;
 }
 
-body.mobile #openwebrx-mobile-sheet .openwebrx-record-button {
-    margin-left: auto;
-}
-
-body.mobile .openwebrx-panel-slider,
-body.mobile .openwebrx-panel-listbox {
-    top: 0;
-    flex: 1 1 0;
-    width: 0;
-    min-width: 0;
-    height: 42px;
-    margin: 0;
-}
-
-body.mobile .openwebrx-panel-slider::-webkit-slider-thumb {
-    width: 24px;
-    height: 24px;
-    margin-top: -11px;
-    border-radius: 12px;
-}
-
-body.mobile .openwebrx-panel-slider::-moz-range-thumb {
-    width: 22px;
-    height: 22px;
-    border-radius: 11px;
-}
-
-body.mobile .openwebrx-checkbox {
-    padding: 8px 0;
-    font-size: 12pt;
-}
-
-body.mobile .openwebrx-main-buttons {
-    justify-content: space-between;
-    margin-top: 10px;
-    padding: 10px 0 0;
-    border-top: 1px solid #777;
-}
-
-body.mobile .openwebrx-main-buttons a {
-    color: inherit;
+body.mobile #openwebrx-volume {
+    position: static;
+    width: 100%;
+    height: 52px;
+    background: none;
 }
 
 /*
- * Other panels, dialogs
+ * Menu
  */
 
-body.mobile #openwebrx-panels-container-left {
-    bottom: var(--mobile-bar, 0);
+body.mobile #openwebrx-command-menu {
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    background: var(--ground);
 }
 
-body.mobile.mobile-sheet-open #openwebrx-panels-container-left {
-    visibility: hidden;
+body.mobile .openwebrx-command-bar [data-action=close] {
+    width: 56px;
+    background: var(--accent);
+    color: var(--ground);
 }
 
-body.mobile #openwebrx-panels-container-left > .openwebrx-panel {
-    flex-shrink: 0;
-    box-sizing: border-box;
-    width: calc(100% - 12px) !important;
-    max-width: 619px !important;
+body.mobile .openwebrx-command-bar input {
+    padding: 0 16px;
+    font-size: 17px;
+}
+
+body.mobile .openwebrx-command-heading {
+    padding-left: 16px;
+}
+
+body.mobile #openwebrx-command-list [role=option] {
+    height: 46px;
+    padding: 0 16px;
+}
+
+body.mobile #openwebrx-command-list .name {
+    flex: 0 1 auto !important;
+}
+
+body.mobile #openwebrx-command-list .hint {
+    flex: 1 1 40%;
+    text-align: right;
+}
+
+body.mobile #openwebrx-command-list .hint:empty,
+body.mobile #openwebrx-panel-status:has(.openwebrx-progressbar--over) #openwebrx-bar-network-speed,
+body.mobile #openwebrx-command-list .key {
+    display: none;
+}
+
+/* Nothing is chosen before it is touched */
+body.mobile #openwebrx-command-list [aria-selected=true]:not(:active) {
+    background: none;
+}
+
+body.mobile #openwebrx-command-list [aria-selected=true]:not(:active) .name {
+    color: var(--text);
+}
+
+body.mobile #openwebrx-command-list [aria-selected=true]:not(:active) .hint {
+    color: var(--muted);
+}
+
+body.mobile #openwebrx-command-list .current[aria-selected]:not(:active) .name {
+    color: var(--accent);
+}
+
+body.mobile #openwebrx-command-menu #openwebrx-panel-status {
+    flex: none;
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 4px 16px;
+    height: auto;
+    min-height: calc(42px + env(safe-area-inset-bottom));
+    padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+    background: var(--fill);
+    color: var(--text);
+}
+
+body.mobile #openwebrx-panel-status:not(:has(.openwebrx-progressbar--over)) #openwebrx-bar-network-speed {
+    display: inline-block !important;
+}
+
+/*
+ * Output
+ */
+
+body.mobile #openwebrx-output {
+    bottom: var(--dock, 0);
+    width: 100%;
+    height: min(280px, calc(100% - var(--strip) - var(--dock, 0px)));
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    background: var(--ground);
+}
+
+body.mobile .openwebrx-output-bar [role=tablist] {
+    margin-left: 0;
+}
+
+body.mobile .openwebrx-output-bar button {
+    padding: 0 clamp(8px, 3.5vw, 14px);
+}
+
+body.mobile #openwebrx-output-body > * {
+    padding: 8px 12px;
+}
+
+/* Wide tables scroll sideways */
+body.mobile .openwebrx-message-panel {
     overflow-x: auto;
 }
 
-body.mobile #openwebrx-panel-status {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
+/* iOS zooms the page in when a smaller field gets focus */
+body.mobile #openwebrx-chat-name {
+    width: 90px;
 }
 
-body.mobile #openwebrx-panel-status div.openwebrx-progressbar {
-    flex: 1 1 45%;
-    width: auto;
+body.mobile .openwebrx-bubble,
+body.mobile #openwebrx-sound-hint {
+    top: 152px;
 }
 
-body.mobile .openwebrx-message-panel {
-    height: 160px;
-}
-
-body.mobile .openwebrx-message-panel tbody {
-    height: 115px;
-}
-
-body.mobile #openwebrx-digimode-canvas-container {
-    height: 70px !important;
-}
-
-/* No room for both the signal and the messages in landscape */
+/* On its side, a phone has more width than height */
 @media (max-height: 480px) {
-    body.mobile #openwebrx-digimode-canvas-container {
-        display: none;
+    body.mobile .openwebrx-waterfall-container {
+        --strip: 120px;
     }
 
-    body.mobile #openwebrx-panel-digimodes {
-        margin: 0;
-        padding: 0;
+    body.mobile .openwebrx-spectrum-container {
+        height: 56px;
     }
-}
 
-body.mobile .openwebrx-dialog {
-    box-sizing: border-box;
-    width: calc(100% - 20px);
-    max-width: 480px;
-    max-height: calc(100% - 20px);
-    overflow-y: auto;
-}
+    body.mobile #openwebrx-passband {
+        top: calc(var(--strip) - 56px);
+    }
 
-body.mobile .openwebrx-bubble {
-    box-sizing: border-box;
-    max-width: 90%;
-    padding: 15px 20px;
-    font-size: 15pt;
+    body.mobile .openwebrx-tag-full {
+        grid-template-columns: auto auto 1fr;
+        grid-template-rows: 48px auto;
+    }
+
+    body.mobile .webrx-actual-freq {
+        height: 48px;
+        padding-top: 0;
+        font-size: 32px;
+        line-height: 48px;
+    }
+
+    body.mobile #openwebrx-smeter {
+        grid-column: 1 / 3;
+        grid-row: 2;
+        align-self: center;
+        margin: 0 16px;
+    }
+
+    body.mobile .openwebrx-tag-values,
+    body.mobile .openwebrx-tag-actions {
+        grid-column: 3;
+        border-top: 0;
+        border-left: 1px solid var(--line);
+    }
+
+    body.mobile .openwebrx-tag-actions {
+        border-top: 1px solid var(--line);
+    }
+
+    body.mobile .openwebrx-tag-values button {
+        padding: 4px 14px;
+        gap: 0;
+    }
+
+    body.mobile .openwebrx-tag-actions button {
+        height: 44px !important;
+    }
 }

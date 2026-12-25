@@ -1,0 +1,29 @@
+# OpenWebRX+ receiver page
+
+The page where a listener tunes the radio, watches the waterfall and hears a signal.
+
+## Language
+
+**Signal tag**:
+The small set of controls attached to the tuned signal on the waterfall. It moves with the signal.
+_Avoid_: Receiver panel, control panel
+
+**Popover**:
+A short list or slider that opens from one value on the signal tag.
+_Avoid_: Drawer, section
+
+**Command menu**:
+The one searchable list of everything a listener can go to or do: frequencies, bands, modes, decoders, bookmarks, pages and actions.
+_Avoid_: Main menu, command palette
+
+**Spectrum strip**:
+The always-visible graph of signal strength across the band, above the waterfall. It carries the squelch line.
+_Avoid_: Spectrum display, FFT
+
+**Squelch line**:
+The level on the spectrum strip that a signal must rise above to be heard.
+_Avoid_: Threshold
+
+**Palette**:
+One set of colors for the whole page, waterfall included. A listener picks it, and it stays on their device.
+_Avoid_: Theme, skin

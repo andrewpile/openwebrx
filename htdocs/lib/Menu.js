@@ -1,23 +1,17 @@
 //
 // Main menu, opened by the button in the page header.
-// Phones show the same buttons elsewhere, see Mobile.js and MobilePages.js.
+// Phones show the same buttons elsewhere, see MobilePages.js. The receiver
+// page has its own menu, see CommandMenu.js.
 //
 
 (function() {
+    if (document.getElementById('webrx-page-container')) return;
+
     var top = document.querySelector('.webrx-top-container');
     var button = document.getElementById('openwebrx-menu-button');
     var menu = document.getElementById('openwebrx-main-menu');
 
-    // Show which panels are on
-    function markPanels() {
-        menu.querySelectorAll('[data-toggle-panel]').forEach(function(item) {
-            var panel = document.getElementById(item.dataset.togglePanel);
-            item.classList.toggle('on', !!panel && panel_displayed(panel));
-        });
-    }
-
     function toggle(on) {
-        if (on && window.panel_displayed) markPanels();
         top.classList.toggle('menu-open', on);
         button.setAttribute('aria-expanded', on);
     }
