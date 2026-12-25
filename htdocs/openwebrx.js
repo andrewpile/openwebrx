@@ -1276,15 +1276,8 @@ var audio_buffer_maximal_length_sec = 1; //actual number of samples are calculat
 function onAudioStart(apiType){
     divlog('Web Audio API successfully initialized, using ' + apiType  + ' API, sample rate: ' + audioEngine.getSampleRate() + " Hz");
 
-    hideOverlay();
-
     // canvas_container is set after waterfall_init() has been called. we cannot initialize before.
     //if (canvas_container) synchronize_demodulator_init();
-
-    //hide log panel in a second (if user has not hidden it yet)
-    window.setTimeout(function () {
-        toggle_panel("openwebrx-panel-log", !!was_error);
-    }, 2000);
 
     // Load audio settings from local storage
     UI.loadAudioSettings();
@@ -1466,21 +1459,9 @@ function openwebrx_init() {
     // Name used by map links to tune receiver
     frames.name = 'openwebrx-rx';
 
-    // Show Android app link when running on Android
-    if (/android/i.test(navigator.userAgent)) {
-        $('#openwebrx-get-android-app').show();
-    }
-
     audioEngine = new AudioEngine(audio_buffer_maximal_length_sec, audioReporter);
-    var $overlay = $('#openwebrx-autoplay-overlay');
-    $overlay.on('click', function(){
-        audioEngine.resume();
-    });
     audioEngine.onStart(onAudioStart);
-    if (!audioEngine.isAllowed()) {
-        $('body').append($overlay);
-        $overlay.show();
-    }
+    startAudio();
     fft_codec = new ImaAdpcmCodec();
     initProgressBars();
     open_websocket();
@@ -1555,12 +1536,31 @@ function update_dmr_timeslot_filtering() {
     UI.getDemodulator().setDmrFilter(filter);
 }
 
-function hideOverlay() {
-    var $overlay = $('#openwebrx-autoplay-overlay');
-    $overlay.css('opacity', 0);
-    $overlay.on('transitionend', function() {
-        $overlay.hide();
+// Start playing right away. Browsers may hold the sound back until the first
+// click, tap, or key press, so let any of those start it.
+function startAudio() {
+    // Hide log panel shortly (if user has not hidden it yet)
+    window.setTimeout(function () {
+        toggle_panel("openwebrx-panel-log", !!was_error);
+    }, 2000);
+
+    if (audioEngine.isAllowed()) return;
+
+    var events = ['pointerup', 'touchend', 'click', 'keydown'];
+    var resume = function() { audioEngine.resume(); };
+    events.forEach(function(e) { document.addEventListener(e, resume, true); });
+
+    // Do not flash the hint when the sound is about to start by itself
+    var $hint = $('#openwebrx-sound-hint');
+    var timer = setTimeout(function() { $hint.show(); }, 1500);
+
+    audioEngine.onStart(function() {
+        clearTimeout(timer);
+        $hint.hide();
+        events.forEach(function(e) { document.removeEventListener(e, resume, true); });
     });
+
+    resume();
 }
 
 var rt = function (s, n) {

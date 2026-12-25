@@ -1,13 +1,11 @@
 <link rel="stylesheet" type="text/css" href="${document_root}static/css/mobile-pages.css" />
+<link rel="stylesheet" type="text/css" href="${document_root}static/css/menu.css" />
 <div class="webrx-top-container">
     <div class="webrx-top-bar">
-        <a href="https://www.openwebrx.de/" target="_blank"><svg viewBox="0 0 591 100" class="webrx-top-logo"><title>Visit the OpenWebRX homepage</title><use xlink:href="${document_root}static/gfx/svg-defs.svg#top-logo"></use></svg></a>
-        <img class="webrx-rx-avatar openwebrx-photo-trigger" src="${document_root}static/gfx/openwebrx-avatar.png" alt="Receiver avatar"/>
-        <div class="webrx-rx-texts openwebrx-photo-trigger">
-            <h1 class="webrx-rx-title">${receiver_name}</h1>
-            <div class="webrx-rx-desc">${receiver_location} | Loc: ${locator}, ASL: ${receiver_asl} m</div>
-        </div>
-        <section class="openwebrx-main-buttons">
+        <button type="button" id="openwebrx-menu-button" title="Menu" aria-label="Menu" aria-expanded="false" aria-controls="openwebrx-main-menu">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16" /></svg>
+        </button>
+        <section id="openwebrx-main-menu" class="openwebrx-main-buttons">
             <a class="button" id="openwebrx-mobile-home" href="${document_root}."><svg viewBox="0 -960 960 960"><use xlink:href="${document_root}static/gfx/svg-defs.svg#panel-receiver"></use></svg><br/>Receiver</a>
             <a class="button" href="${receiver_help}" target="openwebrx-help"><svg viewBox="0 -960 960 960"><use xlink:href="${document_root}static/gfx/svg-defs.svg#panel-help"></use></svg><br/>Help</a>
             <div class="button" data-toggle-panel="openwebrx-panel-status"><svg viewBox="0 -960 960 960"><use xlink:href="${document_root}static/gfx/svg-defs.svg#panel-status"></use></svg><br/>Status</div>
@@ -28,13 +26,6 @@
             </script>
         </section>
     </div>
-    <div class="openwebrx-description-container">
-        <div class="webrx-rx-photo-title">${photo_title}</div>
-        <div class="webrx-rx-photo-desc">${photo_desc}</div>
-    </div>
-    <a class="openwebrx-rx-details-arrow openwebrx-rx-details-arrow--down openwebrx-photo-trigger">
-        <svg class="down" viewBox="0 0 43 12"><use xlink:href="${document_root}static/gfx/svg-defs.svg#rx-details-arrow-down"></use></svg>
-        <svg class="up" viewBox="0 0 43 12"><use xlink:href="${document_root}static/gfx/svg-defs.svg#rx-details-arrow-up"></use></svg>
-    </a>
 </div>
 <script src="${document_root}static/lib/MobilePages.js"></script>
+<script src="${document_root}static/lib/Menu.js"></script>
