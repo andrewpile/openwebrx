@@ -31,3 +31,11 @@ _Avoid_: Theme, skin
 **Tuning dial**:
 The row of marks on the signal tag that a listener swipes to change the frequency, one tuning step per mark.
 _Avoid_: Slider, wheel
+
+**Conversation**:
+Everything said on one frequency until it stays quiet for a while.
+_Avoid_: Transmission, session
+
+**Recording**:
+The saved audio of one conversation, without the pauses.
+_Avoid_: Clip, file

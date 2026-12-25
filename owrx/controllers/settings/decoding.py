@@ -124,6 +124,21 @@ class DecodingSettingsController(SettingsFormController):
                 ),
             ),
             Section(
+                "Conversation recording",
+                CheckboxInput(
+                    "voice_enabled",
+                    "Record voice conversations on the current band",
+                ),
+                NumberInput(
+                    "voice_max_size",
+                    "Space for recordings",
+                    validator=RangeValidator(10, 100000),
+                    infotext="The oldest recordings get deleted to make room for new ones. "
+                    + "An hour of conversation takes 14 MB.",
+                    append="MB",
+                ),
+            ),
+            Section(
                 "Speech to text transcription",
                 TextInput(
                     "speech_url",

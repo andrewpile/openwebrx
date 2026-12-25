@@ -1,0 +1,529 @@
+/*
+ * Recordings page, see lib/Recordings.js. Colors come from lib/Palette.js,
+ * same as on the receiver page.
+ */
+
+@font-face {
+    font-family: 'IBM Plex Mono';
+    src: url('../fonts/IBMPlexMono-Regular.woff2') format('woff2');
+    font-weight: 400;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'IBM Plex Mono';
+    src: url('../fonts/IBMPlexMono-Medium.woff2') format('woff2');
+    font-weight: 500 700;
+    font-display: swap;
+}
+
+:root {
+    color-scheme: dark;
+    --ground: #04140B;
+    --fill: #0E3A24;
+    --line: #2F5B42;
+    --muted: #9CC9AE;
+    --text: #D9FFE8;
+    --accent: #5CFF9D;
+    --warn: #FF6B5C;
+    --side: max(16px, env(safe-area-inset-left), env(safe-area-inset-right), 50vw - 440px);
+    accent-color: var(--accent);
+    scrollbar-color: var(--line) transparent;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--text);
+    font: 16px/20px 'IBM Plex Mono', monospace;
+    -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+button {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: -2px;
+}
+
+b {
+    font-weight: 500;
+}
+
+ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+svg {
+    display: block;
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/*
+ * Header
+ */
+
+header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: env(safe-area-inset-top) var(--side) 0;
+    border-bottom: 1px solid var(--line);
+    background: var(--ground);
+}
+
+.back {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 52px;
+    margin-left: -6px;
+    padding-right: 6px;
+    color: var(--muted);
+    text-decoration: none;
+}
+
+.back:hover {
+    color: var(--text);
+}
+
+h1 {
+    flex: 1;
+    margin: 0;
+    font-size: 16px;
+    font-weight: 500;
+}
+
+#summary {
+    white-space: nowrap;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+/*
+ * List
+ */
+
+main {
+    padding: 8px var(--side) calc(32px + env(safe-area-inset-bottom));
+}
+
+.has-player main {
+    padding-bottom: calc(168px + env(safe-area-inset-bottom));
+}
+
+h2 {
+    margin: 0;
+    padding: 24px 0 8px;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 400;
+}
+
+.freq {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    white-space: nowrap;
+}
+
+.freq b {
+    font-size: 18px;
+}
+
+.freq small {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+#on-air li {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 48px;
+    border-top: 1px solid var(--fill);
+}
+
+#on-air i {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    margin: 0 10px 0 11px;
+    border: 1.5px solid var(--warn);
+    border-radius: 50%;
+}
+
+#on-air .talking i {
+    background: var(--warn);
+}
+
+#on-air .since {
+    flex: 1;
+    min-width: 0;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+#on-air .talking .since {
+    color: var(--text);
+}
+
+#bands {
+    display: flex;
+    gap: 8px;
+    margin: 20px calc(-1 * var(--side)) 0;
+    padding: 0 var(--side);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+#bands button {
+    flex: none;
+    height: 40px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+#bands button[aria-checked="true"] {
+    border-color: var(--accent);
+    background: var(--fill);
+    color: var(--text);
+}
+
+.recording {
+    display: flex;
+    align-items: stretch;
+    border-top: 1px solid var(--fill);
+}
+
+/* Rows below the first screen are not drawn until needed */
+.recording:nth-child(n + 20) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 57px;
+}
+
+.recording .play {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    grid-template-columns: 32px 148px 84px minmax(0, 1fr) 56px;
+    align-items: center;
+    gap: 14px;
+    min-height: 56px;
+    text-align: left;
+}
+
+.recording .icon {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    color: var(--accent);
+}
+
+.recording .icon svg,
+#play svg {
+    fill: currentColor;
+    stroke-width: 1;
+}
+
+.recording .when {
+    color: var(--muted);
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.outline svg {
+    width: 100%;
+    height: 24px;
+    stroke: var(--line);
+    stroke-width: 1.2;
+    stroke-linecap: butt;
+}
+
+.recording .length {
+    font-size: 14px;
+    text-align: right;
+}
+
+.recording.current {
+    background: var(--fill);
+}
+
+.recording.current .outline svg {
+    stroke: var(--accent);
+}
+
+.tune, .tune-space {
+    flex: none;
+    width: 84px;
+}
+
+.tune {
+    display: grid;
+    place-items: center end;
+    min-height: 44px;
+    color: var(--muted);
+    font-size: 14px;
+    text-decoration: none;
+}
+
+@media (hover: hover) {
+    .recording:hover {
+        background: var(--fill);
+    }
+
+    .tune:hover {
+        color: var(--accent);
+    }
+}
+
+.recording .tune {
+    padding-right: 12px;
+}
+
+#more {
+    display: block;
+    width: 100%;
+    height: 48px;
+    margin-top: 16px;
+    border: 1px solid var(--line);
+}
+
+#message {
+    max-width: 480px;
+    margin: 40px 0;
+    color: var(--muted);
+    line-height: 24px;
+}
+
+/*
+ * Player
+ */
+
+#player {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 2;
+    padding: 12px var(--side) calc(8px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--ground);
+}
+
+.wave {
+    position: relative;
+    height: 44px;
+}
+
+.wave canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* The outline above is what shows the position, this is what moves it */
+.wave input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    appearance: none;
+    -webkit-appearance: none;
+    background: none;
+    cursor: pointer;
+    touch-action: pan-y;
+}
+
+.wave input::-webkit-slider-runnable-track {
+    height: 44px;
+    background: none;
+}
+
+.wave input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 2px;
+    height: 44px;
+    border: 0;
+    border-radius: 0;
+    background: var(--text);
+}
+
+.wave input::-moz-range-track {
+    height: 44px;
+    background: none;
+}
+
+.wave input::-moz-range-thumb {
+    width: 2px;
+    height: 44px;
+    border: 0;
+    border-radius: 0;
+    background: var(--text);
+}
+
+.controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.controls button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    min-width: 48px;
+    height: 48px;
+    color: var(--muted);
+}
+
+.controls button:hover {
+    color: var(--text);
+}
+
+.controls #play {
+    background: var(--accent);
+    color: var(--ground);
+}
+
+.what {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    padding-left: 8px;
+}
+
+.what > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#position {
+    color: var(--muted);
+    font-size: 14px;
+}
+
+/*
+ * Phones
+ */
+
+@media (max-width: 640px) {
+    .back span,
+    #playing span {
+        display: none;
+    }
+
+    .recording .play {
+        grid-template-columns: 32px minmax(0, 1fr) auto;
+        grid-template-areas: "icon freq length" "icon when length";
+        gap: 0 12px;
+        min-height: 64px;
+        padding: 8px 0;
+    }
+
+    .recording:nth-child(n + 20) {
+        contain-intrinsic-size: auto none auto 65px;
+    }
+
+    .recording .icon { grid-area: icon; }
+    .recording .freq { grid-area: freq; }
+    .recording .when { grid-area: when; }
+    .recording .length { grid-area: length; }
+
+    .recording .outline {
+        display: none;
+    }
+
+    .tune-space {
+        width: 12px;
+    }
+
+    #on-air li {
+        display: grid;
+        grid-template-columns: 32px minmax(0, 1fr) auto;
+        grid-template-areas: "dot freq tune" "dot since tune";
+        align-content: center;
+        gap: 0 12px;
+        min-height: 64px;
+        padding: 8px 0;
+    }
+
+    #on-air i {
+        grid-area: dot;
+        margin: 0 11px;
+    }
+
+    #on-air .freq { grid-area: freq; }
+    #on-air .since { grid-area: since; }
+    #on-air .tune {
+        grid-area: tune;
+        padding-right: 12px;
+    }
+}
+
+@media (max-width: 359px) {
+    #back {
+        display: none !important;
+    }
+}
+
+/* Phones on their side have no height to spare */
+@media (max-height: 480px) and (min-width: 641px) {
+    #player {
+        display: flex;
+        flex-direction: row-reverse;
+        align-items: center;
+        gap: 16px;
+        padding-top: 8px;
+    }
+
+    .wave {
+        flex: 1;
+    }
+
+    .controls {
+        margin: 0;
+    }
+
+    .has-player main {
+        padding-bottom: calc(96px + env(safe-area-inset-bottom));
+    }
+}

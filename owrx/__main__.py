@@ -15,6 +15,7 @@ from owrx.feature import FeatureDetector
 from owrx.sdr import SdrService
 from socketserver import ThreadingMixIn
 from owrx.service import Services
+from owrx.voice import VoiceService
 from owrx.websocket import WebSocketConnection
 from owrx.reporting import ReportingEngine
 from owrx.version import openwebrx_version
@@ -155,6 +156,7 @@ Support and info:       https://groups.io/g/openwebrx
     SdrService.getAllSources()
 
     Services.start()
+    VoiceService.start()
 
     # Instantiate and start GPS location updater
     GpsUpdater.init()
@@ -191,6 +193,7 @@ Support and info:       https://groups.io/g/openwebrx
     WebSocketConnection.closeAll()
     Markers.stop()
     GpsUpdater.stop()
+    VoiceService.stop()
     Services.stop()
     SdrService.stopAllSources()
     DecoderQueue.stopAll()

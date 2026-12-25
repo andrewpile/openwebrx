@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <title>Recordings | OpenWebRX+</title>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="theme-color" content="#04140B" />
+        <link rel="shortcut icon" type="image/x-icon" href="static/favicon.ico" />
+        <link rel="stylesheet" type="text/css" href="static/css/recordings.css" />
+        <script src="static/lib/jquery-3.7.1.min.js"></script>
+        <script src="static/lib/Utils.js"></script>
+        <script src="static/lib/Recordings.js"></script>
+        <script src="static/lib/Palette.js"></script>
+    </head>
+    <body>
+        <header>
+            <a class="back" href="." title="Receiver">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg>
+                <span>Receiver</span>
+            </a>
+            <h1>Recordings</h1>
+            <span id="summary"></span>
+        </header>
+
+        <main>
+            <section id="on-air" aria-labelledby="on-air-title" hidden>
+                <h2 id="on-air-title">Recording now</h2>
+                <ul></ul>
+            </section>
+            <div id="bands" role="radiogroup" aria-label="Band" hidden></div>
+            <div id="recordings"></div>
+            <button type="button" id="more" hidden>Show older</button>
+            <p id="message" role="status">Loading&hellip;</p>
+        </main>
+
+        <section id="player" aria-label="Player" hidden>
+            <div class="wave">
+                <canvas aria-hidden="true"></canvas>
+                <input type="range" min="0" max="1" step="0.1" value="0" aria-label="Position" />
+            </div>
+            <div class="controls">
+                <button type="button" id="play" aria-label="Pause"></button>
+                <div class="what">
+                    <b id="playing"></b>
+                    <span id="position"></span>
+                </div>
+                <button type="button" id="back" title="Back 10 seconds">&minus;10s</button>
+                <button type="button" id="speed" title="Playback speed">1&times;</button>
+                <button type="button" id="next" title="Next recording">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.5v13l9-6.5zM18 5.5v13" /></svg>
+                </button>
+            </div>
+            <audio preload="auto"></audio>
+        </section>
+    </body>
+</html>
