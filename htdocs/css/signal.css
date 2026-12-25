@@ -1287,6 +1287,19 @@ input.openwebrx-slider::-moz-range-thumb,
     height: min(440px, calc(100% - var(--strip) - 56px));
 }
 
+/* Leave room for the signal tag, beside the panel or at least above it */
+@media (max-height: 1000px) {
+    body:not(.mobile) #openwebrx-output {
+        width: clamp(420px, 100% - 372px, 640px);
+    }
+}
+
+@media (max-height: 1000px) and (max-width: 791px) {
+    body:not(.mobile) #openwebrx-output {
+        max-height: calc(100% - var(--strip) - 117px);
+    }
+}
+
 .openwebrx-output-bar {
     display: flex;
     flex: none;

@@ -9,6 +9,7 @@
 function SignalTag() {}
 
 SignalTag.width = 340;
+SignalTag.height = 260;
 SignalTag.restAfter = 4000;
 
 SignalTag.init = function() {
@@ -50,6 +51,9 @@ SignalTag.init = function() {
     document.addEventListener('mousedown', function(e) {
         if (e.target.closest('button')) e.preventDefault();
     });
+
+    // The output panel may need the tag's place, see position()
+    new ResizeObserver(function() { me.position(); }).observe($('#openwebrx-output')[0]);
 
     this.initSteps();
     Palette.renderSwatches($('#openwebrx-swatches'));
@@ -128,11 +132,30 @@ SignalTag.position = function() {
     var flip = gone? gone === 'right' : x2 + margin + this.width > screen - margin;
     var left  = Math.max(margin, Math.min(x2, screen - this.width - margin * 2) + margin);
     var right = Math.max(margin, Math.min(screen - x1, screen - this.width - margin * 2) + margin);
+
+    // On short screens, stay beside the output panel rather than cover it
+    var beside = this.besideOutput(margin);
+    if (beside && (flip? screen - right - this.width : left) < beside) {
+        flip = false;
+        left = beside;
+    }
+
     this.$el.toggleClass('flipped', flip).attr('data-gone', gone)
         .css(flip? { left: 'auto', right: right + 'px' } : { left: left + 'px', right: 'auto' });
 
     var popover = this.$el.find(':popover-open')[0];
     if (popover) this.positionPopover(popover);
+};
+
+// Where the tag clears an output panel that reaches up to it, or 0 if there
+// is no such panel, or no room next to it.
+SignalTag.besideOutput = function(margin) {
+    var output = $('#openwebrx-output')[0].getBoundingClientRect();
+    if (!output.width) return 0;
+    if (!this.isResting()) this.height = this.$el[0].offsetHeight;
+    var tagBottom = this.$el[0].getBoundingClientRect().top + this.height;
+    var fits = output.right + margin + this.width <= waterfallWidth();
+    return output.top < tagBottom && fits? output.right + margin : 0;
 };
 
 SignalTag.printPassband = function(low, high) {
