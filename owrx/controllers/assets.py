@@ -1,11 +1,14 @@
 from . import Controller
 from owrx.config.core import CoreConfig
 from datetime import datetime, timezone
+from functools import lru_cache
 import mimetypes
 import os
+import re
 import importlib.resources
 from abc import ABCMeta, abstractmethod
 import gzip
+import hashlib
 
 import logging
 
@@ -13,17 +16,24 @@ logger = logging.getLogger(__name__)
 
 
 class GzipMixin(object):
-    def send_response(self, content, code=200, headers=None, content_type="text/html", *args, **kwargs):
-        if self.zipable(content_type) and "accept-encoding" in self.request.headers:
-            accepted = [s.strip().lower() for s in self.request.headers["accept-encoding"].split(",")]
-            if "gzip" in accepted:
-                if type(content) == str:
-                    content = content.encode()
-                content = self.gzip(content)
-                if headers is None:
-                    headers = {}
+    # Pass the content in compressed form, too, if it is at hand
+    def send_response(
+        self, content, code=200, headers=None, content_type="text/html", compressed=None, *args, **kwargs
+    ):
+        if content and self.zipable(content_type):
+            headers = dict(headers or {}, Vary="Accept-Encoding")
+            if type(content) == str:
+                content = content.encode()
+            if self.acceptsGzip():
+                content = compressed or self.gzip(content)
                 headers["Content-Encoding"] = "gzip"
+            # Lets browsers notice, rather than keep, what did not arrive in full
+            headers["Content-Length"] = len(content)
         super().send_response(content, code, headers=headers, content_type=content_type, *args, **kwargs)
+
+    def acceptsGzip(self):
+        accepted = self.request.headers.get("accept-encoding", "").split(",")
+        return "gzip" in [s.strip().lower() for s in accepted]
 
     def zipable(self, content_type):
         types = ["application/json", "application/javascript", "text/javascript", "text/css", "text/html", "image/svg+xml"]
@@ -36,32 +46,59 @@ class GzipMixin(object):
 # Browsers may keep files, but have to ask if there is a newer one
 MAX_AGE = 0
 
+# Unless the address has the version of the file, as given by addVersions()
+MAX_AGE_VERSIONED = 365 * 24 * 60 * 60
 
-class ModificationAwareController(Controller, metaclass=ABCMeta):
-    @abstractmethod
-    def getModified(self, file):
-        pass
 
-    def wasModified(self, file):
+@lru_cache(maxsize=256)
+def _readText(files):
+    contents = []
+    for path, _, _ in files:
+        with open(path, "rb") as f:
+            contents.append(f.read())
+    content = b"\n".join(contents)
+    return content, gzip.compress(content), hashlib.sha256(content).hexdigest()[:16]
+
+
+# Joined text of given files from htdocs, the same compressed, and its version.
+# Stays in memory until one of the files changes.
+def readText(names):
+    files = []
+    for name in names:
+        path = str(importlib.resources.files("htdocs").joinpath(name))
+        stat = os.stat(path)
+        files.append((path, stat.st_mtime_ns, stat.st_size))
+    return _readText(tuple(files))
+
+
+# Add versions to the links to scripts and style sheets of a page. The version
+# comes from the content, so there is never anything else to be had under it.
+def addVersions(html):
+    def add(match):
+        folder, name = match.groups()
         try:
-            modified = self.getModified(file).replace(microsecond=0)
+            names = CompiledAssetsController.profiles[name] if folder == "compiled" else [name]
+            return '{}?v={}"'.format(match.group(0)[:-1], readText(names)[2])
+        except (KeyError, OSError):
+            return match.group(0)
 
-            if modified is not None and "If-Modified-Since" in self.handler.headers:
-                client_modified = datetime.strptime(
-                    self.handler.headers["If-Modified-Since"], "%a, %d %b %Y %H:%M:%S %Z"
-                ).replace(tzinfo=timezone.utc)
-                if modified <= client_modified:
-                    return False
-        except FileNotFoundError:
-            pass
+    return re.sub(r'\b(?:src|href)="(?:\.\./)*(static|compiled)/([^"?]+\.(?:js|css))"', add, html)
 
-        return True
+
+class ModificationAwareController(Controller):
+    def getLastModified(self, paths):
+        return datetime.fromtimestamp(max(os.path.getmtime(p) for p in paths), timezone.utc)
+
+    def wasModified(self, modified):
+        if "If-Modified-Since" not in self.handler.headers:
+            return True
+        client_modified = datetime.strptime(
+            self.handler.headers["If-Modified-Since"], "%a, %d %b %Y %H:%M:%S %Z"
+        ).replace(tzinfo=timezone.utc)
+        return modified.replace(microsecond=0) > client_modified
 
 
 class AssetsController(GzipMixin, ModificationAwareController, metaclass=ABCMeta):
-    def getModified(self, file):
-        return datetime.fromtimestamp(os.path.getmtime(self.getFilePath(file)), timezone.utc)
-
     def openFile(self, file):
         return open(self.getFilePath(file), "rb")
 
@@ -71,10 +108,10 @@ class AssetsController(GzipMixin, ModificationAwareController, metaclass=ABCMeta
 
     def serve_file(self, file, content_type=None):
         try:
-            modified = self.getModified(file)
+            modified = self.getLastModified([self.getFilePath(file)])
 
-            if not self.wasModified(file):
-                self.send_response("", code=304)
+            if not self.wasModified(modified):
+                self.send_response("", code=304, content_type=None)
                 return
 
             f = self.openFile(file)
@@ -92,7 +129,38 @@ class AssetsController(GzipMixin, ModificationAwareController, metaclass=ABCMeta
         self.serve_file(filename)
 
 
-class OwrxAssetsController(AssetsController):
+# Text files that come with the receiver
+class TextAssetsController(GzipMixin, ModificationAwareController):
+    def serve_text(self, names, content_type):
+        modified = self.getLastModified([importlib.resources.files("htdocs").joinpath(n) for n in names])
+
+        if not self.wasModified(modified):
+            self.send_response("", code=304, content_type=None)
+            return
+
+        content, compressed, version = readText(names)
+        versioned = self.request.query.get("v") == [version]
+        self.send_response(
+            content,
+            compressed=compressed,
+            content_type=content_type,
+            last_modified=modified,
+            max_age=MAX_AGE_VERSIONED if versioned else MAX_AGE,
+        )
+
+
+class OwrxAssetsController(TextAssetsController, AssetsController):
+    def serve_file(self, file, content_type=None):
+        if content_type is None:
+            (content_type, encoding) = mimetypes.guess_type(file)
+        if not self.zipable(content_type):
+            super().serve_file(file, content_type)
+            return
+        try:
+            self.serve_text([file], content_type)
+        except FileNotFoundError:
+            self.send_response("file not found", code=404)
+
     def getFilePath(self, file):
         mappedFiles = {
             "gfx/openwebrx-avatar.png": "receiver_avatar",
@@ -119,7 +187,7 @@ class AprsSymbolsController(AssetsController):
         return self.path + file
 
 
-class CompiledAssetsController(GzipMixin, ModificationAwareController):
+class CompiledAssetsController(TextAssetsController):
     profiles = {
         "receiver.js": [
             "lib/chroma.min.js",
@@ -153,6 +221,12 @@ class CompiledAssetsController(GzipMixin, ModificationAwareController):
             "lib/Clock.js",
             "lib/Chat.js",
             "lib/UI.js",
+            "lib/Palette.js",
+            "lib/Output.js",
+            "lib/SignalTag.js",
+            "lib/CommandMenu.js",
+            "lib/Mobile.js",
+            "plugins.js",
         ],
         "map-google.js": [
             "lib/jquery-3.7.1.min.js",
@@ -210,24 +284,5 @@ class CompiledAssetsController(GzipMixin, ModificationAwareController):
             self.send_response("profile not found", code=404)
             return
 
-        files = CompiledAssetsController.profiles[profileName]
-        files = [importlib.resources.files("htdocs").joinpath(f) for f in files]
-
-        modified = self.getModified(files)
-
-        if not self.wasModified(files):
-            self.send_response("", code=304)
-            return
-
-        contents = [self.getContents(f) for f in files]
-
         (content_type, encoding) = mimetypes.guess_type(profileName)
-        self.send_response("\n".join(contents), content_type=content_type, last_modified=modified, max_age=MAX_AGE)
-
-    def getContents(self, file):
-        with open(file) as f:
-            return f.read()
-
-    def getModified(self, files):
-        modified = [os.path.getmtime(f) for f in files]
-        return datetime.fromtimestamp(max(*modified), timezone.utc)
+        self.serve_text(CompiledAssetsController.profiles[profileName], content_type)
