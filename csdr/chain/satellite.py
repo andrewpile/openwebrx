@@ -3,88 +3,49 @@ from csdr.module.satellite import SatDumpModule
 from owrx.config.core import CoreConfig
 
 from datetime import datetime
+from typing import Optional
 import logging
 
 logger = logging.getLogger(__name__)
 
 
-class NoaaAptDemodulator(ServiceDemodulator):
+class SatDumpDemodulator(ServiceDemodulator):
+    def __init__(self, mode: str, name: str, sampleRate: int, options: Optional[dict] = None, **kwargs):
+        d = datetime.utcnow()
+        self.outFolder = "{0}/satdump/{1}-{2}".format(
+            CoreConfig().get_temporary_directory(),
+            name,
+            d.strftime('%y%m%d-%H%M%S')
+        )
+        self.sampleRate = sampleRate
+        workers = [
+            SatDumpModule(mode = mode,
+                sampleRate = sampleRate,
+                outFolder  = self.outFolder,
+                options    = { **(options or {}), "start_timestamp" : int(d.timestamp()) },
+                **kwargs
+            )
+        ]
+        super().__init__(workers)
+
+    def getFixedAudioRate(self) -> int:
+        return self.sampleRate
+
+    def supportsSquelch(self) -> bool:
+        return False
+
+
+class NoaaAptDemodulator(SatDumpDemodulator):
     def __init__(self, satellite: int = 19, service: bool = False):
-        d = datetime.utcnow()
-        self.outFolder  = "{0}/satdump/NOAA{1}-{2}".format(
-            CoreConfig().get_temporary_directory(),
-            satellite,
-            d.strftime('%y%m%d-%H%M%S')
-        )
-        self.sampleRate = 50000
-        workers = [
-            SatDumpModule(mode = "noaa_apt",
-                sampleRate = self.sampleRate,
-                outFolder  = self.outFolder,
-                options    = {
-                    "satellite_number" : satellite,
-                    "start_timestamp"  : int(d.timestamp())
-                }
-            )
-        ]
-        # Connect all the workers
-        super().__init__(workers)
-
-    def getFixedAudioRate(self) -> int:
-        return self.sampleRate
-
-    def supportsSquelch(self) -> bool:
-        return False
+        super().__init__("noaa_apt", "NOAA{0}".format(satellite), 50000, options = { "satellite_number" : satellite })
 
 
-class MeteorLrptDemodulator(ServiceDemodulator):
+class MeteorLrptDemodulator(SatDumpDemodulator):
     def __init__(self, symbolrate: int = 72, service: bool = False):
-        d = datetime.utcnow()
-        self.outFolder = "{0}/satdump/METEOR-{1}".format(
-            CoreConfig().get_temporary_directory(),
-            d.strftime('%y%m%d-%H%M%S')
-        )
-        self.sampleRate = 150000
         mode = "meteor_m2-x_lrpt_80k" if symbolrate == 80 else "meteor_m2-x_lrpt"
-        workers = [
-            SatDumpModule(mode = mode,
-                sampleRate = self.sampleRate,
-                outFolder  = self.outFolder,
-                options    = { "start_timestamp" : int(d.timestamp()) }
-            )
-        ]
-        # Connect all the workers
-        super().__init__(workers)
-
-    def getFixedAudioRate(self) -> int:
-        return self.sampleRate
-
-    def supportsSquelch(self) -> bool:
-        return False
+        super().__init__(mode, "METEOR", 150000)
 
 
-class ElektroLritDemodulator(ServiceDemodulator):
+class ElektroLritDemodulator(SatDumpDemodulator):
     def __init__(self, symbolrate: int = 72, service: bool = False):
-        d = datetime.utcnow()
-        self.outFolder = "{0}/satdump/ELEKTRO-{1}".format(
-            CoreConfig().get_temporary_directory(),
-            d.strftime('%y%m%d-%H%M%S')
-        )
-        self.sampleRate = 400000
-        mode = "elektro_lrit"
-        workers = [
-            SatDumpModule(mode = mode,
-                sampleRate = self.sampleRate,
-                frequency = 1691000000,
-                outFolder  = self.outFolder,
-                options    = { "start_timestamp" : int(d.timestamp()) }
-            )
-        ]
-        # Connect all the workers
-        super().__init__(workers)
-
-    def getFixedAudioRate(self) -> int:
-        return self.sampleRate
-
-    def supportsSquelch(self) -> bool:
-        return False
+        super().__init__("elektro_lrit", "ELEKTRO", 400000, frequency = 1691000000)
