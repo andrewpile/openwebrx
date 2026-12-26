@@ -130,8 +130,7 @@ MarkerManager.prototype.remove = function(id) {
 
 MarkerManager.prototype.ageAll = function() {
     var now = new Date().getTime();
-    var data = this.markers;
-    $.each(data, function(id, x) {
+    $.each(this.markers, (id, x) => {
         if (x.ttl && now >= x.ttl)
             this.remove(id);
         else if (x.lastseen && !x.age(now - x.lastseen))
