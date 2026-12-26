@@ -1,22 +1,16 @@
 from owrx.web import WebAgent
+from owrx.shared import Shared
 
-import threading
 import logging
 import json
 import re
 
 logger = logging.getLogger(__name__)
 
-class Receivers(WebAgent):
-    sharedInstance = None
-    creationLock = threading.Lock()
-
-    @staticmethod
-    def getSharedInstance():
-        with Receivers.creationLock:
-            if Receivers.sharedInstance is None:
-                Receivers.sharedInstance = Receivers("receivers.json")
-        return Receivers.sharedInstance
+class Receivers(Shared, WebAgent):
+    @classmethod
+    def createShared(cls):
+        return cls("receivers.json")
 
     @staticmethod
     def start():

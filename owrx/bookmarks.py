@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from owrx.config.core import CoreConfig
 from owrx.files import writeSafely
 from owrx.config import Config
+from owrx.shared import Shared
 import json
 import os.path
 import os
@@ -76,15 +77,8 @@ class BookmarkSubscription(object):
         self.subscriptee.unsubscribe(self)
 
 
-class Bookmarks(object):
+class Bookmarks(Shared):
     MAIN_DIR = "/etc/openwebrx/bookmarks.d"
-    sharedInstance = None
-
-    @staticmethod
-    def getSharedInstance():
-        if Bookmarks.sharedInstance is None:
-            Bookmarks.sharedInstance = Bookmarks()
-        return Bookmarks.sharedInstance
 
     def __init__(self):
         self.file_modified = None

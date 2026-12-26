@@ -1,4 +1,5 @@
 from owrx.config import Config
+from owrx.shared import Shared
 import subprocess
 import threading
 import time
@@ -8,18 +9,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-class WiFi(object):
-    sharedInstance = None
-    creationLock = threading.Lock()
-
-    # Return a global instance of the WiFi manager.
-    @staticmethod
-    def getSharedInstance():
-        with WiFi.creationLock:
-            if WiFi.sharedInstance is None:
-                WiFi.sharedInstance = WiFi()
-        return WiFi.sharedInstance
-
+class WiFi(Shared):
     def __init__(self):
         self.lock = threading.Lock()
         self.event = threading.Event()

@@ -1,5 +1,6 @@
 from owrx.config.core import CoreConfig
 from owrx.config import Config
+from owrx.shared import Shared
 from datetime import datetime
 
 import threading
@@ -11,18 +12,8 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-class Storage(object):
-    sharedInstance = None
-    creationLock = threading.Lock()
+class Storage(Shared):
     filePattern = r'[A-Z0-9]+-[0-9]+-[0-9]+(-[0-9]+)?(-[0-9]+)?\.(bmp|png|txt|mp3)'
-
-    # Get shared instance of Storage class
-    @staticmethod
-    def getSharedInstance():
-        with Storage.creationLock:
-            if Storage.sharedInstance is None:
-                Storage.sharedInstance = Storage()
-        return Storage.sharedInstance
 
     # Construct an instance of Storage class
     def __init__(self):

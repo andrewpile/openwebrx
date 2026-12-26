@@ -4,6 +4,7 @@
 #
 
 from owrx.config import Config
+from owrx.shared import Shared
 
 import socket
 import json
@@ -26,17 +27,7 @@ class NoFixError(Exception):
 #
 # GPS Update Thread
 #
-class GpsUpdater(object):
-    sharedInstance = None
-    creationLock = threading.Lock()
-
-    @staticmethod
-    def getSharedInstance():
-        with GpsUpdater.creationLock:
-            if GpsUpdater.sharedInstance is None:
-                GpsUpdater.sharedInstance = GpsUpdater()
-        return GpsUpdater.sharedInstance
-
+class GpsUpdater(Shared):
     @staticmethod
     def start():
         GpsUpdater.getSharedInstance().startThread()

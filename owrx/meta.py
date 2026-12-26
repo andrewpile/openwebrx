@@ -13,6 +13,7 @@ from owrx.aprs import AprsParser, AprsLocation
 from owrx.config import Config
 from owrx.map import Map, LatLngLocation
 from owrx.bands import Bandplan
+from owrx.shared import Shared
 
 logger = logging.getLogger(__name__)
 
@@ -26,18 +27,10 @@ class Enricher(ABC):
         pass
 
 
-class RadioIDCache(object):
+class RadioIDCache(Shared):
     # Seconds until asking again
     TIMEOUT = 86400
     MAX_ENTRIES = 10000
-
-    sharedInstance = None
-
-    @staticmethod
-    def getSharedInstance():
-        if RadioIDCache.sharedInstance is None:
-            RadioIDCache.sharedInstance = RadioIDCache()
-        return RadioIDCache.sharedInstance
 
     def __init__(self):
         self.cache = {}

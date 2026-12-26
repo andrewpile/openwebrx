@@ -7,6 +7,7 @@ import inspect
 from owrx.version import parseVersion
 from owrx.config.core import CoreConfig
 from owrx.config import Config
+from owrx.shared import Shared
 import shlex
 import os
 from datetime import datetime, timedelta
@@ -20,15 +21,7 @@ class UnknownFeatureException(Exception):
     pass
 
 
-class FeatureCache(object):
-    sharedInstance = None
-
-    @staticmethod
-    def getSharedInstance():
-        if FeatureCache.sharedInstance is None:
-            FeatureCache.sharedInstance = FeatureCache()
-        return FeatureCache.sharedInstance
-
+class FeatureCache(Shared):
     def __init__(self):
         self.cache = {}
         self.cachetime = timedelta(hours=2)

@@ -1,6 +1,7 @@
 from owrx.modes import Modes, DigitalMode
 from datetime import datetime, timezone
 from owrx.config import Config
+from owrx.shared import Shared
 import json
 import os
 
@@ -74,15 +75,7 @@ class Band(object):
         return [e for e in self.frequencies if low <= e["frequency"] <= hi]
 
 
-class Bandplan(object):
-    sharedInstance = None
-
-    @staticmethod
-    def getSharedInstance():
-        if Bandplan.sharedInstance is None:
-            Bandplan.sharedInstance = Bandplan()
-        return Bandplan.sharedInstance
-
+class Bandplan(Shared):
     def __init__(self):
         self.bands = []
         self.file_modified = None

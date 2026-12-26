@@ -34,6 +34,7 @@ from owrx.storage import Storage
 from owrx.voice.library import VoiceLibrary
 from owrx.config import Config
 from owrx.config.core import CoreConfig
+from owrx.shared import Shared
 
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
@@ -46,7 +47,6 @@ import posixpath
 import re
 import logging
 import ssl
-import threading
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -104,18 +104,7 @@ class RegexRoute(Route):
         return matches is not None and self.method == request.method
 
 
-class Router(object):
-    sharedInstance = None
-    creationLock = threading.Lock()
-
-    # get shared instance of Router class
-    @staticmethod
-    def getSharedInstance():
-        with Router.creationLock:
-            if Router.sharedInstance is None:
-                Router.sharedInstance = Router()
-        return Router.sharedInstance
-
+class Router(Shared):
     def __init__(self):
         self.bannedAgents = None
         self.bannedNets = None

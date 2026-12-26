@@ -8,25 +8,20 @@ from owrx.lookup import HamCallsign
 from owrx.voice.countries import COUNTRIES
 from owrx.voice.library import VoiceLibrary
 from owrx.voice.licenses import Licenses
+from owrx.shared import Shared
 
 import os
 import sqlite3
 import threading
 
 
-class Stations(object):
-    sharedInstance = None
-    creationLock = threading.Lock()
-
-    @staticmethod
-    def getSharedInstance():
-        with Stations.creationLock:
-            if Stations.sharedInstance is None:
-                Stations.sharedInstance = Stations(
-                    os.path.join(CoreConfig().get_data_directory(), "stations.db"),
-                    Licenses(VoiceLibrary.getSharedInstance().getPath("licenses.db"))
-                )
-        return Stations.sharedInstance
+class Stations(Shared):
+    @classmethod
+    def createShared(cls):
+        return cls(
+            os.path.join(CoreConfig().get_data_directory(), "stations.db"),
+            Licenses(VoiceLibrary.getSharedInstance().getPath("licenses.db"))
+        )
 
     def __init__(self, path: str, licenses: Licenses):
         self.licenses = licenses

@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 from owrx.config.core import CoreConfig
 from owrx.files import writeSafely
+from owrx.shared import Shared
 from datetime import datetime, timezone
 import json
 import hashlib
@@ -128,15 +129,7 @@ class User(object):
         self.enabled = False
 
 
-class UserList(object):
-    sharedInstance = None
-
-    @staticmethod
-    def getSharedInstance():
-        if UserList.sharedInstance is None:
-            UserList.sharedInstance = UserList()
-        return UserList.sharedInstance
-
+class UserList(Shared):
     def __init__(self):
         self.file_modified = None
         self.users = {}
