@@ -95,7 +95,14 @@ Recordings.init = function() {
         }
     });
     window.addEventListener('resize', () => this.drawPlayer());
-    window.addEventListener('pagehide', () => this.quietReceiver(false));
+    // The receiver waits while a recording plays
+    SoundTurn.init((mine) => {
+        if (mine && this.current) this.start();
+        else this.audio.pause();
+    });
+
+    window.addEventListener('hashchange', () => this.markView());
+    this.markView();
 
     this.refresh();
     setInterval(() => { if (!document.hidden) this.refresh(); }, this.refreshInterval);
@@ -114,6 +121,13 @@ Recordings.checkVersion = function() {
         if (this.version && status.page !== this.version && this.audio.paused) window.location.reload();
         this.version = this.version || status.page;
     }).catch(() => {});
+};
+
+Recordings.markView = function() {
+    var view = { '#map': 'map', '#pictures': 'pictures' }[window.location.hash] || 'list';
+    $('nav a').each(function() {
+        $(this).attr('aria-current', this.id === 'view-' + view? 'page' : null);
+    });
 };
 
 Recordings.find = function(name) {
@@ -444,7 +458,7 @@ Recordings.stateChanged = function() {
     var playing = !this.audio.paused;
     $('#play').html(this.icons[playing? 'pause' : 'play']).attr('aria-label', playing? 'Pause' : 'Play');
     this.markCurrent();
-    this.quietReceiver(playing);
+    if (playing) SoundTurn.take(); else SoundTurn.free();
 };
 
 // For the lock screen and the media keys
@@ -491,15 +505,6 @@ Recordings.receiver = function() {
     } catch (e) {
         return null;
     }
-};
-
-// Mute the receiver while a recording plays
-Recordings.quietReceiver = function(on) {
-    var w = this.receiver();
-    if (!w || on === !!this.quieted) return;
-    if (on && w.UI.volumeMuted >= 0) return;
-    this.quieted = on;
-    w.UI.toggleMute(on);
 };
 
 // Tune the receiver that is open already

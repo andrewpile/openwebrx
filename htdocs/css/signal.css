@@ -315,6 +315,17 @@ b {
     color: var(--ground);
 }
 
+/* Fingers need more room than a mouse */
+.touch:not(.mobile) .openwebrx-squelch-controls {
+    top: clamp(0px, calc(var(--y) - 18px), calc(100% - 73px));
+    width: 152px;
+    gap: 1px;
+}
+
+.touch:not(.mobile) .openwebrx-squelch-controls button {
+    height: 36px;
+}
+
 /*
  * Waterfall
  */

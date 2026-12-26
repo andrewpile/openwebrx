@@ -2,6 +2,7 @@ from owrx.bands import Bandplan
 from owrx.config import Config
 from owrx.controllers.assets import GzipMixin
 from owrx.controllers.template import WebpageController
+from owrx.pictures import PictureLibrary
 from owrx.sdr import SdrService
 from owrx.voice import Listener, VoiceService
 from owrx.voice.library import VoiceLibrary
@@ -70,6 +71,20 @@ class RecordingsController(GzipMixin, WebpageController):
                 half = props["samp_rate"] * Listener.USABLE / 2
                 ranges.append([props["center_freq"] - half, props["center_freq"] + half])
         return ranges
+
+
+# Conversations going on right now, for the scanner
+class TalkingController(WebpageController):
+    def indexAction(self):
+        self.send_response(
+            json.dumps(VoiceService.getActive()), content_type="application/json", headers={"Cache-Control": "no-store"}
+        )
+
+
+class PicturesController(GzipMixin, WebpageController):
+    def indexAction(self):
+        content = {"pictures": PictureLibrary.getSharedInstance().list()}
+        self.send_response(json.dumps(content), content_type="application/json", headers={"Cache-Control": "no-store"})
 
 
 class StationsController(GzipMixin, WebpageController):

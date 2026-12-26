@@ -7,7 +7,8 @@ from owrx.controllers.api import ApiController
 from owrx.controllers.metrics import MetricsController
 from owrx.controllers.file import FilesController, FileController
 from owrx.controllers.recordings import (
-    RecordingController, RecordingsController, StationsController, TranscriptController
+    PicturesController, RecordingController, RecordingsController, StationsController, TalkingController,
+    TranscriptController
 )
 from owrx.controllers.clients import ClientController
 from owrx.controllers.services import ServiceController
@@ -226,6 +227,8 @@ class Router(object):
             StaticRoute("/recordings", RecordingsController),
             StaticRoute("/recordings.json", RecordingsController, options={"action": "listAction"}),
             StaticRoute("/stations.json", StationsController),
+            StaticRoute("/pictures.json", PicturesController),
+            StaticRoute("/talking.json", TalkingController),
             RegexRoute("^/recordings/(%s)\\.mp3$" % VoiceLibrary.namePattern, RecordingController),
             RegexRoute("^/recordings/(%s)\\.json$" % VoiceLibrary.namePattern, TranscriptController),
             StaticRoute("/policy", PolicyController),

@@ -307,7 +307,9 @@ CommandMenu.homeItems = function() {
         { group: 'Go to', name: 'Heard map', hint: 'Where voices are from', search: 'recordings stations call signs',
           // Not in the tab of the recordings, as that may be playing one
           run: () => $('<a href="recordings#map" target="openwebrx-heard" rel="opener"></a>')[0].click() },
-        this.link('Files', 'Saved pictures', 'files', 'F'),
+        { group: 'Go to', name: 'Heard pictures', hint: 'Slow-scan TV', search: 'sstv images photos received',
+          run: () => $('<a href="recordings#pictures" target="openwebrx-heard" rel="opener"></a>')[0].click() },
+        this.link('Files', 'Everything saved', 'files', 'F'),
         this.link('Settings', 'Receiver setup', 'settings', ''),
         this.link('Documentation', 'OpenWebRX+ guide', 'help', 'H')
     ];

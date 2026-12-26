@@ -286,9 +286,6 @@ SignalTag.updateMode = function() {
 
 function SquelchLine() {}
 
-// The spectrum reads about 13 dB lower than the signal meter
-SquelchLine.offset = 13;
-
 SquelchLine.init = function() {
     var me = this;
     this.$el = $('#openwebrx-squelch');
@@ -324,7 +321,7 @@ SquelchLine.init = function() {
 };
 
 SquelchLine.y = function() {
-    var level = parseInt(this.$slider.val()) - this.offset;
+    var level = parseInt(this.$slider.val()) - smeter_offset();
     var height = $('.openwebrx-spectrum-container').height();
     return Math.max(12, Math.min(height - 1,
         height * (1 - (level - spectrum.min) / (spectrum.max - spectrum.min))));
@@ -333,7 +330,7 @@ SquelchLine.y = function() {
 // Set squelch to a place on the spectrum. The very bottom turns it off.
 SquelchLine.set = function(y) {
     var height = $('.openwebrx-spectrum-container').height();
-    var level = spectrum.min + (1 - y / height) * (spectrum.max - spectrum.min) + this.offset;
+    var level = spectrum.min + (1 - y / height) * (spectrum.max - spectrum.min) + smeter_offset();
     this.$slider.val(y >= height - 3? this.$slider.attr('min') : Math.min(0, Math.round(level))).change();
 };
 

@@ -40,6 +40,7 @@ var scanner = null;
 var bookmarks = null;
 var audioEngine = null;
 var wf_data = null;
+var wf_last = null;
 var battery_shown = false;
 
 function zoomInOneStep() {
@@ -88,9 +89,8 @@ function tuneBySquelch(dir) {
     if (wf_data == null) return;
 
     // Get current squelch threshold from the slider
-    // (why do we need to subtract ~13dB here to make FFT match the S-meter?)
     var $slider = $('#openwebrx-panel-receiver .openwebrx-squelch-slider');
-    var squelch = $slider.val() - 13.0;
+    var squelch = $slider.val() - smeter_offset();
 
     // Start from the current offset within the waterfall
     var f = UI.getOffsetFrequency();
@@ -108,7 +108,33 @@ function tuneBySquelch(dir) {
     }
 }
 
+// The signal meter adds up everything within the bandpass, which the waterfall
+// spreads over many points. This is how many dB lower that makes the waterfall.
+// The receiver does not scale the FFT by its size, and takes 70 dB off. Its
+// window takes about 4.7 dB more. Measured with 4096 and 8192 points, on
+// shortwave and FM.
+function smeter_offset() {
+    var demodulator = UI.getDemodulator();
+    var bandpass = demodulator && demodulator.getBandpass();
+    var width = bandpass? Math.abs(bandpass.high_cut - bandpass.low_cut) : 2700;
+    return 74.7 - 10 * Math.log10(fft_size * bandwidth / Math.max(1, width));
+}
+
+// Get what the signal meter shows when there is just noise, judging by the
+// surroundings of the tuned frequency. Most of a band is quiet at any time.
+function noise_level() {
+    if (!wf_last || !UI.getDemodulator()) return null;
+    var middle = (UI.getOffsetFrequency() / bandwidth + 0.5) * wf_last.length;
+    var half = 40000 / bandwidth * wf_last.length;
+    // The edges of the band are weaker than the rest
+    var from = Math.max(0.04 * wf_last.length, middle - half);
+    var to = Math.min(0.96 * wf_last.length, middle + half);
+    var levels = wf_last.slice(from, to).sort();
+    return levels.length? levels[Math.floor(levels.length * 0.4)] + smeter_offset() : null;
+}
+
 function monitorLevels(data) {
+    wf_last = data.slice();
     if (wf_data == null || wf_data.length != data.length) {
         wf_data = data;
     } else {
@@ -491,6 +517,8 @@ var canvas_drag_hz;
 
 // Finger that acts as the mouse
 var touch_id = null;
+// When that finger came down, and where the receiver was tuned to
+var touch_start = null;
 // Zoom level, distance and frequency that two fingers started from
 var pinch = null;
 
@@ -518,7 +546,10 @@ function process_touch(evt) {
     var lost = touch_id !== null && !Array.from(evt.touches).some((t) => t.identifier === touch_id);
     if (evt.type === "touchcancel" || (evt.type === "touchstart" && lost)) release_touch();
 
-    if (evt.type === "touchstart" && touch_id === null) touch_id = evt.changedTouches[0].identifier;
+    if (evt.type === "touchstart" && touch_id === null) {
+        touch_id = evt.changedTouches[0].identifier;
+        touch_start = { time: evt.timeStamp, frequency: UI.getFrequency() };
+    }
     var touch = Array.from(evt.changedTouches).find((t) => t.identifier === touch_id);
     var type = { touchstart: "mousedown", touchmove: "mousemove", touchend: "mouseup" }[evt.type];
     if (!touch || !type) return;
@@ -545,6 +576,10 @@ function process_pinch(evt) {
         var on = "#openwebrx-frequency-container, #webrx-canvas-background";
         if (pinch || touches.some((t) => t.target.closest(on))) {
             release_touch();
+            // The first finger may have tuned a bit before the second one came
+            if (!pinch && touch_start && evt.timeStamp - touch_start.time < 500 &&
+                UI.getFrequency() !== touch_start.frequency) UI.setFrequency(touch_start.frequency, false);
+            touch_start = null;
             TuningDial.cancel();
             SignalTag.cancelMove();
             SquelchLine.drag = null;
@@ -557,8 +592,14 @@ function process_pinch(evt) {
     }
     if (!pinch) return;
     if (evt.type === "touchmove" && touches.length === 2) {
+        // Fingers that slide do not keep their distance exactly
+        var distance = touch_distance(...touches);
+        if (!pinch.zooms && Math.abs(distance - pinch.distance) > 24) {
+            pinch.zooms = true;
+            pinch.distance = Math.max(1, distance);
+        }
         zoom_pinch(
-            pinch.level, touch_distance(...touches) / pinch.distance,
+            pinch.level, pinch.zooms? distance / pinch.distance : 1,
             pinch.offset, touch_middle(...touches)
         );
     }
@@ -1277,16 +1318,18 @@ var canvas_actual_line = -1;
 
 function add_canvas() {
     var new_canvas = document.createElement("canvas");
-    new_canvas.width = fft_size;
+    new_canvas.width = waterfall_columns();
     new_canvas.height = canvas_default_height;
     new_canvas.history = new Uint8ClampedArray(fft_size * canvas_default_height);
     canvas_actual_line = canvas_default_height;
-    new_canvas.openwebrx_top = -canvas_default_height;
+    new_canvas.openwebrx_top = -canvas_default_height * waterfall_row();
+    // One more row to cover the seam
+    new_canvas.style.height = (canvas_default_height + 1) * waterfall_row() + 'px';
     new_canvas.style.transform = 'translate(0, ' + new_canvas.openwebrx_top.toString() + 'px)';
     canvas_context = new_canvas.getContext("2d");
     canvas_container.appendChild(new_canvas);
     canvases.push(new_canvas);
-    while (canvas_container && canvas_container.clientHeight + canvas_default_height * 2 < canvases.length * canvas_default_height) {
+    while (canvas_container && canvas_container.clientHeight / waterfall_row() + canvas_default_height * 2 < canvases.length * canvas_default_height) {
         var c = canvases.shift();
         if (!c) break;
         canvas_container.removeChild(c);
@@ -1311,7 +1354,8 @@ function init_canvas_container() {
 
 function shift_canvases() {
     canvases.forEach(function (p) {
-        p.style.transform = 'translate(0, ' + (p.openwebrx_top++).toString() + 'px)';
+        p.style.transform = 'translate(0, ' + p.openwebrx_top + 'px)';
+        p.openwebrx_top += waterfall_row();
     });
 }
 
@@ -1323,6 +1367,7 @@ function resize_canvases(zoom) {
         width: waterfallWidth() * zoom_factor() + 'px',
         left: zoom_offset_px + "px"
     });
+    waterfall_refine();
 }
 
 function waterfall_init() {
@@ -1345,14 +1390,45 @@ function waterfall_add(data) {
     if (canvas_actual_line <= 0) add_canvas();
 
     // add line to waterfall image
-    var oneline_image = canvas_context.createImageData(w, 1);
+    canvas_actual_line--;
     var canvas = canvases[canvases.length - 1];
-    Waterfall.drawLine(oneline_image.data, data, 0,
-        canvas.history.subarray((canvas_actual_line - 1) * w, canvas_actual_line * w));
-
-    // draw image
-    canvas_context.putImageData(oneline_image, 0, --canvas_actual_line);
+    Waterfall.remember(canvas.history.subarray(canvas_actual_line * w, (canvas_actual_line + 1) * w), data);
+    waterfall_paint(canvas, canvas_actual_line, 1);
     shift_canvases();
+}
+
+// Height of a waterfall line. Sharp screens fit two into a pixel of the page.
+function waterfall_row() {
+    return window.devicePixelRatio >= 2? 0.5 : 1;
+}
+
+// Columns to draw: enough for each pixel of the screen, but not many more, as
+// browsers skip some when they make an image a lot smaller
+function waterfall_columns() {
+    var needed = waterfallWidth() * zoom_factor() * (window.devicePixelRatio || 1);
+    var columns = fft_size;
+    while (columns % 2 === 0 && columns / 2 >= needed) columns /= 2;
+    return columns;
+}
+
+// Draw some lines of the waterfall from what has been received
+function waterfall_paint(canvas, top, lines) {
+    var image = new ImageData(canvas.width, lines);
+    var size = canvas.history.length / canvas.height;
+    for (var i = 0; i < lines; i++) {
+        Waterfall.drawHistory(
+            image.data.subarray(i * canvas.width * 4, (i + 1) * canvas.width * 4),
+            canvas.history.subarray((top + i) * size, (top + i + 1) * size)
+        );
+    }
+    canvas.getContext('2d').putImageData(image, 0, top);
+}
+
+// Draw the waterfall in more or less detail after zooming
+function waterfall_refine() {
+    if (!canvases.length || canvases[canvases.length - 1].width === waterfall_columns()) return;
+    canvases.forEach((canvas) => { canvas.width = waterfall_columns(); });
+    waterfall_recolor();
 }
 
 // Repaint what is already on the screen, after the colors have changed
@@ -1361,9 +1437,7 @@ function waterfall_recolor() {
         // The last canvas is still being filled, from the bottom up
         var top = i === canvases.length - 1? canvas_actual_line : 0;
         if (top >= canvas.height) return;
-        var image = new ImageData(canvas.width, canvas.height - top);
-        Waterfall.drawHistory(image.data, canvas.history.subarray(top * canvas.width));
-        canvas.getContext('2d').putImageData(image, 0, top);
+        waterfall_paint(canvas, top, canvas.height - top);
     });
 }
 
@@ -1496,7 +1570,7 @@ function startAudio() {
     var timer;
     var update = function() {
         clearTimeout(timer);
-        if (audioEngine.isAllowed()) {
+        if (audioEngine.isAllowed() || !SoundTurn.mine) {
             $hint.hide();
         } else {
             // Do not flash the hint when the sound is about to start by itself
@@ -1504,8 +1578,20 @@ function startAudio() {
         }
     };
     var resume = function() {
+        if (!SoundTurn.mine) {
+            SoundTurn.take();
+            if (navigator.audioSession) navigator.audioSession.type = 'playback';
+        }
         if (!audioEngine.isAllowed()) audioEngine.resume();
     };
+    // Phones and tablets let one tab play, and keep all of them silent when
+    // several try. So the tab that was used last plays, and the others wait.
+    SoundTurn.init(function(mine) {
+        // Hand the speaker over, too
+        if (navigator.audioSession) navigator.audioSession.type = mine? 'playback' : 'auto';
+        if (mine) audioEngine.resume(); else audioEngine.suspend();
+        update();
+    });
 
     // Phones also stop the sound later, for calls or when switching apps
     context.addEventListener('statechange', update);
@@ -1519,7 +1605,7 @@ function startAudio() {
     });
 
     update();
-    resume();
+    if (!document.hidden) resume();
 }
 
 var rt = function (s, n) {

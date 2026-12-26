@@ -44,8 +44,6 @@ StationMap.isShown = function() {
 StationMap.show = function() {
     var on = this.isShown();
     $('body').toggleClass('map-view', on);
-    $('#view-list').attr('aria-current', on? null : 'page');
-    $('#view-map').attr('aria-current', on? 'page' : null);
     if (!on) return;
     window.scrollTo(0, 0);
     this.load().then(() => this.refresh()).then(() => {

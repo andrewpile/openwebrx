@@ -187,14 +187,11 @@ Waterfall.makeColor = function(db) {
     }
 };
 
-// Draw a single line of waterfall pixels based on the input data. Optionally
-// remember where in the color scale the pixels are, to recolor them later.
-Waterfall.drawLine = function(out, data, offset = 0, history = null) {
+// Draw a single line of waterfall pixels based on the input data.
+Waterfall.drawLine = function(out, data, offset = 0) {
     var y = 0;
-    var scale = 255 / (this.levels.max - this.levels.min);
     for (var x = 0; x < data.length; x++) {
         var color = this.makeColor(data[x] + offset);
-        if (history) history[x] = (data[x] + offset - this.levels.min) * scale;
         out[y++] = color[0];
         out[y++] = color[1];
         out[y++] = color[2];
@@ -202,10 +199,36 @@ Waterfall.drawLine = function(out, data, offset = 0, history = null) {
     }
 };
 
-// Draw remembered pixels with current colors.
+// Keep where in the color scale a line of data is, to draw it with any colors
+Waterfall.remember = function(history, data) {
+    var scale = 255 / (this.levels.max - this.levels.min);
+    for (var x = 0; x < history.length; x++) history[x] = (data[x] - this.levels.min) * scale;
+};
+
+// Get the signal power for each place in the color scale
+Waterfall.getPowers = function() {
+    var span = Math.max(1, this.levels.max - this.levels.min);
+    if (!this.powers || Math.abs(this.powers.span - span) > 1) {
+        this.powers = Float32Array.from({ length: 256 }, (_, i) => Math.pow(10, i / 255 * span / 10));
+        this.powers.span = span;
+    }
+    return this.powers;
+};
+
+// Draw remembered pixels with current colors. Averages the power of the ones
+// that share a pixel.
 Waterfall.drawHistory = function(out, history) {
-    for (var x = 0, y = 0; x < history.length; x++) {
-        var color = this.colors[history[x]];
+    var share = history.length / (out.length / 4);
+    var powers = share > 1? this.getPowers() : null;
+    var scale = powers && 2550 / powers.span;
+    for (var x = 0, y = 0; y < out.length; x += share) {
+        var level = history[x];
+        if (powers) {
+            var sum = 0;
+            for (var i = 0; i < share; i++) sum += powers[history[x + i]];
+            level = Math.min(255, Math.round(Math.log10(sum / share) * scale));
+        }
+        var color = this.colors[level];
         out[y++] = color[0];
         out[y++] = color[1];
         out[y++] = color[2];

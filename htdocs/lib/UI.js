@@ -395,10 +395,13 @@ UI.toggleCrossFreq = function(on) {
     // If no argument given, toggle frame
     if (typeof(on) === 'undefined') on = $freq.length == 0;
 
+    // Fingers cover what they point at, and the signal tag shows the frequency
+    if (Mobile.touch) on = false;
+
     // If setting changed...
     if (($freq.length > 0) != on) {
         $('#openwebrx-crossfreq-checkbox').prop('checked', on);
-        LS.save('ui_crossfreq', on);
+        if (!Mobile.touch) LS.save('ui_crossfreq', on);
 
         // Remove crosshair display when disabling
         if (!on) {
