@@ -3,7 +3,7 @@
 //
 // The tag follows the passband on the waterfall. After a few seconds without
 // mouse movement it shrinks to one line, but not on touch screens. Its
-// values open popovers. Phones have it docked along the bottom instead, see Mobile.js.
+// values open popovers. It can be dragged down, out of the way. Phones have it docked along the bottom instead, see Mobile.js.
 //
 
 function SignalTag() {}
@@ -11,6 +11,9 @@ function SignalTag() {}
 SignalTag.width = 340;
 SignalTag.height = 260;
 SignalTag.restAfter = 4000;
+SignalTag.minDelta = 8;     // pixels before a press becomes a drag
+SignalTag.peek = 122;       // pixels that stay visible at the bottom, down to the meter
+SignalTag.lowered = 0;      // pixels below its usual place
 
 SignalTag.init = function() {
     var me = this;
@@ -25,10 +28,11 @@ SignalTag.init = function() {
         }
         me.open();
     });
-    // The touch that opens a resting tag must not press what appears under it
+    // The touch that opens a resting tag must not press what appears under it,
+    // and neither does dragging the tag
     this.$el[0].addEventListener('click', function(e) {
-        if (!woken) return;
-        woken = false;
+        if (!woken && !me.moved) return;
+        woken = me.moved = false;
         e.preventDefault();
         e.stopPropagation();
     }, true);
@@ -55,9 +59,77 @@ SignalTag.init = function() {
     // The output panel may need the tag's place, see position()
     new ResizeObserver(function() { me.position(); }).observe($('#openwebrx-output')[0]);
 
+    this.initMove();
     this.initSteps();
     Palette.renderSwatches($('#openwebrx-swatches'));
     this.open();
+};
+
+//
+// Dragging the tag up and down. On phones it is docked, and drags open or shut.
+//
+
+SignalTag.initMove = function() {
+    var me = this;
+    this.lowered = LS.has('ui_tag_lowered')? LS.loadInt('ui_tag_lowered') : 0;
+    this.$el.toggleClass('shut', LS.has('ui_tag_shut') && LS.loadBool('ui_tag_shut'));
+
+    this.$el.on('pointerdown', '.openwebrx-tag', function(e) {
+        me.moved = false;
+        if (!e.originalEvent.isPrimary || e.button || $(e.target).closest('.input-group').length) return;
+        me.move = { id: e.pointerId, x: e.clientX, y: e.clientY, from: me.lowered };
+    }).on('pointermove', function(e) {
+        var move = me.move;
+        if (!move || move.id !== e.pointerId) return;
+        var dy = e.clientY - move.y;
+        if (!move.on) {
+            var dx = Math.abs(e.clientX - move.x);
+            if (Math.max(dx, Math.abs(dy)) < me.minDelta) return;
+            // Sideways, or on a digit, it tunes
+            if (dx >= Math.abs(dy) || TuningDial.drag) {
+                me.move = null;
+                return;
+            }
+            move.on = me.moved = true;
+            me.$el.addClass('moving')[0].setPointerCapture(e.pointerId);
+            me.$el.find(':popover-open').each(function() { this.hidePopover(); });
+        }
+        if (!Mobile.on) {
+            me.lowered = Math.max(0, Math.min(me.maxLowered(), move.from + dy));
+            me.position();
+        } else if (Math.abs(dy) > 24 && window.innerHeight > 480) {
+            me.$el.toggleClass('shut', dy > 0);
+        }
+    }).on('pointerup pointercancel', function(e) {
+        if (me.move && me.move.id === e.pointerId) me.cancelMove();
+    });
+};
+
+SignalTag.cancelMove = function() {
+    if (this.move && this.move.on) {
+        LS.save('ui_tag_lowered', Math.round(this.lowered));
+        LS.save('ui_tag_shut', this.$el.hasClass('shut'));
+        // No click may follow, and the next one counts again
+        setTimeout(() => { this.moved = false; }, 300);
+    }
+    this.move = null;
+    this.$el.removeClass('moving');
+};
+
+// Only shows its upper part. It is all about getting it back up then.
+SignalTag.isCut = function() {
+    var tag = this.$el.find('.openwebrx-tag')[0];
+    return Mobile.on? this.$el.hasClass('shut') && window.innerHeight > 480 : tag.scrollHeight > tag.clientHeight;
+};
+
+// Place of the status bar, which the tag stays above
+SignalTag.floor = function() {
+    return $('.openwebrx-waterfall-container').height() - ($('#openwebrx-status').outerHeight() || 0);
+};
+
+SignalTag.maxLowered = function() {
+    var top = this.$el[0].offsetTop - (parseFloat(this.$el[0].style.getPropertyValue('--lowered')) || 0);
+    return Math.max(0, this.floor() - top - this.peek);
 };
 
 // Popover with tuning steps follows the hidden list box.
@@ -127,6 +199,11 @@ SignalTag.position = function() {
 
     if (Mobile.on) return;
 
+    // The part that does not fit is cut off, rather than cover the status bar
+    var lowered = Math.min(this.lowered, this.maxLowered());
+    this.$el[0].style.setProperty('--lowered', lowered + 'px');
+    this.$el.find('.openwebrx-tag').css('max-height', lowered? this.floor() - this.$el[0].offsetTop + 'px' : '');
+
     // Prefer the right side of the passband
     var margin = 16;
     var gone = x2 < 0? 'left' : x1 > screen? 'right' : '';
@@ -165,16 +242,17 @@ SignalTag.printPassband = function(low, high) {
     return print(low) + ' to ' + print(high) + (khz? ' kHz' : ' Hz');
 };
 
-// Popovers are not laid out with the tag, so place them under it. On phones
-// the tag is at the bottom, and popovers go above it.
+// Popovers are not laid out with the tag, so place them under it, or above it
+// if there is more room. Above is where they always go on phones.
 SignalTag.positionPopover = function(popover) {
     var tag = this.$el.find('.openwebrx-tag')[0].getBoundingClientRect();
     popover.style.left = tag.left + 'px';
     popover.style.width = tag.width + 'px';
-    if (Mobile.on) {
+    if (Mobile.on || tag.top > window.innerHeight - tag.bottom) {
+        var gap = Mobile.on? 0 : 8;
         popover.style.top = 'auto';
-        popover.style.bottom = (window.innerHeight - tag.top) + 'px';
-        popover.style.maxHeight = (tag.top - 8) + 'px';
+        popover.style.bottom = (window.innerHeight - tag.top + gap) + 'px';
+        popover.style.maxHeight = (tag.top - gap - 8) + 'px';
     } else {
         popover.style.top = (tag.bottom + 8) + 'px';
         popover.style.bottom = 'auto';

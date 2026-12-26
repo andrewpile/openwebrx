@@ -360,7 +360,7 @@ b {
 
 #openwebrx-panel-receiver {
     position: absolute;
-    top: calc(var(--strip) + 16px);
+    top: calc(var(--strip) + 16px + var(--lowered, 0px));
     z-index: 5;
     width: 340px;
     border: 0;
@@ -372,8 +372,24 @@ b {
 
 .openwebrx-tag {
     display: flex;
+    overflow: hidden;
     border-left: 4px solid var(--accent);
     background: var(--panel);
+    cursor: grab;
+    touch-action: none;
+}
+
+.moving .openwebrx-tag * {
+    cursor: grabbing;
+}
+
+/* Handle to drag it by */
+.openwebrx-tag-full::before {
+    content: '';
+    display: block;
+    height: 4px;
+    padding: 8px 0 2px;
+    background: linear-gradient(var(--muted) 0 0) center 8px / 40px 3px no-repeat;
 }
 
 .flipped .openwebrx-tag {

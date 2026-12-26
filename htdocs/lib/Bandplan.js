@@ -31,15 +31,19 @@ Bandplan.prototype.draw = function() {
 
     var width  = this.el.offsetWidth;
     var height = this.el.offsetHeight;
+    var ratio  = window.devicePixelRatio || 1;
 
     // If new dimensions are available...
     if ((height>0) && (width>0)) {
         // If canvas got resized or no context yet...
-        if (!this.ctx || width!=this.el.width || height!=this.el.height) {
-            this.el.width  = width;
-            this.el.height = height;
+        if (!this.ctx || Math.round(width * ratio)!=this.el.width || Math.round(height * ratio)!=this.el.height) {
+            this.el.width  = Math.round(width * ratio);
+            this.el.height = Math.round(height * ratio);
+            this.width     = width;
+            this.height    = height;
 
             this.ctx = this.el.getContext('2d');
+            this.ctx.scale(ratio, ratio);
             this.ctx.lineWidth = height - 2;
             this.ctx.textAlign = 'center';
             this.ctx.font = '500 11px "IBM Plex Mono", monospace';
@@ -48,8 +52,8 @@ Bandplan.prototype.draw = function() {
     }
 
     // Use whatever dimensions we have at the moment
-    width  = this.el.width;
-    height = this.el.height;
+    width  = this.width;
+    height = this.height;
 
     // Must have context and dimensions here
     if (!this.ctx || !height || !width) return;

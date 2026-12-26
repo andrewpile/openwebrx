@@ -43,11 +43,11 @@ var wf_data = null;
 var battery_shown = false;
 
 function zoomInOneStep() {
-    zoom_set(zoom_level + 1);
+    zoom_set(Math.min(zoom_levels.length - 1, Math.floor(zoom_level) + 1));
 }
 
 function zoomOutOneStep() {
-    zoom_set(zoom_level - 1);
+    zoom_set(Math.ceil(zoom_level) - 1);
 }
 
 function zoomInTotal() {
@@ -304,7 +304,7 @@ function scale_px_from_freq(f, range) {
 function get_visible_freq_range() {
     if (!bandwidth) return false;
     var fcalc = function (x) {
-        var canvasWidth = waterfallWidth() * zoom_levels[zoom_level];
+        var canvasWidth = waterfallWidth() * zoom_factor();
         return Math.round(((-zoom_offset_px + x) / canvasWidth) * bandwidth) + (center_freq - bandwidth / 2);
     };
     var out = {
@@ -489,11 +489,10 @@ var canvas_drag_start_x;
 var canvas_drag_start_y;
 var canvas_drag_hz;
 
-var touch_id1 = -1;
-var touch_id2 = -1;
-var touch_zoom0;
-var touch_dst0;
-var touch_freq0;
+// Finger that acts as the mouse
+var touch_id = null;
+// Zoom level, distance and frequency that two fingers started from
+var pinch = null;
 
 function touch_distance(t1, t2) {
     return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
@@ -503,148 +502,80 @@ function touch_middle(t1, t2) {
     return (t1.clientX + t2.clientX) / 2;
 }
 
+// Stop whatever a single finger was doing
+function release_touch() {
+    touch_id = null;
+    canvas_end_drag();
+    canvas_drag = false;
+    scale_canvas_drag_params.mouse_down = scale_canvas_drag_params.drag = false;
+    getDemodulators().forEach((d) => d.envelope.drag_end());
+}
+
+// One finger works like the mouse
 function process_touch(evt) {
-    var t0 = null;
-    var type = "";
-
-    // Forget fingers that are gone. Phones may take a touch over, or not tell
+    // Forget a finger that is gone. Phones may take a touch over, or not tell
     // when it ends, and no other finger would do anything after that.
-    var lost = (id) => id >= 0 && !Array.from(evt.touches).some((t) => t.identifier === id);
-    if (evt.type === "touchcancel" || (evt.type === "touchstart" && (lost(touch_id1) || lost(touch_id2)))) {
-        touch_id1 = touch_id2 = -1;
-        canvas_end_drag();
-        canvas_drag = false;
-        scale_canvas_drag_params.mouse_down = scale_canvas_drag_params.drag = false;
-        getDemodulators().forEach((d) => d.envelope.drag_end());
+    var lost = touch_id !== null && !Array.from(evt.touches).some((t) => t.identifier === touch_id);
+    if (evt.type === "touchcancel" || (evt.type === "touchstart" && lost)) release_touch();
+
+    if (evt.type === "touchstart" && touch_id === null) touch_id = evt.changedTouches[0].identifier;
+    var touch = Array.from(evt.changedTouches).find((t) => t.identifier === touch_id);
+    var type = { touchstart: "mousedown", touchmove: "mousemove", touchend: "mouseup" }[evt.type];
+    if (!touch || !type) return;
+    if (evt.type === "touchend") touch_id = null;
+
+    var mouseEvt = document.createEvent("MouseEvent");
+    mouseEvt.initMouseEvent(type,
+        true, true, window, 1, touch.screenX, touch.screenY,
+        touch.clientX, touch.clientY, false, false, false,
+        false, 0/*left*/, null);
+    mouseEvt.touch = true;
+    touch.target.dispatchEvent(mouseEvt);
+    evt.preventDefault();
+    // The waterfall and its canvases both listen
+    evt.stopPropagation();
+}
+
+// Two fingers zoom and move the waterfall. One of them may be on the signal
+// tag, which covers a good part of it. Listens before everything else, and
+// until all fingers are gone, so that they do not press or tune anything.
+function process_pinch(evt) {
+    var touches = Array.from(evt.touches);
+    if (evt.type === "touchstart" && touches.length === 2 && waterfall_setup_done) {
+        var on = "#openwebrx-frequency-container, #webrx-canvas-background";
+        if (pinch || touches.some((t) => t.target.closest(on))) {
+            release_touch();
+            TuningDial.cancel();
+            SignalTag.cancelMove();
+            SquelchLine.drag = null;
+            pinch = {
+                level: zoom_level,
+                distance: Math.max(1, touch_distance(...touches)),
+                offset: zoom_offset_at(touch_middle(...touches))
+            };
+        }
     }
-
-    switch(evt.type)
-    {
-        case "touchstart":
-            // Detect first finger
-            if (touch_id1 < 0) {
-                t0 = evt.changedTouches[0];
-                touch_id1 = t0.identifier;
-                type = "mousedown";
-            }
-
-            // Detect second finger
-            if ((touch_id1 >= 0) && (touch_id2 < 0)) {
-                for (var j=0 ; j<evt.changedTouches.length ; ++j) {
-                    if (evt.changedTouches[j].identifier != touch_id1) {
-                        var t2 = evt.changedTouches[j];
-                        // Find the existing first finger
-                        for (var i=0 ; i<evt.touches.length ; ++i) {
-                            // If both fingers found...
-                            if (evt.touches[i].identifier == touch_id1) {
-                                // Initialize initial distance & zoom level
-                                var t1 = evt.touches[i];
-                                touch_zoom0 = zoom_level;
-                                touch_dst0  = touch_distance(t1, t2);
-                                touch_freq0 = zoom_offset_at(touch_middle(t1, t2));
-                                touch_id2   = t2.identifier;
-                                break;
-                            }
-                        }
-                        break;
-                    }
-                }
-            }
-            break;
-
-        case "touchmove":
-            // Check if first finger moved
-            if (touch_id1 >= 0) {
-                for (var j=0 ; j<evt.changedTouches.length ; ++j) {
-                    if (evt.changedTouches[j].identifier == touch_id1) {
-                        t0 = evt.changedTouches[j];
-                        type = "mousemove";
-                        break;
-                    }
-                }
-            }
-
-            // If using two fingers...
-            if ((touch_id1 >= 0) && (touch_id2 >= 0) && (touch_dst0 > 0)) {
-                var t1 = null;
-                var t2 = null;
-                // If first finger changed...
-                if (t0 != null) {
-                    // Reuse found first finger
-                    t1 = t0;
-                    // Find the second finger
-                    for (var j=0 ; j<evt.touches.length ; ++j) {
-                        if (evt.touches[j].identifier == touch_id2) {
-                            t2 = evt.touches[j];
-                            break;
-                        }
-                    }
-                } else for (var j=0 ; j<evt.changedTouches.length ; ++j) {
-                    if (evt.changedTouches[j].identifier == touch_id2) {
-                        // Second finger change found
-                        t2 = evt.changedTouches[j];
-                        // Find the first finger
-                        for (var i=0 ; i<evt.touches.length ; ++i) {
-                            if (evt.touches[i].identifier == touch_id1) {
-                                t1 = evt.touches[i];
-                                break;
-                            }
-                        }
-                    }
-                }
-                // If both fingers found...
-                if ((t1 != null) && (t2 != null)) {
-                    // Zoom by distance ratio, keeping frequency under fingers
-                    zoom_pinch(
-                        touch_zoom0, touch_distance(t1, t2) / touch_dst0,
-                        touch_freq0, touch_middle(t1, t2)
-                    );
-                    // Cancel mouse movement
-                    t0 = null;
-                }
-            }
-            break;
-
-        case "touchend":
-            // Check if first finger went up
-            if (touch_id1 >= 0) {
-                for (var j=0 ; j<evt.changedTouches.length ; ++j) {
-                    if (evt.changedTouches[j].identifier == touch_id1) {
-                        t0 = (touch_id2<0)? evt.changedTouches[j] : null;
-                        touch_id1 = -1;
-                        touch_id2 = -1;
-                        type = "mouseup";
-                        break;
-                    }
-                }
-            }
-
-            // Check if second finger went up
-            if (touch_id2 >= 0) {
-                for (var j=0 ; j<evt.changedTouches.length ; ++j) {
-                    if (evt.changedTouches[j].identifier == touch_id2) {
-                        t0 = null;
-                        touch_id1 = -1;
-                        touch_id2 = -1;
-                        break;
-                    }
-                }
-            }
+    if (!pinch) return;
+    if (evt.type === "touchmove" && touches.length === 2) {
+        zoom_pinch(
+            pinch.level, touch_distance(...touches) / pinch.distance,
+            pinch.offset, touch_middle(...touches)
+        );
     }
+    if (!touches.length) pinch = null;
+    evt.preventDefault();
+    evt.stopPropagation();
+}
 
-    // If first finger has changed its state, simulate mouse event
-    if (t0 != null) {
-        var mouseEvt = document.createEvent("MouseEvent");
-
-        mouseEvt.initMouseEvent(type,
-            true, true, window, 1, t0.screenX, t0.screenY,
-            t0.clientX, t0.clientY, false, false, false,
-            false, 0/*left*/, null);
-
-        mouseEvt.touch = true;
-        t0.target.dispatchEvent(mouseEvt);
-        evt.preventDefault();
-    }
+function init_pinch() {
+    var container = $(".openwebrx-waterfall-container")[0];
+    ["touchstart", "touchmove", "touchend", "touchcancel"].forEach((type) =>
+        container.addEventListener(type, process_pinch, { capture: true, passive: false })
+    );
+    // Safari zooms the page, whatever the page says about it
+    container.addEventListener("gesturestart", (evt) => {
+        if (Mobile.on || Mobile.touch) evt.preventDefault();
+    });
 }
 
 function canvas_mousedown(evt) {
@@ -664,7 +595,9 @@ function canvas_mousedown(evt) {
 function canvas_mousemove(evt) {
     if (!waterfall_setup_done) return;
     if (canvas_mouse_down) {
-        if (!canvas_drag && Math.abs(evt.pageX - canvas_drag_start_x) > canvas_drag_min_delta) {
+        // Fingers are not as steady as a mouse, and the second one may be on its way
+        var min_delta = evt.touch? 6 : canvas_drag_min_delta;
+        if (!canvas_drag && Math.abs(evt.pageX - canvas_drag_start_x) > min_delta) {
             canvas_drag = true;
             canvas_container.style.cursor = "move";
             canvas_drag_hz = 0;
@@ -774,6 +707,7 @@ function get_zoom_coeff_from_hps(hps) {
 }
 
 var zoom_levels = [1];
+// Between two of the levels after pinching
 var zoom_level = 0;
 var zoom_offset_px = 0;
 var zoom_center_rel = 0;
@@ -791,10 +725,13 @@ function mkzoomlevels() {
         zoom_levels.push(Math.pow(zoom_ratio, i));
 }
 
+function zoom_factor() {
+    return zoom_levels.length > 1? Math.pow(zoom_levels[1], zoom_level) : 1;
+}
+
 function zoom_step(out, where, onscreen) {
-    if ((out && zoom_level === 0) || (!out && zoom_level >= zoom_levels_count - 1)) return;
-    if (out) --zoom_level;
-    else ++zoom_level;
+    if ((out && zoom_level === 0) || (!out && zoom_level >= zoom_levels.length - 1)) return;
+    zoom_level = out? Math.ceil(zoom_level) - 1 : Math.floor(zoom_level) + 1;
 
     zoom_center_rel = UI.getOffsetFrequency(where);
     //console.log("zoom_step || zlevel: "+zoom_level.toString()+" zlevel_val: "+zoom_levels[zoom_level].toString()+" zoom_center_rel: "+zoom_center_rel.toString());
@@ -808,8 +745,7 @@ function zoom_step(out, where, onscreen) {
 
 function zoom_set(level) {
     if (!(level >= 0 && level <= zoom_levels.length - 1)) return;
-    level = parseInt(level);
-    zoom_level = level;
+    zoom_level = parseFloat(level);
     //zoom_center_rel=UI.getOffsetFrequency(-canvases[0].offsetLeft+waterfallWidth()/2); //zoom to screen center instead of demod envelope
     var demodulator = UI.getDemodulator();
     zoom_center_rel = demodulator != null? demodulator.get_offset_frequency() : 0;
@@ -836,7 +772,7 @@ function zoom_follow() {
 
 // Get frequency offset at given screen position
 function zoom_offset_at(x) {
-    var width = waterfallWidth() * zoom_levels[zoom_level];
+    var width = waterfallWidth() * zoom_factor();
     return ((x - zoom_offset_px) / width - 0.5) * bandwidth;
 }
 
@@ -845,7 +781,7 @@ function zoom_offset_at(x) {
 function zoom_pinch(level, ratio, offset, x) {
     if (zoom_levels.length < 2 || !(ratio > 0)) return;
     // Zoom levels are logarithmic
-    level = Math.round(level + Math.log(ratio) / Math.log(zoom_levels[1]));
+    level += Math.log(ratio) / Math.log(zoom_levels[1]);
     zoom_level = Math.min(zoom_levels.length - 1, Math.max(0, level));
     zoom_center_rel = offset;
     zoom_center_where = zoom_center_where_calc(x);
@@ -857,7 +793,7 @@ function zoom_pinch(level, ratio, offset, x) {
 
 function zoom_calc() {
     var winsize = waterfallWidth();
-    var canvases_new_width = winsize * zoom_levels[zoom_level];
+    var canvases_new_width = winsize * zoom_factor();
     zoom_offset_px = -((canvases_new_width * (0.5 + zoom_center_rel / bandwidth)) - (winsize * zoom_center_where));
     if (zoom_offset_px > 0) zoom_offset_px = 0;
     if (zoom_offset_px < winsize - canvases_new_width)
@@ -1384,13 +1320,14 @@ function resize_canvases(zoom) {
     if (!zoom) mkzoomlevels();
     zoom_calc();
     $('#webrx-canvas-container').css({
-        width: waterfallWidth() * zoom_levels[zoom_level] + 'px',
+        width: waterfallWidth() * zoom_factor() + 'px',
         left: zoom_offset_px + "px"
     });
 }
 
 function waterfall_init() {
     init_canvas_container();
+    init_pinch();
     resize_canvases();
     scale_setup();
     mkzoomlevels();
