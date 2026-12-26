@@ -1,0 +1,11 @@
+# The package itself is described in setup.py
+
+[tool.ruff]
+target-version = "py39"
+line-length = 120
+
+[tool.ruff.lint]
+# Mistakes rather than matters of taste
+select = ["E9", "F", "B006", "B023"]
+ignore = ["F841"]
+per-file-ignores = { "__init__.py" = ["F401"] }

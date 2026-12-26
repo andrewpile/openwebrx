@@ -28,7 +28,7 @@ class DigihamChain(BaseDemodulatorChain, FixedIfSampleRateChain, FixedAudioRateC
             raise DemodulatorError("Connection to codecserver failed: {}".format(ce))
         except ServerError as se:
             raise DemodulatorError("Codecserver error: {}".format(se))
-        except RuntimeError as re:
+        except RuntimeError:
             logger.exception("Codecserver error while instantiating MbeSynthesizer:")
             raise DemodulatorError("Fatal codecserver error. Please check receiver logs.")
         workers += [

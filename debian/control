@@ -6,7 +6,7 @@ Rules-Requires-Root: no
 Standards-Version: 4.2.0
 Build-Depends: debhelper (>= 11),
                dh-python,
-               python3-all (>= 3.5),
+               python3-all (>= 3.9),
                python3-setuptools
 Homepage: https://www.openwebrx.de/
 Vcs-Browser: https://github.com/luarvique/openwebrx
@@ -15,8 +15,7 @@ Vcs-Git: https://github.com/luarvique/openwebrx.git
 Package: openwebrx
 Architecture: all
 Depends: adduser,
-         python3 (>= 3.5),
-         python3-distutils-extra,
+         python3 (>= 3.9),
 	 owrx-connector (>= 0.6.5),
 	 python3-csdr (>= 0.18.45),
          ${python3:Depends},

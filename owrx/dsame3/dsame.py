@@ -28,7 +28,6 @@ import string
 import subprocess
 import sys
 import textwrap
-import time
 
 from . import defs
 
@@ -325,20 +324,11 @@ def same_decode_string(same, lang='EN', same_watch=None, event_watch=None, wrapl
             CA_bad_list = []
             MX_bad_list = []
             for code in PSSCCC_list:
-                try:
-                    # noinspection PyUnusedLocal
-                    county = defs.US_SAME_CODE[code[1:]]
-                except KeyError:
+                if code[1:] not in defs.US_SAME_CODE:
                     US_bad_list.append(code)
-                try:
-                    # noinspection PyUnusedLocal
-                    county = defs.CA_SAME_CODE[code[1:]]
-                except KeyError:
+                if code[1:] not in defs.CA_SAME_CODE:
                     CA_bad_list.append(code)
-                try:
-                    # noinspection PyUnusedLocal
-                    county = defs.MX_SAME_CODE[code[1:]]
-                except KeyError:
+                if code[1:] not in defs.MX_SAME_CODE:
                     MX_bad_list.append(code)
             if len(US_bad_list) < len(CA_bad_list) and len(US_bad_list) < len(MX_bad_list):
                 COUNTRY = 'US'
@@ -449,20 +439,11 @@ def same_decode(same, lang, same_watch=None, event_watch=None, call=None, comman
             CA_bad_list = []
             MX_bad_list = []
             for code in PSSCCC_list:
-                try:
-                    # noinspection PyUnusedLocal
-                    county = defs.US_SAME_CODE[code[1:]]
-                except KeyError:
+                if code[1:] not in defs.US_SAME_CODE:
                     US_bad_list.append(code)
-                try:
-                    # noinspection PyUnusedLocal
-                    county = defs.CA_SAME_CODE[code[1:]]
-                except KeyError:
+                if code[1:] not in defs.CA_SAME_CODE:
                     CA_bad_list.append(code)
-                try:
-                    # noinspection PyUnusedLocal
-                    county = defs.MX_SAME_CODE[code[1:]]
-                except KeyError:
+                if code[1:] not in defs.MX_SAME_CODE:
                     MX_bad_list.append(code)
             if len(US_bad_list) < len(CA_bad_list) and len(US_bad_list) < len(MX_bad_list):
                 COUNTRY = 'US'

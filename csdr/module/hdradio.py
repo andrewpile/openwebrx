@@ -1,4 +1,4 @@
-from csdr.module.nrsc5 import NRSC5, Mode, EventType, ComponentType, Access, ServiceType, MIMEType
+from csdr.module.nrsc5 import NRSC5, EventType, ComponentType, Access, ServiceType, MIMEType
 from csdr.module import ThreadModule
 from pycsdr.modules import Writer
 from pycsdr.types import Format

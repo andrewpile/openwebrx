@@ -103,8 +103,6 @@ class WiFi(object):
                 if m is not None and m.group(3) == "802-11-wireless":
                     name = m.group(1)
                     uuid = m.group(2)
-                    type = m.group(3)
-                    dev  = m.group(4)
                     out.append({ "name": name, "uuid": uuid })
         except Exception as e:
             logger.error("Failed to get connections: " + str(e))

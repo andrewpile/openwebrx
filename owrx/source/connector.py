@@ -2,7 +2,6 @@ from owrx.source import SdrSource, SdrDeviceDescription
 from owrx.socket import getAvailablePort
 from owrx.property import PropertyDeleted
 import socket
-import threading
 from owrx.command import Flag, Option
 from typing import List
 from owrx.form.input import Input, NumberInput, CheckboxInput
