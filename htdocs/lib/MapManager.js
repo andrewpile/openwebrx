@@ -11,14 +11,39 @@ function fromNow(timestamp) {
 
 //
 // Map Manager handles web socket connection and traffic processing
+//     Adapters for each map library have to implement:
+//     start() that sets the map, may be async
+//     receiver, placeReceiver()
+//     createMarker(), createLocator(), createCall()
+//     panTo(), showInfo(), calling onInfoClosed() when a bubble closes
 //
 
-function MapManager() {
+// Reasonable defaults, will be overriden by server
+var retention_time = 2 * 60 * 60 * 1000;
+var call_retention_time = 15 * 60 * 1000;
+var max_calls = 5;
+
+// The map, once the adapter has created it
+var map = null;
+
+function MapManager(adapter) {
     var self = this;
+
+    this.adapter = adapter;
+    this.adapter.onInfoClosed = function() { self.shown = {}; };
+
+    // Updates are queued here until there is a map
+    this.updateQueue = [];
+
+    // What the information bubble shows, a callsign or a locator
+    this.shown = {};
+
+    // What to show as soon as it is known
+    this.expected = Object.fromEntries(new URLSearchParams(window.location.search));
 
     // Determine web socket URL
     var protocol = window.location.protocol.match(/https/) ? 'wss' : 'ws';
-    var href = window.location.href.replace(/\/[^\/]*$/,'');
+    var href = (window.location.origin + window.location.pathname).replace(/\/[^\/]*$/,'');
     href = protocol + '://' + href.split('://')[1];
     this.ws_url = href + (href.endsWith('/')? '':'/') + 'ws/';
 
@@ -44,6 +69,9 @@ function MapManager() {
 
     // When stuff loads...
     $(function() {
+        // Create map legend selectors
+        self.setupLegendFilters($('.openwebrx-map-legend'));
+
         // Create clock display
         self.clock = new Clock($('#openwebrx-clock-utc'));
 
@@ -114,9 +142,6 @@ MapManager.prototype.process = function(e) {
                         this.config.openweathermap_api_key
                     );
                 }
-                if ('receiver_name' in this.config) {
-                    this.setReceiverName(this.config.receiver_name);
-                }
                 if ('map_position_retention_time' in this.config) {
                     retention_time = this.config.map_position_retention_time * 1000;
                 }
@@ -165,7 +190,7 @@ MapManager.prototype.connect = function() {
     // When socket closes...
     ws.onclose = function() {
         // Clear map
-        self.removeReceiver();
+        if (self.adapter.receiver) self.adapter.receiver.setMap();
         self.mman.clear();
         self.lman.clear();
         self.cman.clear();
@@ -200,15 +225,169 @@ MapManager.prototype.connect = function() {
 };
 
 //
+// Create map if there is none yet, place receiver on it
+//
+MapManager.prototype.initializeMap = async function(receiver_gps, api_key, weather_key) {
+    try {
+        // The page may not have its map element yet
+        await $.ready;
+        if (!this.started) this.started = this.adapter.start(receiver_gps, api_key, weather_key);
+        await this.started;
+    } catch (e) {
+        console.error('cannot create map', e);
+        this.started = null;
+        return;
+    }
+
+    this.adapter.placeReceiver(this.config.receiver_gps, this.config.receiver_name, () => {
+        this.adapter.showInfo(this.adapter.receiver,
+            '<h3>' + this.config.receiver_name + '</h3><div>Receiver location</div>'
+        );
+        this.shown = {};
+    });
+
+    // Process any accumulated updates
+    var updates = this.updateQueue;
+    this.updateQueue = [];
+    this.processUpdates(updates);
+};
+
+//
+// Process position and call updates
+//
+MapManager.prototype.processUpdates = function(updates) {
+    if (!map) {
+        this.updateQueue = this.updateQueue.concat(updates);
+        return;
+    }
+
+    updates.forEach((update) => {
+        if ('caller' in update) {
+            var call = this.adapter.createCall();
+            call.create(update, map);
+            this.cman.add(call);
+        } else if (update.location.type === 'latlon') {
+            this.updateMarker(update);
+        } else if (update.location.type === 'locator') {
+            this.updateLocator(update);
+        }
+    });
+};
+
+MapManager.prototype.getMarkerKind = function(mode) {
+    switch (mode) {
+        case 'HFDL': case 'VDL2': case 'ADSB':
+        case 'ACARS': case 'UAT':
+            return 'aircraft';
+        case 'APRS': case 'AIS': case 'HDR': case 'SONDE': case 'Meshtastic':
+            return 'aprs';
+        case 'KiwiSDR': case 'WebSDR': case 'OpenWebRX':
+        case 'Stations': case 'Repeaters':
+            return 'feature';
+        default:
+            return 'simple';
+    }
+};
+
+MapManager.prototype.updateMarker = function(update) {
+    var id = update.callsign;
+    var kind = this.getMarkerKind(update.mode);
+    var marker = this.mman.find(id);
+
+    // If new item, create a new marker for it
+    if (!marker) {
+        marker = this.adapter.createMarker(kind);
+        this.mman.add(id, marker);
+        marker.addListener('click', () => this.showMarker(id));
+    }
+
+    // Keep track of new marker types as they may change
+    this.mman.addType(update.mode);
+
+    // Update marker attributes and age
+    marker.update(update);
+
+    // Apply marker options, features have a symbol and color by type
+    var symbol = update.location.symbol;
+    var color  = update.location.color;
+    if (kind === 'feature') {
+        symbol = symbol || this.mman.getSymbol(update.mode);
+        color  = color || this.mman.getColor(update.mode);
+    }
+    if (symbol) {
+        marker.setMarkerOptions({
+            symbol : symbol,
+            color  : color,
+            course : update.location.course,
+            speed  : update.location.speed
+        });
+    }
+
+    // Assign marker to map
+    marker.setMap(this.mman.isEnabled(update.mode)? map : null);
+
+    if (this.expected.callsign === id) {
+        delete this.expected.callsign;
+        this.adapter.panTo(marker.position);
+        this.showMarker(id);
+    } else if (this.shown.callsign === id) {
+        this.showMarker(id);
+    }
+};
+
+MapManager.prototype.updateLocator = function(update) {
+    var id = update.location.locator;
+    var locator = this.lman.find(id);
+
+    // If new item, create a new locator for it
+    if (!locator) {
+        locator = this.adapter.createLocator();
+        this.lman.add(id, locator);
+        locator.addListener('click', () => this.showLocator(id));
+    }
+
+    // Update locator attributes, center, age
+    this.lman.update(id, update, map);
+
+    if (this.expected.locator === id) {
+        delete this.expected.locator;
+        this.adapter.panTo(locator.center);
+        this.showLocator(id);
+    } else if (this.shown.locator === id) {
+        this.showLocator(id);
+    }
+};
+
+//
+// Show information bubble for a marker
+//
+MapManager.prototype.showMarker = function(callsign) {
+    var marker = this.mman.find(callsign);
+    this.adapter.showInfo(marker, marker.getInfoHTML(callsign, this.adapter.receiver));
+    this.shown = { callsign: callsign };
+};
+
+//
+// Show information bubble for a locator
+//
+MapManager.prototype.showLocator = function(id) {
+    var locator = this.lman.find(id);
+    // Nothing to tell when hidden by the legend
+    if (!locator.getColor()) return;
+    this.adapter.showInfo(locator, this.lman.getInfoHTML(id, locator.center, this.adapter.receiver));
+    this.shown = { locator: id };
+};
+
+//
 // Set up legend filter toggles inside given HTML element.
 //
 MapManager.prototype.setupLegendFilters = function($legend) {
     var self = this;
 
-    $content = $legend.find('.content');
+    var $content = $legend.find('.content');
     $content.on('click', 'li', function() {
         var $el = $(this);
-        $lis = $content.find('li');
+        var $lis = $content.find('li');
         if ($lis.hasClass('disabled') && !$el.hasClass('disabled')) {
             $lis.removeClass('disabled');
             self.lman.setFilter();
@@ -223,8 +402,7 @@ MapManager.prototype.setupLegendFilters = function($legend) {
         }
     });
 
-    $content1 = $legend.find('.features');
-    $content1.on('click', 'li', function() {
+    $legend.find('.features').on('click', 'li', function() {
         var $el = $(this);
         var onoff = $el.hasClass('disabled');
         if (onoff) {
