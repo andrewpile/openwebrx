@@ -5,8 +5,7 @@ from typing import List
 
 
 class PlutoSdrSource(SoapyConnectorSource):
-    def getDriver(self):
-        return "plutosdr"
+    driver = "plutosdr"
 
     def getEventNames(self):
         return super().getEventNames() + ["hostname"]
@@ -20,8 +19,8 @@ class PlutoSdrSource(SoapyConnectorSource):
 
 
 class PlutoSdrDeviceDescription(SoapyConnectorDeviceDescription):
-    def getName(self):
-        return "PlutoSDR"
+    name = "PlutoSDR"
+    sampleRateRanges = [Range(520833, 61440000)]
 
     def getInputs(self) -> List[Input]:
         return super().getInputs() + [
@@ -34,6 +33,3 @@ class PlutoSdrDeviceDescription(SoapyConnectorDeviceDescription):
 
     def getDeviceOptionalKeys(self):
         return super().getDeviceOptionalKeys() + ["hostname"]
-
-    def getSampleRateRanges(self) -> List[Range]:
-        return [Range(520833, 61440000)]

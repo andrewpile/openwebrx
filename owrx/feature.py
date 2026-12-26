@@ -1,6 +1,4 @@
 import subprocess
-from functools import reduce
-from operator import and_
 import re
 from importlib.metadata import version as installed_version
 import inspect
@@ -8,8 +6,8 @@ from owrx.version import parseVersion
 from owrx.config.core import CoreConfig
 from owrx.config import Config
 from owrx.shared import Shared
-import shlex
 import os
+import shutil
 from datetime import datetime, timedelta
 
 import logging
@@ -177,35 +175,47 @@ class FeatureDetector(object):
     def get_requirement_description(self, requirement):
         return inspect.getdoc(self._get_requirement_method(requirement))
 
-    def command_is_runnable(self, command, expected_result=None):
-        tmp_dir = CoreConfig().get_temporary_directory()
-        cmd = shlex.split(command)
+    def _has_command(self, command):
+        return shutil.which(command) is not None
+
+    def _run(self, *command):
+        """
+        runs a command that is expected to end by itself, and returns the result, or None if there is none.
+        """
         env = os.environ.copy()
         # prevent X11 programs from opening windows if called from a GUI shell
         env.pop("DISPLAY", None)
         try:
-            process = subprocess.Popen(
-                cmd,
+            return subprocess.run(
+                command,
                 stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                cwd=tmp_dir,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                cwd=CoreConfig().get_temporary_directory(),
                 env=env,
+                encoding="utf-8",
+                errors="replace",
+                timeout=30,
             )
-            while True:
-                try:
-                    rc = process.wait(10)
-                    break
-                except subprocess.TimeoutExpired:
-                    logger.warning("feature check command \"%s\" did not return after 10 seconds!", command)
-                    process.kill()
-
-            if expected_result is None:
-                return rc != 32512
-            else:
-                return rc == expected_result
         except (FileNotFoundError, PermissionError):
-            return False
+            return None
+        except subprocess.TimeoutExpired:
+            logger.warning("feature check command \"%s\" did not return after 30 seconds!", " ".join(command))
+            return None
+
+    def _command_succeeds(self, *command):
+        result = self._run(*command)
+        return result is not None and result.returncode == 0
+
+    def _has_version(self, required_version, version_regex, output):
+        """
+        looks for the version on the first few lines, since some commands print other messages before.
+        """
+        for line in output.split("\n")[:3]:
+            matches = re.match(version_regex, line)
+            if matches is not None:
+                return parseVersion(matches.group(1)) >= required_version
+        return False
 
     def has_csdr(self):
         """
@@ -236,7 +246,7 @@ class FeatureDetector(object):
         the internal multiplexing of IQ data streams. You can install
         the `nmux` package from the OpenWebRX repositories.
         """
-        return self.command_is_runnable("nmux --help")
+        return self._has_command("nmux")
 
     def has_perseustest(self):
         """
@@ -254,7 +264,7 @@ class FeatureDetector(object):
          perseustest
         ```
         """
-        return self.command_is_runnable("perseustest -h")
+        return self._has_command("perseustest")
 
     def has_digiham(self):
         """
@@ -280,18 +290,10 @@ class FeatureDetector(object):
             return False
 
     def _check_connector(self, command, required_version):
-        owrx_connector_version_regex = re.compile("^{} version (.*)$".format(re.escape(command)))
-
-        try:
-            process = subprocess.Popen([command, "--version"], stdout=subprocess.PIPE)
-            matches = owrx_connector_version_regex.match(process.stdout.readline().decode())
-            if matches is None:
-                return False
-            version = parseVersion(matches.group(1))
-            process.wait(1)
-            return version >= required_version
-        except (FileNotFoundError, PermissionError):
-            return False
+        result = self._run(command, "--version")
+        return result is not None and self._has_version(
+            required_version, "^{} version (.*)$".format(re.escape(command)), result.stdout
+        )
 
     def _check_owrx_connector(self, command):
         return self._check_connector(command, (0, 5))
@@ -324,15 +326,13 @@ class FeatureDetector(object):
         return self._check_owrx_connector("soapy_connector")
 
     def _has_soapy_driver(self, driver):
-        try:
-            process = subprocess.Popen(["soapy_connector", "--listdrivers"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-
-            drivers = [line.decode().strip() for line in process.stdout]
-            process.wait(1)
-
-            return driver in drivers
-        except (FileNotFoundError, PermissionError):
-            return False
+        # one list answers the question for all the drivers
+        cache = FeatureCache.getSharedInstance()
+        if not cache.has("soapy_drivers"):
+            result = self._run("soapy_connector", "--listdrivers")
+            drivers = [] if result is None else [line.strip() for line in result.stdout.split("\n")]
+            cache.set("soapy_drivers", drivers)
+        return driver in cache.get("soapy_drivers")
 
     def has_soapy_rtl_sdr(self):
         """
@@ -502,7 +502,7 @@ class FeatureDetector(object):
         to demodulate M17 digital voice signals. You can install the
         `m17-demod` package from the OpenWebRX repositories.
         """
-        return self.command_is_runnable("m17-demod", 0)
+        return self._command_succeeds("m17-demod")
 
     def has_direwolf(self):
         """
@@ -511,7 +511,7 @@ class FeatureDetector(object):
         The same software is also used to decode maritime AIS transmissions.
         The `direwolf` package is available in most Linux distributions.
         """
-        return self.command_is_runnable("direwolf --help")
+        return self._has_command("direwolf")
 
     def has_airspy_rx(self):
         """
@@ -520,7 +520,7 @@ class FeatureDetector(object):
         You can find instructions on how to build and install it
         [here](https://github.com/airspy/airspyone_host).
         """
-        return self.command_is_runnable("airspy_rx --help")
+        return self._has_command("airspy_rx")
 
     def has_wsjtx(self):
         """
@@ -528,21 +528,11 @@ class FeatureDetector(object):
         suite to decode FT8 and other digital modes. The `wsjtx` package is
         available in most Linux distributions.
         """
-        return reduce(and_, map(self.command_is_runnable, ["jt9", "wsprd"]), True)
+        return self._has_command("jt9") and self._has_command("wsprd")
 
     def _has_wsjtx_version(self, required_version):
-        wsjt_version_regex = re.compile("^WSJT-X (.*)$")
-
-        try:
-            process = subprocess.Popen(["wsjtx_app_version", "--version"], stdout=subprocess.PIPE)
-            matches = wsjt_version_regex.match(process.stdout.readline().decode())
-            if matches is None:
-                return False
-            version = parseVersion(matches.group(1))
-            process.wait(1)
-            return version >= required_version
-        except (FileNotFoundError, PermissionError):
-            return False
+        result = self._run("wsjtx_app_version", "--version")
+        return result is not None and self._has_version(required_version, "^WSJT-X (.*)$", result.stdout)
 
     def has_wsjtx_2_3(self):
         """
@@ -567,7 +557,7 @@ class FeatureDetector(object):
         to decode the MSK144 digital mode. You can install the
         `msk144decoder` package from the OpenWebRX repositories.
         """
-        return self.command_is_runnable("msk144decoder")
+        return self._has_command("msk144decoder")
 
     def has_js8(self):
         """
@@ -580,7 +570,7 @@ class FeatureDetector(object):
         have to make a link to it from the `/usr/bin` folder or add
         its location to the $PATH variable.
         """
-        return self.command_is_runnable("js8")
+        return self._has_command("js8")
 
     def has_js8py(self):
         """
@@ -603,7 +593,7 @@ class FeatureDetector(object):
         on the ALSA library to access such receivers. It can be obtained by
         installing the `alsa-utils` package in most Linux distributions.
         """
-        return self.command_is_runnable("arecord --help")
+        return self._has_command("arecord")
 
     def has_rockprog(self):
         """
@@ -611,7 +601,7 @@ class FeatureDetector(object):
         devices. You can download and install it from
         [here](https://o28.sischa.net/fifisdr/trac/wiki/De%3Arockprog).
         """
-        return self.command_is_runnable("rockprog")
+        return self._has_command("rockprog")
 
     def has_freedv_rx(self):
         """
@@ -624,7 +614,7 @@ class FeatureDetector(object):
         instructions are available from the
         [OpenWebRX Wiki](https://github.com/jketterl/openwebrx/wiki/FreeDV-demodulator-notes).
         """
-        return self.command_is_runnable("freedv_rx")
+        return self._has_command("freedv_rx")
 
     def has_webrx_rade_decode(self):
         """
@@ -635,7 +625,7 @@ class FeatureDetector(object):
         from sources and then manually install the `tools/webrx_rade_decode`
         executable.
         """
-        return self.command_is_runnable("webrx_rade_decode")
+        return self._has_command("webrx_rade_decode")
 
     def has_dream(self):
         """
@@ -645,7 +635,7 @@ class FeatureDetector(object):
         the specially built `dream` package from the OpenWebRX+
         repositories.
         """
-        return self.command_is_runnable("dream --help", 0)
+        return self._command_succeeds("dream", "--help")
 
     def has_dream_2_2(self):
         """
@@ -656,25 +646,8 @@ class FeatureDetector(object):
         install the `dream` package from the OpenWebRX+ repositories.
         """
         # Will be looking for the --status-socket option
-        dream_status_regex = re.compile(".*--status-socket.*")
-        # Look through the --help output
-        try:
-            process = subprocess.Popen(["dream", "--help"], stderr=subprocess.PIPE)
-            while process.poll() is None:
-                line = process.stderr.readline()
-                if line is None:
-                    # Output ended, old Dream
-                    return False
-                else:
-                    matches = dream_status_regex.match(line.decode())
-                    if matches is not None:
-                        # --status-socket option supported, new Dream!
-                        return True
-        except Exception as e:
-            # Something bad happens, probably no Dream
-            return False
-        # Process ended, old Dream
-        return False
+        result = self._run("dream", "--help")
+        return result is not None and "--status-socket" in result.stderr
 
     def has_sddc_connector(self):
         """
@@ -703,7 +676,7 @@ class FeatureDetector(object):
         and similar networked SDR devices. You can install the
         `hpsdrconnector` package from the OpenWebRX repositories.
         """
-        return self.command_is_runnable("hpsdrconnector -h")
+        return self._has_command("hpsdrconnector")
 
     def has_runds_connector(self):
         """
@@ -749,7 +722,7 @@ class FeatureDetector(object):
         [Debian alternatives system](https://wiki.debian.org/DebianAlternatives) to
         achieve this.
         """
-        return self.command_is_runnable("dump1090 --version")
+        return self._has_command("dump1090")
 
     def has_dump978(self):
         """
@@ -757,7 +730,7 @@ class FeatureDetector(object):
         [Dump978](https://github.com/flightaware/dump978) decoder. You can install the
         `dump978-fa-minimal` package from the OpenWebRX+ repositories.
         """
-        return self.command_is_runnable("dump978 --version")
+        return self._has_command("dump978")
 
     def has_rtl_433(self):
         """
@@ -766,7 +739,7 @@ class FeatureDetector(object):
         decoder suite. The `rtl-433` package is available in most Linux
         distributions.
         """
-        return self.command_is_runnable("rtl_433 -h")
+        return self._has_command("rtl_433")
 
     def has_dumphfdl(self):
         """
@@ -774,7 +747,7 @@ class FeatureDetector(object):
         [DumpHFDL](https://github.com/szpajder/dumphfdl) decoder. You can
         install the `dumphfdl` package from the OpenWebRX+ repositories.
         """
-        return self.command_is_runnable("dumphfdl --version")
+        return self._has_command("dumphfdl")
 
     def has_dumpvdl2(self):
         """
@@ -782,7 +755,7 @@ class FeatureDetector(object):
         [DumpVDL2](https://github.com/szpajder/dumpvdl2) decoder. You can
         install the `dumpvdl2` package from the OpenWebRX+ repositories.
         """
-        return self.command_is_runnable("dumpvdl2 --version")
+        return self._has_command("dumpvdl2")
 
     def has_redsea(self):
         """
@@ -790,7 +763,7 @@ class FeatureDetector(object):
         decoder to obtain the RDS information from WFM broadcasts. You can
         install the `redsea` package from the OpenWebRX repositories.
         """
-        return self.command_is_runnable("redsea --version")
+        return self._has_command("redsea")
 
     def has_csdreti(self):
         """
@@ -820,7 +793,7 @@ class FeatureDetector(object):
         software to decode DAB broadcast signals. The `dablin` package is
         available in most Linux distributions.
         """
-        return self.command_is_runnable("dablin -h")
+        return self._has_command("dablin")
 
     def has_paho_mqtt(self):
         """
@@ -837,22 +810,11 @@ class FeatureDetector(object):
             return False
 
     def _has_acarsdec_version(self, required_version):
-        acarsdec_version_regex = re.compile(r"^Acarsdec\S*\s+v?(\S+)\s+Copyright")
-        try:
-            process = subprocess.Popen(["acarsdec"], stderr=subprocess.PIPE)
-            matches = None
-            for x in range(3):
-                matches = acarsdec_version_regex.match(process.stderr.readline().decode())
-                if matches is not None:
-                    break
-            process.wait(1)
-            if matches is None:
-                return False
-            else:
-                version = parseVersion(matches.group(1))
-                return version >= required_version
-        except Exception as e:
-            return False
+        # there is no option for the version, but it complains about the missing options with it
+        result = self._run("acarsdec")
+        return result is not None and self._has_version(
+            required_version, r"^Acarsdec\S*\s+v?(\S+)\s+Copyright", result.stderr
+        )
 
     def has_acarsdec(self):
         """
@@ -868,7 +830,7 @@ class FeatureDetector(object):
         [ImageMagick](https://www.imagemagick.org/) tool. The
         `imagemagick` package is available in most Linux distributions.
         """
-        return self.command_is_runnable("convert -version")
+        return self._has_command("convert")
 
     def has_multimon(self):
         """
@@ -877,7 +839,7 @@ class FeatureDetector(object):
         decoder suite. You can install the `multimon-ng` package from the
         OpenWebRX+ repositories.
         """
-        return self.command_is_runnable("multimon-ng --help")
+        return self._has_command("multimon-ng")
 
     def has_satdump(self):
         """
@@ -886,7 +848,7 @@ class FeatureDetector(object):
         packages are available from its
         [homepage](https://github.com/SatDump/SatDump).
         """
-        return self.command_is_runnable("satdump --help")
+        return self._has_command("satdump")
 
     def has_nrsc5(self):
         """
@@ -894,7 +856,7 @@ class FeatureDetector(object):
         to decode HDRadio broadcasts. You can install the `nrsc5` package
         from the OpenWebRX+ repositories.
         """
-        return self.command_is_runnable("nrsc5 -v")
+        return self._has_command("nrsc5")
 
     def has_hamlib(self):
         """
@@ -902,7 +864,7 @@ class FeatureDetector(object):
         tool to synchronize frequency and modulation with external transceivers.
         The `hamlib` package is available in most Linux distributions.
         """
-        return self.command_is_runnable("rigctl -V")
+        return self._has_command("rigctl")
 
     def has_csdr_skimmer(self):
         """
@@ -910,7 +872,7 @@ class FeatureDetector(object):
         to decode multiple CW and RTTY signals at once. You can install
         the `csdr-skimmer` package from the OpenWebRX+ repositories.
         """
-        return self.command_is_runnable("csdr-rttyskimmer -h")
+        return self._has_command("csdr-rttyskimmer")
 
     def has_sonde_rs(self):
         """
@@ -918,7 +880,7 @@ class FeatureDetector(object):
         to decode radiosonde data. You can install the
         `sonde-decoders` package from the OpenWebRX+ repositories.
         """
-        return self.command_is_runnable("rs41mod -h")
+        return self._has_command("rs41mod")
 
     def has_lorarx(self):
         """
@@ -926,7 +888,7 @@ class FeatureDetector(object):
         project to decode LoRa data. You can install the
         `dxlaprs-lora` package from the OpenWebRX+ repositories.
         """
-        return self.command_is_runnable("lorarx -h")
+        return self._has_command("lorarx")
 
     def has_py_meshtastic(self):
         """
@@ -946,7 +908,7 @@ class FeatureDetector(object):
         to compress recorded audio into MP3 format. The `lame` package
         is available in most Linux distributions.
         """
-        return self.command_is_runnable("lame --help")
+        return self._has_command("lame")
 
     def has_aprs_symbols(self):
         """
@@ -962,7 +924,7 @@ class FeatureDetector(object):
         project to decode TETRA signals. Compile and install it by placing
         the `tetrarx` binary in your PATH (e.g. /usr/local/bin).
         """
-        return self.command_is_runnable("tetrarx -h")
+        return self._has_command("tetrarx")
 
     def has_whisper(self):
         """
@@ -970,5 +932,4 @@ class FeatureDetector(object):
         tool to transcribe and translate speech transmissions. Configure your
         Whisper server URL in the Settings.
         """
-        url = Config.get()["speech_url"]
-        return url is not None and url
+        return bool(Config.get()["speech_url"])

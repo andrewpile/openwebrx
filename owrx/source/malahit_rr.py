@@ -5,25 +5,18 @@ from typing import List
 
 
 class MalahitRrSource(SoapyConnectorSource):
-    def getSoapySettingsMappings(self):
-        mappings = super().getSoapySettingsMappings()
-        mappings.update(
-            {
-                "biasT"       : "biasT",
-                "highZ"       : "highZ",
-                "lna"         : "lna",
-                "attenuator"  : "attenuator"
-            }
-        )
-        return mappings
-
-    def getDriver(self):
-        return "malahitrr"
+    driver = "malahitrr"
+    soapySettings = {
+        "biasT"       : "biasT",
+        "highZ"       : "highZ",
+        "lna"         : "lna",
+        "attenuator"  : "attenuator"
+    }
 
 
 class MalahitRrDeviceDescription(SoapyConnectorDeviceDescription):
-    def getName(self):
-        return "Malahit Remote Radio device"
+    name = "Malahit Remote Radio device"
+    sampleRateRanges = [ Range(650000), Range(744192), Range(912000) ]
 
     def getInputs(self) -> List[Input]:
         return super().getInputs() + [
@@ -54,6 +47,3 @@ class MalahitRrDeviceDescription(SoapyConnectorDeviceDescription):
 
     def getProfileOptionalKeys(self):
         return super().getProfileOptionalKeys() + ["biasT", "highZ", "lna", "attenuator"]
-
-    def getSampleRateRanges(self) -> List[Range]:
-        return [ Range(650000), Range(744192), Range(912000) ]

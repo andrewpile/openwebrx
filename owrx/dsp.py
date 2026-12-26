@@ -2,17 +2,18 @@ from owrx.source import SdrSourceEventClient, SdrSourceState, SdrClientClass
 from owrx.property import PropertyStack, PropertyLayer, PropertyValidator, PropertyDeleted, PropertyDeletion
 from owrx.property.validators import OrValidator, RangeValidator, RegexValidator, BoolValidator
 from owrx.modes import Modes, DigitalMode
+from owrx.demodulators import createDemodulator, createSecondaryDemodulator
 from owrx.rigcontrol import RigControl
 from csdr.chain import Chain
 from csdr.chain.demodulator import BaseDemodulatorChain, FixedIfSampleRateChain, FixedAudioRateChain, HdAudio, HdStereo, \
     SecondaryDemodulator, DialFrequencyReceiver, MetaProvider, SlotFilterChain, SecondarySelectorChain, \
-    DeemphasisTauChain, DemodulatorError, RdsChain, AudioServiceSelector
+    DeemphasisTauChain, DemodulatorError, RdsChain, AudioServiceSelector, CodecChain
 from csdr.chain.selector import Selector, SecondarySelector
 from csdr.chain.clientaudio import ClientAudioChain
 from csdr.chain.fft import FftChain
 from csdr.chain.dummy import DummyDemodulator
 from pycsdr.modules import Buffer, Writer
-from pycsdr.types import Format, AgcProfile
+from pycsdr.types import Format
 from typing import Union, Optional
 from io import BytesIO
 from abc import ABC, abstractmethod
@@ -162,8 +163,6 @@ class ClientDemodulatorChain(Chain):
         if isinstance(self.demodulator, FixedIfSampleRateChain):
             return self.demodulator.getFixedIfSampleRate()
         elif isinstance(self.secondaryDemodulator, FixedAudioRateChain):
-            if isinstance(self.demodulator, FixedAudioRateChain) and self.demodulator.getFixedAudioRate() != self.secondaryDemodulator.getFixedAudioRate():
-                raise ValueError("secondary and primary demodulator chain audio rates do not match!")
             return self.secondaryDemodulator.getFixedAudioRate()
         else:
             return self.hdOutputRate if isinstance(self.demodulator, HdAudio) else self.outputRate
@@ -179,6 +178,14 @@ class ClientDemodulatorChain(Chain):
     def setSecondaryDemodulator(self, demod: Optional[SecondaryDemodulator]):
         if demod is self.secondaryDemodulator:
             return
+
+        if (
+            isinstance(demod, FixedAudioRateChain)
+            and isinstance(self.demodulator, FixedAudioRateChain)
+            and not isinstance(self.demodulator, FixedIfSampleRateChain)
+            and demod.getFixedAudioRate() != self.demodulator.getFixedAudioRate()
+        ):
+            raise ValueError("secondary and primary demodulator chain audio rates do not match!")
 
         if self.secondaryDemodulator is not None:
             self.secondaryDemodulator.stop()
@@ -476,6 +483,8 @@ class DspManager(SdrSourceEventClient, ClientDemodulatorSecondaryDspEventClient)
             self.sdrSource.getProps().filter(
                 "audio_compression",
                 "fft_compression",
+                "fft_voverlap_factor",
+                "fft_fps",
                 "digimodes_fft_size",
                 "samp_rate",
                 "center_freq",
@@ -506,7 +515,7 @@ class DspManager(SdrSourceEventClient, ClientDemodulatorSecondaryDspEventClient)
         )
 
         self.chain = ClientDemodulatorChain(
-            self._getDemodulator("nfm"),
+            createDemodulator("nfm", self.props),
             self.props["samp_rate"],
             self.props["output_rate"],
             self.props["hd_output_rate"],
@@ -600,272 +609,54 @@ class DspManager(SdrSourceEventClient, ClientDemodulatorSecondaryDspEventClient)
         self.chain.setSecondaryFftSize(size)
         self.handler.write_secondary_dsp_config({"secondary_fft_size": size})
 
-    def _getDemodulator(self, demod: Union[str, BaseDemodulatorChain]) -> Optional[BaseDemodulatorChain]:
-        if isinstance(demod, BaseDemodulatorChain):
-            return demod
-        # TODO: move this to Modes
-        if demod == "nfm":
-            from csdr.chain.analog import NFm
-            return NFm(self.props["output_rate"], AgcProfile(self.props["nfm_agc_profile"]))
-        elif demod == "wfm":
-            from csdr.chain.analog import WFm
-            return WFm(self.props["hd_output_rate"], self.props["wfm_deemphasis_tau"], self.props["wfm_rds_rbds"])
-        elif demod == "bcfm":
-            from csdr.chain.analog import BCFm
-            return BCFm(self.props["hd_output_rate"], self.props["wfm_deemphasis_tau"], self.props["wfm_rds_rbds"])
-        elif demod == "am":
-            from csdr.chain.analog import Am
-            return Am(AgcProfile(self.props["am_agc_profile"]))
-        elif demod == "sam":
-            from csdr.chain.analog import SAm
-            return SAm(self.props["output_rate"], AgcProfile(self.props["am_agc_profile"]))
-        elif demod in ["usb", "lsb", "cw"]:
-            from csdr.chain.analog import Ssb
-            return Ssb(AgcProfile(self.props["ssb_agc_profile"]))
-        elif demod == "dmr":
-            from csdr.chain.digiham import Dmr
-            return Dmr(self.props["digital_voice_codecserver"])
-        elif demod == "dstar":
-            from csdr.chain.digiham import Dstar
-            return Dstar(self.props["digital_voice_codecserver"])
-        elif demod == "ysf":
-            from csdr.chain.digiham import Ysf
-            return Ysf(self.props["digital_voice_codecserver"])
-        elif demod == "nxdn":
-            from csdr.chain.digiham import Nxdn
-            return Nxdn(self.props["digital_voice_codecserver"])
-        elif demod == "p25":
-            from csdr.chain.digiham import P25
-            return P25(self.props["digital_voice_codecserver"])
-        elif demod == "tetra":
-            from csdr.chain.tetra import Tetra
-            return Tetra()
-        elif demod == "hdr":
-            from csdr.chain.hdradio import HdRadio
-            return HdRadio()
-        elif demod == "m17":
-            from csdr.chain.m17 import M17
-            return M17()
-        elif demod == "drm":
-            from csdr.chain.drm import Drm
-            return Drm()
-        elif demod == "freedv":
-            from csdr.chain.freedv import FreeDV
-            return FreeDV()
-        elif demod in ["radel", "radeu"]:
-            from csdr.chain.freedv import RADE
-            return RADE()
-        elif demod == "dab":
-            from csdr.chain.dablin import Dablin
-            return Dablin(self.props["dab_output_rate"])
-        elif demod == "empty":
-            from csdr.chain.analog import Empty
-            return Empty()
-        elif demod == "iq":
-            from csdr.chain.analog import IqStream
-            return IqStream()
-
     def setDemodulator(self, mod):
+        # create the new demodulator first, so that the client keeps the current one if that fails
+        try:
+            try:
+                demodulator = createDemodulator(mod, self.props)
+            except DemodulatorError:
+                if not isinstance(self.chain.demodulator, CodecChain):
+                    raise
+                # there may only be one codec, which the current demodulator is using
+                self.chain.stopDemodulator()
+                demodulator = createDemodulator(mod, self.props)
+        except Exception as e:
+            self._reportDemodulatorError(mod, e)
+            return
+
         # this kills both primary and secondary demodulators
         self.chain.stopDemodulator()
+        self.chain.setDemodulator(demodulator)
 
-        try:
-            demodulator = self._getDemodulator(mod)
-            if demodulator is None:
-                raise ValueError("unsupported demodulator: {}".format(mod))
-            self.chain.setDemodulator(demodulator)
+        if isinstance(demodulator, HdStereo):
+            output = "hd_stereo"
+        elif isinstance(demodulator, HdAudio):
+            output = "hd_audio"
+        else:
+            output = "audio"
 
-            if isinstance(demodulator, HdStereo):
-                output = "hd_stereo"
-            elif isinstance(demodulator, HdAudio):
-                output = "hd_audio"
-            else:
-                output = "audio"
+        if output != self.audioOutput:
+            self.audioOutput = output
+            # re-wire the audio to the correct client API
+            buffer = Buffer(self.chain.getOutputFormat())
+            self.chain.setWriter(buffer)
+            self.wireOutput(self.audioOutput, buffer)
 
-            if output != self.audioOutput:
-                self.audioOutput = output
-                # re-wire the audio to the correct client API
-                buffer = Buffer(self.chain.getOutputFormat())
-                self.chain.setWriter(buffer)
-                self.wireOutput(self.audioOutput, buffer)
+        # recreate secondary demodulator, if present
+        mod2 = self.props["secondary_mod"] if "secondary_mod" in self.props else ""
+        desc = Modes.findByModulation(mod2)
+        if hasattr(desc, "underlying") and mod in desc.underlying:
+            self.setSecondaryDemodulator(mod2)
 
-            # recreate secondary demodulator, if present
-            mod2 = self.props["secondary_mod"] if "secondary_mod" in self.props else ""
-            desc = Modes.findByModulation(mod2)
-            if hasattr(desc, "underlying") and mod in desc.underlying:
-                self.setSecondaryDemodulator(mod2)
-
-        except DemodulatorError as de:
-            self.handler.write_demodulator_error(str(de))
-
-    def _getSecondaryDemodulator(self, mod) -> Optional[SecondaryDemodulator]:
-        if isinstance(mod, SecondaryDemodulator):
-            return mod
-        if mod in ["ft8", "wspr", "jt65", "jt9", "ft4", "fst4", "fst4w", "q65"]:
-            from csdr.chain.digimodes import AudioChopperDemodulator
-            from owrx.wsjt import WsjtParser
-            return AudioChopperDemodulator(mod, WsjtParser())
-        elif mod == "msk144":
-            from csdr.chain.digimodes import Msk144Demodulator
-            return Msk144Demodulator()
-        elif mod == "js8":
-            from csdr.chain.digimodes import AudioChopperDemodulator
-            from owrx.js8 import Js8Parser
-            return AudioChopperDemodulator(mod, Js8Parser())
-        elif mod == "packet":
-            from csdr.chain.digimodes import PacketDemodulator
-            return PacketDemodulator()
-        elif mod == "ais":
-            from csdr.chain.digimodes import PacketDemodulator
-            return PacketDemodulator(ais = True)
-        elif mod == "pocsag":
-            from csdr.chain.digiham import PocsagDemodulator
-            return PocsagDemodulator()
-        elif mod == "page":
-            from csdr.chain.toolbox import PageDemodulator
-            return PageDemodulator()
-        elif mod == "selcall":
-            from csdr.chain.toolbox import SelCallDemodulator
-            return SelCallDemodulator()
-        elif mod == "eas":
-            from csdr.chain.toolbox import EasDemodulator
-            return EasDemodulator()
-        elif mod == "zvei":
-            from csdr.chain.toolbox import ZveiDemodulator
-            return ZveiDemodulator()
-        elif mod == "bpsk31":
-            from csdr.chain.digimodes import PskDemodulator
-            return PskDemodulator(31.25)
-        elif mod == "bpsk63":
-            from csdr.chain.digimodes import PskDemodulator
-            return PskDemodulator(62.5)
-        elif mod == "rtty170":
-            from csdr.chain.digimodes import RttyDemodulator
-            return RttyDemodulator(45.45, 170)
-        elif mod == "rtty450":
-            from csdr.chain.digimodes import RttyDemodulator
-            return RttyDemodulator(50, 450, invert=True)
-        elif mod == "rtty85":
-            from csdr.chain.digimodes import RttyDemodulator
-            return RttyDemodulator(50, 85, invert=True)
-        elif mod == "sitorb":
-            from csdr.chain.digimodes import SitorBDemodulator
-            return SitorBDemodulator(100, 170 + 40)
-        elif mod == "navtex":
-            from csdr.chain.digimodes import NavtexDemodulator
-            return NavtexDemodulator(100, 170 + 40)
-        elif mod == "dsc":
-            from csdr.chain.digimodes import DscDemodulator
-            return DscDemodulator(100, 170 + 40)
-        elif mod == "cwdecoder":
-            from csdr.chain.digimodes import CwDemodulator
-            return CwDemodulator(75.0)
-        elif mod == "cwskimmer":
-            from csdr.chain.toolbox import CwSkimmerDemodulator
-            return CwSkimmerDemodulator()
-        elif mod == "rttyskimmer":
-            from csdr.chain.toolbox import RttySkimmerDemodulator
-            return RttySkimmerDemodulator()
-        elif mod == "mfrtty170":
-            from csdr.chain.digimodes import MFRttyDemodulator
-            return MFRttyDemodulator(170.0, 45.45, reverse = False)
-        elif mod == "mfrtty450":
-            from csdr.chain.digimodes import MFRttyDemodulator
-            return MFRttyDemodulator(450.0, 50.0, reverse = True)
-        elif mod == "sstv":
-            from csdr.chain.digimodes import SstvDemodulator
-            return SstvDemodulator()
-        elif mod == "fax":
-            from csdr.chain.digimodes import FaxDemodulator
-            return FaxDemodulator()
-        elif mod == "ism":
-            from csdr.chain.toolbox import IsmDemodulator
-            return IsmDemodulator(250000)
-        elif mod == "wmbus":
-            # WMBus likes 1.2Msps, which does not work for other ISM
-            from csdr.chain.toolbox import IsmDemodulator
-            return IsmDemodulator(1200000)
-        elif mod == "speech":
-            from csdr.chain.toolbox import AudioTranscriber
-            return AudioTranscriber()
-        elif mod == "hfdl":
-            from csdr.chain.aircraft import HfdlDemodulator
-            return HfdlDemodulator()
-        elif mod == "vdl2":
-            from csdr.chain.aircraft import Vdl2Demodulator
-            return Vdl2Demodulator()
-        elif mod == "acars":
-            from csdr.chain.aircraft import AcarsDemodulator
-            return AcarsDemodulator()
-        elif mod == "adsb":
-            from csdr.chain.aircraft import AdsbDemodulator
-            return AdsbDemodulator()
-        elif mod == "uat":
-            from csdr.chain.aircraft import UatDemodulator
-            return UatDemodulator()
-        elif mod == "lora-wan":
-            from csdr.chain.lora import LoraWanDemodulator
-            return LoraWanDemodulator()
-        elif mod == "lora-aprs":
-            from csdr.chain.lora import LoraAprsDemodulator
-            return LoraAprsDemodulator()
-        elif mod == "lora-fanet":
-            from csdr.chain.lora import LoraFanetDemodulator
-            return LoraFanetDemodulator()
-        elif mod == "meshtastic":
-            from csdr.chain.lora import MeshtasticDemodulator
-            return MeshtasticDemodulator()
-        elif mod == "meshcore":
-            from csdr.chain.lora import MeshcoreDemodulator
-            return MeshcoreDemodulator()
-        elif mod == "meshcom":
-            from csdr.chain.lora import MeshComDemodulator
-            return MeshComDemodulator()
-        elif mod == "sonde-mts01":
-            from csdr.chain.sonde import Mts01Demodulator
-            return Mts01Demodulator()
-        elif mod == "sonde-rs41":
-            from csdr.chain.sonde import Rs41Demodulator
-            return Rs41Demodulator()
-        elif mod == "sonde-dfm9":
-            from csdr.chain.sonde import Dfm9Demodulator
-            return Dfm9Demodulator()
-        elif mod == "sonde-dfm17":
-            from csdr.chain.sonde import Dfm17Demodulator
-            return Dfm17Demodulator()
-        elif mod == "sonde-m10":
-            from csdr.chain.sonde import M10Demodulator
-            return M10Demodulator()
-        elif mod == "sonde-m20":
-            from csdr.chain.sonde import M20Demodulator
-            return M20Demodulator()
-        elif mod == "audio":
-            # this should only run as a service though
-            from csdr.chain.toolbox import AudioRecorder
-            return AudioRecorder()
-        elif mod == "noaa-apt-15":
-            # this should only run as a service though
-            from csdr.chain.satellite import NoaaAptDemodulator
-            return NoaaAptDemodulator(satellite=15)
-        elif mod == "noaa-apt-19":
-            # this should only run as a service though
-            from csdr.chain.satellite import NoaaAptDemodulator
-            return NoaaAptDemodulator(satellite=19)
-        elif mod == "meteor-lrpt":
-            # this should only run as a service though
-            from csdr.chain.satellite import MeteorLrptDemodulator
-            return MeteorLrptDemodulator()
-        elif mod == "elektro-lrit":
-            # this should only run as a service though
-            from csdr.chain.satellite import ElektroLritDemodulator
-            return ElektroLritDemodulator()
+    def _reportDemodulatorError(self, mod, error: Exception):
+        logger.warning("unable to use demodulator %s: %s", mod, error)
+        self.handler.write_demodulator_error(str(error))
 
     def setSecondaryDemodulator(self, mod):
-        demodulator = self._getSecondaryDemodulator(mod)
-        if not demodulator:
-            self.chain.setSecondaryDemodulator(None)
-        else:
-            self.chain.setSecondaryDemodulator(demodulator)
+        try:
+            self.chain.setSecondaryDemodulator(createSecondaryDemodulator(mod) if mod else None)
+        except Exception as e:
+            self._reportDemodulatorError(mod, e)
 
     def setAudioCompression(self, comp):
         try:
@@ -980,8 +771,10 @@ class DspManager(SdrSourceEventClient, ClientDemodulatorSecondaryDspEventClient)
                 self.chain.setReader(self.sdrSource.getBuffer().getReader())
                 self.startOnAvailable = False
         elif state is SdrSourceState.STOPPING:
-            logger.debug("received STATE_STOPPING, shutting down DspSource")
-            self.stop()
+            # the source may come back, and the client expects to pick up where it was
+            logger.debug("received STATE_STOPPING, waiting for DspSource restart")
+            if self.chain.reader is not None:
+                self.startOnAvailable = True
 
     def onFail(self):
         logger.debug("received onFail(), shutting down DspSource")

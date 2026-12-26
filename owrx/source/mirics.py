@@ -23,21 +23,15 @@ from typing import List
 
 
 class MiricsSource(SoapyConnectorSource):
-    def getSoapySettingsMappings(self):
-        mappings = super().getSoapySettingsMappings()
-        mappings.update(
-            {
-                "bias_tee": "biasT_ctrl",
-                "offset_tune": "offset_tune",
-                "bufflen": "bufflen",
-                "buffers": "buffers",
-                "asyncbuffers": "asyncBuffs",
-            }
-        )
-        return mappings
+    driver = "soapyMiri"
+    soapySettings = {
+        "bias_tee": "biasT_ctrl",
+        "offset_tune": "offset_tune",
+        "bufflen": "bufflen",
+        "buffers": "buffers",
+        "asyncbuffers": "asyncBuffs",
+    }
 
-    def getDriver(self):
-        return "soapyMiri"
 
 class BuffLenOptions(DropdownEnum):
     BUFFLEN_15872 = "15872"
@@ -64,8 +58,14 @@ class AsyncBuffsOptions(DropdownEnum):
         return self.value
 
 class MiricsDeviceDescription(SoapyConnectorDeviceDescription):
-    def getName(self):
-        return "Mirics-based device with the MSi2500 chip (via SoapySDR)"
+    name = "Mirics-based device with the MSi2500 chip (via SoapySDR)"
+    gainStages = [
+        "Automatic",
+        "LNA",
+        "Baseband",
+        "Mixer",
+        "Mixbuffer",
+    ]
 
     def getInputs(self) -> List[Input]:
         return super().getInputs() + [
@@ -95,13 +95,4 @@ class MiricsDeviceDescription(SoapyConnectorDeviceDescription):
         return super().getDeviceOptionalKeys() + ["bias_tee", "offset_tune", "bufflen", "buffers", "asyncbuffers"]
 
     def getProfileOptionalKeys(self):
-        return super().getProfileOptionalKeys() + ["bias_tee", "offset_tune", "bufflen" "buffers", "asyncbuffers"]
-
-    def getGainStages(self):
-        return [
-            "Automatic",
-            "LNA",
-            "Baseband",
-            "Mixer",
-            "Mixbuffer",
-        ]
+        return super().getProfileOptionalKeys() + ["bias_tee", "offset_tune", "bufflen", "buffers", "asyncbuffers"]

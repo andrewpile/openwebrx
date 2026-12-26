@@ -159,8 +159,13 @@ class DaylightSchedule(TimerangeSchedule):
         # Solar declination
         declination = math.asin(math.sin(23.45 * degtorad) * math.sin(b))
 
-        sunrise = 12 - math.acos(-math.tan(lat * degtorad) * math.tan(declination)) * radtodeg / 15 - solarCorr / 60
-        sunset = 12 + math.acos(-math.tan(lat * degtorad) * math.tan(declination)) * radtodeg / 15 - solarCorr / 60
+        # Half the length of the day in hours. In polar day and night the sun does not cross the horizon,
+        # which makes the day last for 24 hours, or none at all
+        hourAngle = max(-1, min(1, -math.tan(lat * degtorad) * math.tan(declination)))
+        halfDay = math.acos(hourAngle) * radtodeg / 15
+
+        sunrise = 12 - halfDay - solarCorr / 60
+        sunset = 12 + halfDay - solarCorr / 60
 
         midnight = datetime.combine(date, datetime.min.time())
         sunrise = midnight + timedelta(hours=sunrise)

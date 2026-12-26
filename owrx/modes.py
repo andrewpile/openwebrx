@@ -538,6 +538,4 @@ class Modes(object):
 
     @staticmethod
     def findByModulation(modulation):
-        modes = [m for m in Modes.getAvailableModes() if m.modulation == modulation]
-        if modes:
-            return modes[0]
+        return next((m for m in Modes.getModes() if m.modulation == modulation and m.is_available()), None)

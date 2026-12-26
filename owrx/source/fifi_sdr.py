@@ -47,8 +47,13 @@ class FifiSdrSource(DirectSource):
         self.sendRockProgFrequency(values["tuner_freq"])
 
     def onPropertyChange(self, changes):
-        if "center_freq" in changes:
-            self.sendRockProgFrequency(changes["center_freq"])
+        if self.monitor is None:
+            return
+        if any(key in changes for key in self.getCommandMapper().keys()):
+            # restarts arecord, and sets the frequency on the way
+            super().onPropertyChange(changes)
+        elif "center_freq" in changes or "lfo_offset" in changes:
+            self.sendRockProgFrequency(self.getCommandValues()["tuner_freq"])
 
 
 class FifiSdrDeviceDescription(DirectSourceDeviceDescription):

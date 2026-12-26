@@ -12,6 +12,9 @@ class DirectSource(SdrSource, metaclass=ABCMeta):
         super().__init__(id, props)
 
     def onPropertyChange(self, changes):
+        if self.monitor is None:
+            # will pick up the changes when started
+            return
         self.logger.debug("restarting sdr source due to property changes: {0}".format(changes))
         self.stop()
         self.sleepOnRestart()

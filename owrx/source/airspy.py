@@ -6,23 +6,25 @@ from typing import List
 
 
 class AirspySource(SoapyConnectorSource):
-    def getSoapySettingsMappings(self):
-        mappings = super().getSoapySettingsMappings()
-        mappings.update(
-            {
-                "bias_tee": "biastee",
-                "bitpack": "bitpack",
-            }
-        )
-        return mappings
-
-    def getDriver(self):
-        return "airspy"
+    driver = "airspy"
+    soapySettings = {
+        "bias_tee": "biastee",
+        "bitpack": "bitpack",
+    }
 
 
 class AirspyDeviceDescription(SoapyConnectorDeviceDescription):
-    def getName(self):
-        return "Airspy R2 or Mini"
+    name = "Airspy R2 or Mini"
+    # Airspy R2 does 2.5 or 10 MS/s
+    # Airspy mini does 3 or 6 MS/s
+    # we don't know what device we're actually dealing with, but we can still clamp it down to a sum of the options.
+    sampleRateRanges = [
+        Range(2500000),
+        Range(3000000),
+        Range(6000000),
+        Range(10000000),
+    ]
+    gainStages = ["LNA", "MIX", "VGA"]
 
     def supportsPpm(self):
         # not supported by the device API
@@ -46,17 +48,3 @@ class AirspyDeviceDescription(SoapyConnectorDeviceDescription):
 
     def getProfileOptionalKeys(self):
         return super().getProfileOptionalKeys() + ["bias_tee"]
-
-    def getGainStages(self):
-        return ["LNA", "MIX", "VGA"]
-
-    def getSampleRateRanges(self) -> List[Range]:
-        # Airspy R2 does 2.5 or 10 MS/s
-        # Airspy mini does 3 or 6 MS/s
-        # we don't know what device we're actually dealing with, but we can still clamp it down to a sum of the options.
-        return [
-            Range(2500000),
-            Range(3000000),
-            Range(6000000),
-            Range(10000000),
-        ]

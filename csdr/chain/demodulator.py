@@ -31,6 +31,11 @@ class HdStereo(HdAudio):
     pass
 
 
+# marker interface: uses a voice codec, and there may only be a few of them
+class CodecChain:
+    pass
+
+
 class MetaProvider(ABC):
     @abstractmethod
     def setMetaWriter(self, writer: Writer) -> None:
@@ -87,6 +92,26 @@ class SecondaryDemodulator(Chain):
 
 class ServiceDemodulator(SecondaryDemodulator, FixedAudioRateChain, metaclass=ABCMeta):
     pass
+
+
+class ParsingServiceDemodulator(ServiceDemodulator, DialFrequencyReceiver):
+    """
+    Base for demodulators that run at the sample rate of their decoder, and end in a parser
+    that needs to know the frequency.
+    """
+    def __init__(self, sampleRate: int, workers):
+        self.sampleRate = sampleRate
+        self.parser = workers[-1]
+        super().__init__(workers)
+
+    def getFixedAudioRate(self) -> int:
+        return self.sampleRate
+
+    def supportsSquelch(self) -> bool:
+        return False
+
+    def setDialFrequency(self, frequency: int) -> None:
+        self.parser.setDialFrequency(frequency)
 
 
 class DemodulatorError(Exception):

@@ -6,24 +6,17 @@ from typing import List
 
 
 class SdrplaySource(SoapyConnectorSource):
-    def getSoapySettingsMappings(self):
-        mappings = super().getSoapySettingsMappings()
-        mappings.update(
-            {
-                "bias_tee": "biasT_ctrl",
-                "rf_notch": "rfnotch_ctrl",
-                "dab_notch": "dabnotch_ctrl",
-                "external_reference": "extref_ctrl",
-                "hdr_ctrl": "hdr_ctrl",
-                "if_mode": "if_mode",
-                "rfgain_sel": "rfgain_sel",
-                "agc_setpoint": "agc_setpoint",
-            }
-        )
-        return mappings
-
-    def getDriver(self):
-        return "sdrplay"
+    driver = "sdrplay"
+    soapySettings = {
+        "bias_tee": "biasT_ctrl",
+        "rf_notch": "rfnotch_ctrl",
+        "dab_notch": "dabnotch_ctrl",
+        "external_reference": "extref_ctrl",
+        "hdr_ctrl": "hdr_ctrl",
+        "if_mode": "if_mode",
+        "rfgain_sel": "rfgain_sel",
+        "agc_setpoint": "agc_setpoint",
+    }
 
 
 class IfModeOptions(DropdownEnum):
@@ -37,8 +30,23 @@ class IfModeOptions(DropdownEnum):
 
 
 class SdrplayDeviceDescription(SoapyConnectorDeviceDescription):
-    def getName(self):
-        return "SDRPlay device (RSP1, RSP2, RSPduo, RSPdx)"
+    name = "SDRPlay device (RSP1, RSP2, RSPduo, RSPdx)"
+    # this is from SoapySDRPlay3's implementation of listSampleRates().
+    # i don't think it's accurate, but this is the limitation we'd be running into if we had proper soapy
+    # integration.
+    sampleRateRanges = [
+        Range(62500),
+        Range(96000),
+        Range(125000),
+        Range(192000),
+        Range(250000),
+        Range(384000),
+        Range(500000),
+        Range(768000),
+        Range(1000000),
+        Range(1536000),
+        Range(2000000, 10660000),
+    ]
 
     def getInputs(self) -> List[Input]:
         return super().getInputs() + [
@@ -97,22 +105,4 @@ class SdrplayDeviceDescription(SoapyConnectorDeviceDescription):
         return super().getProfileOptionalKeys() + [
             "bias_tee", "rf_notch", "dab_notch", "external_reference", "hdr_ctrl",
             "if_mode", "rfgain_sel", "agc_setpoint"
-        ]
-
-    def getSampleRateRanges(self) -> List[Range]:
-        # this is from SoapySDRPlay3's implementation of listSampleRates().
-        # i don't think it's accurate, but this is the limitation we'd be running into if we had proper soapy
-        # integration.
-        return [
-            Range(62500),
-            Range(96000),
-            Range(125000),
-            Range(192000),
-            Range(250000),
-            Range(384000),
-            Range(500000),
-            Range(768000),
-            Range(1000000),
-            Range(1536000),
-            Range(2000000, 10660000),
         ]

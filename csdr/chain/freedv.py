@@ -4,8 +4,8 @@ from pycsdr.modules import RealPart, Agc, Convert
 from pycsdr.types import Format
 
 
-class FreeDV(BaseDemodulatorChain, FixedIfSampleRateChain, FixedAudioRateChain):
-    def __init__(self):
+class SpeechDecoderChain(BaseDemodulatorChain, FixedIfSampleRateChain, FixedAudioRateChain):
+    def __init__(self, decoder):
         agc = Agc(Format.SHORT)
         agc.setMaxGain(30)
         agc.setInitialGain(3)
@@ -13,7 +13,7 @@ class FreeDV(BaseDemodulatorChain, FixedIfSampleRateChain, FixedAudioRateChain):
             RealPart(),
             Agc(Format.FLOAT),
             Convert(Format.FLOAT, Format.SHORT),
-            FreeDVModule(),
+            decoder,
             agc,
         ]
         super().__init__(workers)
@@ -28,25 +28,11 @@ class FreeDV(BaseDemodulatorChain, FixedIfSampleRateChain, FixedAudioRateChain):
         return False
 
 
-class RADE(BaseDemodulatorChain, FixedIfSampleRateChain, FixedAudioRateChain):
+class FreeDV(SpeechDecoderChain):
     def __init__(self):
-        agc = Agc(Format.SHORT)
-        agc.setMaxGain(30)
-        agc.setInitialGain(3)
-        workers = [
-            RealPart(),
-            Agc(Format.FLOAT),
-            Convert(Format.FLOAT, Format.SHORT),
-            RADEModule(),
-            agc,
-        ]
-        super().__init__(workers)
+        super().__init__(FreeDVModule())
 
-    def getFixedIfSampleRate(self) -> int:
-        return 8000
 
-    def getFixedAudioRate(self) -> int:
-        return 8000
-
-    def supportsSquelch(self) -> bool:
-        return False
+class RADE(SpeechDecoderChain):
+    def __init__(self):
+        super().__init__(RADEModule())
