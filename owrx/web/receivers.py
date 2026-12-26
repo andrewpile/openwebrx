@@ -32,13 +32,22 @@ class Receivers(WebAgent):
     def _loadFromWeb(self):
         # Cached receivers database stale, update it
         receivers = {}
-        logger.info("Scraping OpenWebRX website...")
-        receivers.update(self.scrapeOWRX())
-        logger.info("Scraping KiwiSDR website...")
-        receivers.update(self.scrapeKiwiSDR())
-        logger.info("Scraping WebSDR website...")
-        receivers.update(self.scrapeWebSDR())
-        return list(receivers.values()) if len(receivers) > 0 else None
+        success = False
+        for source, scrape in [
+            ("OpenWebRX", self.scrapeOWRX), ("KiwiSDR", self.scrapeKiwiSDR), ("WebSDR", self.scrapeWebSDR)
+        ]:
+            logger.info("Scraping {0} website...".format(source))
+            result = scrape()
+            if result:
+                success = True
+                receivers.update({ k: { **v, "source": source } for k, v in result.items() })
+            else:
+                # Keep what we have got from there before. Older files do not tell the source.
+                logger.warning("No receivers from {0} website, keeping the old ones.".format(source))
+                for x in self.data:
+                    if x.get("source", source) == source:
+                        receivers.setdefault(x["id"], { **x, "source": source })
+        return list(receivers.values()) if success else None
 
     #
     # Following functions scrape data from websites
@@ -49,9 +58,9 @@ class Receivers(WebAgent):
         result = {}
         try:
             data = None
-            for line in self._openUrl(url).readlines():
+            for line in self._download(url).splitlines():
                 # Convert read bytes to a string
-                line = line.decode('utf-8')
+                line = line.decode('utf-8', 'replace')
                 # When we encounter a URL...
                 m = patternJson.match(line)
                 if m:
@@ -59,31 +68,34 @@ class Receivers(WebAgent):
                     break
             if data is not None:
                 for entry in data:
-                    lat = entry["location"]["coordinates"][1]
-                    lon = entry["location"]["coordinates"][0]
-                    for r in entry["receivers"]:
-                        id = re.sub(r"^.*://(.*?)(/.*)?$", r"\1", r["url"])
-                        if "version" in r:
-                            dev = r["type"] + " " + r["version"]
-                        else:
-                            dev = r["type"]
-                        result[id] = {
-                            "type"    : "latlon",
-                            "mode"    : r["type"],
-                            "id"      : id,
-                            "lat"     : lat,
-                            "lon"     : lon,
-                            "comment" : r["label"],
-                            "url"     : r["url"],
-                            "device"  : dev
-                        }
-                        # Add default logo URL for OpenWebRX receivers
-                        if r["type"] == "OpenWebRX":
-                            logo = "" if r["url"].endswith("/") else "/"
-                            logo = r["url"] + logo + "static/gfx/openwebrx-avatar.png"
-                            result[id]["logourl"] = logo
-                        # Offset colocated receivers by ~500m
-                        lon = lon + 0.0005
+                    try:
+                        lat = entry["location"]["coordinates"][1]
+                        lon = entry["location"]["coordinates"][0]
+                        for r in entry["receivers"]:
+                            id = re.sub(r"^.*://(.*?)(/.*)?$", r"\1", r["url"])
+                            if "version" in r:
+                                dev = r["type"] + " " + r["version"]
+                            else:
+                                dev = r["type"]
+                            result[id] = {
+                                "type"    : "latlon",
+                                "mode"    : r["type"],
+                                "id"      : id,
+                                "lat"     : lat,
+                                "lon"     : lon,
+                                "comment" : r["label"],
+                                "url"     : r["url"],
+                                "device"  : dev
+                            }
+                            # Add default logo URL for OpenWebRX receivers
+                            if r["type"] == "OpenWebRX":
+                                logo = "" if r["url"].endswith("/") else "/"
+                                logo = r["url"] + logo + "static/gfx/openwebrx-avatar.png"
+                                result[id]["logourl"] = logo
+                            # Offset colocated receivers by ~500m
+                            lon = lon + 0.0005
+                    except Exception as e:
+                        logger.error("scrapeOWRX() parsing exception: {0!r}".format(e))
 
         except Exception as e:
             logger.error("scrapeOWRX() exception: {0}".format(e))
@@ -95,34 +107,37 @@ class Receivers(WebAgent):
     def scrapeWebSDR(self, url: str = "http://websdr.ewi.utwente.nl/~~websdrlistk?v=1&fmt=2&chseq=0"):
         result = {}
         try:
-            data = self._openUrl(url).read().decode('utf-8')
+            data = self._download(url).decode('utf-8')
             data = json.loads(re.sub(r"^\s*//.*", "", data, flags=re.MULTILINE))
 
             for entry in data:
-                if "lat" in entry and "lon" in entry and "url" in entry:
-                    # Save accumulated attributes, use hostname as key
-                    id  = re.sub(r"^.*://(.*?)(/.*)?$", r"\1", entry["url"])
-                    lat = entry["lat"]
-                    lon = entry["lon"]
-                    result[id] = {
-                        "type"    : "latlon",
-                        "mode"    : "WebSDR",
-                        "id"      : id,
-                        "lat"     : lat,
-                        "lon"     : lon,
-                        "comment" : entry["desc"],
-                        "url"     : entry["url"],
-                        "logourl" : entry["logourl"],
-                        "qth"     : entry["qth"],
-                        "users"   : int(entry["users"]),
-                        "device"  : "WebSDR",
-                        "bands"   : [{
-                            "id"      : x["c"],
-                            "freql"   : int(float(x["l"]) * 1000000),
-                            "freqh"   : int(float(x["h"]) * 1000000),
-                            "antenna" : x["a"]
-                        } for x in entry["bands"]]
-                    }
+                try:
+                    if "lat" in entry and "lon" in entry and "url" in entry:
+                        # Save accumulated attributes, use hostname as key
+                        id  = re.sub(r"^.*://(.*?)(/.*)?$", r"\1", entry["url"])
+                        lat = entry["lat"]
+                        lon = entry["lon"]
+                        result[id] = {
+                            "type"    : "latlon",
+                            "mode"    : "WebSDR",
+                            "id"      : id,
+                            "lat"     : lat,
+                            "lon"     : lon,
+                            "comment" : entry["desc"],
+                            "url"     : entry["url"],
+                            "logourl" : entry["logourl"],
+                            "qth"     : entry["qth"],
+                            "users"   : int(entry["users"]),
+                            "device"  : "WebSDR",
+                            "bands"   : [{
+                                "id"      : x["c"],
+                                "freql"   : int(float(x["l"]) * 1000000),
+                                "freqh"   : int(float(x["h"]) * 1000000),
+                                "antenna" : x["a"]
+                            } for x in entry["bands"]]
+                        }
+                except Exception as e:
+                    logger.error("scrapeWebSDR() parsing exception: {0!r}".format(e))
 
         except Exception as e:
             logger.error("scrapeWebSDR() exception: {0}".format(e))
@@ -140,44 +155,47 @@ class Receivers(WebAgent):
             patternFreq = re.compile(r"(\d+)\s*-\s*(\d+)")
             entry = {}
 
-            for line in self._openUrl(url).readlines():
+            for line in self._download(url).splitlines():
                 # Convert read bytes to a string
-                line = line.decode('utf-8')
+                line = line.decode('utf-8', 'replace')
                 # When we encounter a URL...
                 m = patternUrl.match(line)
                 if m is not None:
-                    # Add URL attribute
-                    entry["url"] = m.group(1)
-                    # Must have "gps" attribute with latitude / longitude
-                    if "gps" in entry and "url" in entry:
-                        m = patternGps.match(entry["gps"])
-                        if m is not None:
-                            # Use hostname as key
-                            id  = re.sub(r"^.*://(.*?)(/.*)?$", r"\1", entry["url"])
-                            # Get location
-                            lat = float(m.group(1))
-                            lon = float(m.group(2))
-                            # Save accumulated attributes
-                            result[id] = {
-                                "type"    : "latlon",
-                                "mode"    : "KiwiSDR",
-                                "id"      : id,
-                                "lat"     : lat,
-                                "lon"     : lon,
-                                "comment" : entry["name"],
-                                "url"     : entry["url"],
-                                "users"   : int(entry["users"]),
-                                "maxusers": int(entry["users_max"]),
-                                "loc"     : entry["loc"],
-                                "altitude": int(entry["asl"]),
-                                "antenna" : entry["antenna"],
-                                "device"  : re.sub("_v", " ", entry["sw_version"])
-                            }
-                            # Get frequency range
-                            m = patternFreq.match(entry["bands"])
+                    try:
+                        # Add URL attribute
+                        entry["url"] = m.group(1)
+                        # Must have "gps" attribute with latitude / longitude
+                        if "gps" in entry and "url" in entry:
+                            m = patternGps.match(entry["gps"])
                             if m is not None:
-                                result[id]["freql"] = int(m.group(1))
-                                result[id]["freqh"] = int(m.group(2))
+                                # Use hostname as key
+                                id  = re.sub(r"^.*://(.*?)(/.*)?$", r"\1", entry["url"])
+                                # Get location
+                                lat = float(m.group(1))
+                                lon = float(m.group(2))
+                                # Save accumulated attributes
+                                result[id] = {
+                                    "type"    : "latlon",
+                                    "mode"    : "KiwiSDR",
+                                    "id"      : id,
+                                    "lat"     : lat,
+                                    "lon"     : lon,
+                                    "comment" : entry["name"],
+                                    "url"     : entry["url"],
+                                    "users"   : int(entry["users"]),
+                                    "maxusers": int(entry["users_max"]),
+                                    "loc"     : entry["loc"],
+                                    "altitude": int(entry["asl"]),
+                                    "antenna" : entry["antenna"],
+                                    "device"  : re.sub("_v", " ", entry["sw_version"])
+                                }
+                                # Get frequency range
+                                m = patternFreq.match(entry["bands"])
+                                if m is not None:
+                                    result[id]["freql"] = int(m.group(1))
+                                    result[id]["freqh"] = int(m.group(2))
+                    except Exception as e:
+                        logger.error("scrapeKiwiSDR() parsing exception: {0!r}".format(e))
                     # Clear current entry
                     entry = {}
                 else:

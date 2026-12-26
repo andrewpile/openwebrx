@@ -1,12 +1,11 @@
 from owrx.config import Config
 from owrx.bookmarks import Bookmark
 from owrx.web import WebAgent
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 import threading
 import logging
 import re
-import math
 
 logger = logging.getLogger(__name__)
 
@@ -49,23 +48,6 @@ class EIBI(WebAgent):
         else:
             return freq
 
-    # Compute distance, in kilometers, between two latlons.
-    @staticmethod
-    def distKm(p1, p2):
-        # Earth radius in km
-        earthR = 6371
-        # Convert degrees to radians
-        rlat1 = p1[0] * (math.pi/180)
-        rlat2 = p2[0] * (math.pi/180)
-        # Compute difference in radians
-        difflat = rlat2 - rlat1
-        difflon = (p2[1] - p1[1]) * (math.pi/180)
-        # Compute distance
-        return round(2 * earthR * math.asin(math.sqrt(
-            math.sin(difflat/2) * math.sin(difflat/2) +
-            math.cos(rlat1) * math.cos(rlat2) * math.sin(difflon/2) * math.sin(difflon/2)
-        )))
-
     @staticmethod
     def getDescription(b):
         description = []
@@ -98,72 +80,46 @@ class EIBI(WebAgent):
 
     def __init__(self, dataName: str):
         super().__init__(dataName)
-        self.patternCSV = re.compile(r"^([\d\.]+);(\d\d\d\d)-(\d\d\d\d);(\S*);(\S+);(.*);(.*);(.*);(.*);(\d+);(.*);(.*)$")
+        self.patternCSV = re.compile(r"^(\d+(?:\.\d+)?);(\d\d\d\d)-(\d\d\d\d);(\S*);(\S+);(.*);(.*);(.*);(.*);(\d+);(.*);(.*)$")
         self.patternDays = re.compile(r"^(.*)(Mo|Tu|We|Th|Fr|Sa|Su)-(Mo|Tu|We|Th|Fr|Sa|Su)(.*)$")
 
-    # Find all current broadcasts for a given source
-    def findBySource(self, src: str):
-        # Get entries active at the current time
-        now = datetime.utcnow()
-        now = now.hour * 100 + now.minute
-        result = []
-        # Search for entries originating from given source at current time
-        with self.lock:
-            for entry in self.data:
-                if entry["time1"] <= now and entry["time2"] > now:
-                    if entry["src"] == src:
-                        result.append(entry)
-        # Done
-        return result
-
-    # Find all current broadcasts for a given frequency range
-    def findCurrent(self, freq1: int, freq2: int):
-        # Get entries active at the current time
-        now = datetime.utcnow()
-        now = now.hour * 100 + now.minute
-        return self.find(freq1, freq2, now, now)
-
-    # Find all broadcasts for given frequency and time ranges
-    def find(self, freq1: int, freq2: int, time1: int, time2: int):
-        result = []
-        # Search for entries within given frequency and time ranges
-        with self.lock:
-            start = self._bisect_left(freq1)
-            end   = self._bisect_right(freq2)
-            for entry in self.data[start : end]:
-                if entry["time1"] <= time2 and entry["time2"] > time1:
-                    result.append(entry)
-        # Done
-        return result
+    # Get minutes left until a scheduled broadcast ends, or None if it is
+    # not on air within given number of hours from now.
+    @staticmethod
+    def minutesLeft(entry, now: datetime, hours: int = 0):
+        t1 = now.hour * 60 + now.minute
+        t2 = t1 + hours * 60
+        e1 = entry["time1"] // 100 * 60 + entry["time1"] % 100
+        e2 = entry["time2"] // 100 * 60 + entry["time2"] % 100
+        e2 = e2 if e2 > e1 else e2 + 24 * 60
+        # May have started yesterday, or start tomorrow
+        for days in (-1, 0, 1):
+            offset = days * 24 * 60
+            if e1 + offset <= t2 and e2 + offset > t1:
+                # Dates and days of the week are those of the start
+                day  = now + timedelta(days=days)
+                date = day.year * 10000 + day.month * 100 + day.day
+                if (
+                    entry["days"][day.weekday()] != "."
+                and (entry["date1"] == 0 or entry["date1"] <= date)
+                and (entry["date2"] == 0 or entry["date2"] >= date)
+                ):
+                    return e2 + offset - t1
+        # Not on air
+        return None
 
     # Create list of currently broadcasting locations
     def currentTransmitters(self, hours: int = 1):
         # Get entries active at the current time + 1 hour
-        ts   = datetime.now().timestamp()
-        now  = datetime.utcnow()
-        day  = now.weekday()
-        date = now.year * 10000 + now.month * 100 + now.day
-        t1   = now.hour * 100 + now.minute
-        t2   = t1 + hours * 100
+        now = datetime.now(timezone.utc)
         result = {}
         # Search for current entries
         with self.lock:
             for entry in self.data:
                 try:
-                    # Check if entry is currently active
-                    entryActive = (
-                        entry["days"][day] != "."
-                    and (entry["date1"] == 0 or entry["date1"] <= date)
-                    and (entry["date2"] == 0 or entry["date2"] >= date)
-                    )
-                    # Check the hours, rolling over to the next day
-                    if entryActive:
-                        e1 = entry["time1"]
-                        e2 = entry["time2"]
-                        e2 = e2 if e2 > e1 else e2 + 2400
-                        entryActive = e1 < t2 and e2 > t1
+                    minutes = EIBI.minutesLeft(entry, now, hours)
                     # For every currently active schedule entry...
-                    if entryActive:
+                    if minutes is not None:
                         src = entry["src"]
                         if src not in EIBI_Locations:
                             # Warn if location not found
@@ -172,10 +128,7 @@ class EIBI(WebAgent):
                             pass
                         else:
                             # Compute TTL for the entry
-                            ttl = ts + (
-                                ((e2 // 100) - (t1 // 100)) * 3600 +
-                                ((e2 % 100)  - (t1 % 100)) * 60
-                            )
+                            ttl = now.timestamp() + minutes * 60
                             # Find all matching transmitter locations
                             for loc in EIBI_Locations[src]:
                                 name = loc["name"]
@@ -205,11 +158,7 @@ class EIBI(WebAgent):
             f2 = f
 
         # Get entries active at the current time + 1 hour
-        now  = datetime.utcnow()
-        day  = now.weekday()
-        date = now.year * 10000 + now.month * 100 + now.day
-        t1   = now.hour * 100 + now.minute
-        t2   = t1 + hours * 100
+        now = datetime.now(timezone.utc)
 
         # Get receiver location for computing distance
         pm = Config.get()
@@ -226,25 +175,12 @@ class EIBI(WebAgent):
             end   = self._bisect_right(f2)
             for entry in self.data[start : end]:
                 try:
-                    # No distance or duration yet
+                    # No distance yet
                     dist = MAX_DISTANCE
-                    duration = 10000
 
                     # Check if entry active and within frequency range
                     f = entry["freq"]
-                    entryActive = (
-                        entry["days"][day] != "."
-                    and (entry["date1"] == 0 or entry["date1"] <= date)
-                    and (entry["date2"] == 0 or entry["date2"] >= date)
-                    )
-
-                    # Check the hours, rolling over to the next day
-                    if entryActive:
-                        e1 = entry["time1"]
-                        e2 = entry["time2"]
-                        e2 = e2 if e2 > e1 else e2 + 2400
-                        entryActive = e1 < t2 and e2 > t1
-                        duration = e2 - e1
+                    entryActive = EIBI.minutesLeft(entry, now, hours) is not None
 
                     # Find closest transmitter for this entry
                     if entryActive:
@@ -270,7 +206,7 @@ class EIBI(WebAgent):
                         #    logger.debug("Replacing '{0}' ({1}km) with '{2}' ({3}km)".format(
                         #        result[f][0]["name"], result[f][1], entry["name"], dist
                         #    ))
-                        result[f] = ( entry, dist, duration )
+                        result[f] = ( entry, dist )
 
                 except Exception as e:
                     logger.error("currentBookmarks() exception: {0}".format(e))
@@ -296,7 +232,7 @@ class EIBI(WebAgent):
         if m is None:
             return 0
         else:
-            now   = datetime.utcnow()
+            now   = datetime.now(timezone.utc)
             month = int(m.group(2))
             day   = int(m.group(1))
             year  = (
@@ -347,7 +283,7 @@ class EIBI(WebAgent):
         # Figure out CSV file name based on the current date
         # SUMMER: Apr - Oct - sked-aNN.csv
         # WINTER: Nov - Mar - sked-bNN.csv
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         url = url.format(
             ("a" if now.month >= 4 and now.month <= 10 else "b") +
             str((now.year if now.month >= 4 else now.year - 1) % 100)
@@ -357,7 +293,7 @@ class EIBI(WebAgent):
         result = []
         try:
             logger.info("Scraping '{0}'...".format(url))
-            for line in self._openUrl(url).readlines():
+            for line in self._download(url).splitlines():
                 # Convert read bytes to a string
                 line = line.decode('cp1252').rstrip()
 
