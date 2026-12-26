@@ -183,7 +183,7 @@ class AisReporter(FilteredReporter):
                 logger.debug("AisReporter: empty sentence after strip")
                 return None
 
-            if not (s.startswith("!AIVDM") or s.startswith("!AIVDO")):
+            if not (s.startswith(("!AIVDM", "!AIVDO"))):
                 logger.debug("AisReporter: sentence does not start with !AIVDM or !AIVDO: %r", s)
                 return None
 

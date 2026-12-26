@@ -15,7 +15,7 @@ class ConfigTestCase(TestCase):
         self.folder = folder.name
         file = os.path.join(self.folder, "openwebrx.conf")
         with open(file, "w") as f:
-            f.write("[core]\ndata_directory = {0}\ntemporary_directory = {0}\n".format(self.folder))
+            f.write(f"[core]\ndata_directory = {self.folder}\ntemporary_directory = {self.folder}\n")
         CoreConfig.load(Path(file))
         Config.sharedConfig = None
         self.addCleanup(setattr, Config, "sharedConfig", None)

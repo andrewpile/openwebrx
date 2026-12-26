@@ -11,7 +11,7 @@ class PropertyError(Exception):
     pass
 
 
-class PropertyDeletion(object):
+class PropertyDeletion:
     def __bool__(self):
         return False
 
@@ -21,7 +21,7 @@ class PropertyDeletion(object):
 PropertyDeleted = PropertyDeletion()
 
 
-class Subscription(object):
+class Subscription:
     def __init__(self, subscriptee, name, subscriber):
         self.subscriptee = subscriptee
         self.name = name
@@ -139,7 +139,7 @@ class PropertyLayer(PropertyManager):
     def __init__(self, **kwargs):
         super().__init__()
         # copy, don't re-use
-        self.properties = {k: v for k, v in kwargs.items()}
+        self.properties = dict(kwargs)
 
     def __contains__(self, name):
         return name in self.properties
@@ -154,7 +154,7 @@ class PropertyLayer(PropertyManager):
         self._fireCallbacks({name: value})
 
     def __dict__(self):
-        return {k: v for k, v in self.properties.items()}
+        return dict(self.properties)
 
     def __delitem__(self, key):
         self.properties.__delitem__(key)
@@ -259,7 +259,7 @@ class PropertyDelegator(PropertyManager):
 
 class PropertyValidationError(PropertyError):
     def __init__(self, key, value):
-        super().__init__('Invalid value for property "{key}": "{value}"'.format(key=key, value=str(value)))
+        super().__init__(f'Invalid value for property "{key}": "{str(value)}"')
 
 
 class PropertyValidator(PropertyDelegator):
@@ -286,7 +286,7 @@ class PropertyValidator(PropertyDelegator):
 
 class PropertyWriteError(PropertyError):
     def __init__(self, key):
-        super().__init__('Key "{key}" is not writeable'.format(key=key))
+        super().__init__(f'Key "{key}" is not writeable')
 
 
 class PropertyReadOnly(PropertyDelegator):
@@ -412,7 +412,7 @@ class PropertyStack(PropertyManager):
                 layer["props"].__delitem__(key)
 
     def keys(self):
-        return set([key for l in self.layers for key in l["props"].keys()])
+        return {key for l in self.layers for key in l["props"].keys()}
 
     def values(self):
         return [self.__getitem__(k) for k in self.keys()]

@@ -2,7 +2,7 @@ from owrx.form.input import DropdownEnum
 from owrx.config import Config
 
 
-class Waterfall(object):
+class Waterfall:
     def __init__(self, colors):
         self.colors = colors
 

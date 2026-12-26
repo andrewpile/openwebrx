@@ -4,7 +4,7 @@ from functools import reduce
 from abc import ABCMeta, abstractmethod
 
 
-class Bandpass(object):
+class Bandpass:
     def __init__(self, low_cut, high_cut):
         self.low_cut = low_cut
         self.high_cut = high_cut
@@ -88,7 +88,7 @@ class DigitalMode(Mode):
 
     def for_underlying(self, underlying: str):
         if underlying not in self.underlying:
-            raise ValueError("{} is not a valid underlying mode for {}".format(underlying, self.modulation))
+            raise ValueError(f"{underlying} is not a valid underlying mode for {self.modulation}")
         return DigitalMode(
             self.modulation, self.name, [underlying], self.bandpass, self.ifRate, self.requirements, self.service, self.squelch
         )
@@ -133,7 +133,7 @@ class Js8Mode(AudioChopperMode):
         return Js8ProfileSource()
 
 
-class Modes(object):
+class Modes:
     mappings = [
         AnalogMode("nfm", "FM", bandpass=Bandpass(-4000, 4000)),
         AnalogMode("wfm", "WFM", bandpass=Bandpass(-75000, 75000)),

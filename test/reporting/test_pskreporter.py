@@ -10,13 +10,13 @@ class PskReporterEncodingTest(TestCase):
         cases = [
             ("", b""),
             ("K1ABC", b"K1ABC"),
-            ("Überhorizont", "Überhorizont".encode("utf-8")),
+            ("Überhorizont", "Überhorizont".encode()),
             ("x" * 254, b"x" * 254),
             # 255 would tell that a longer length follows
             ("x" * 300, b"x" * 254),
             # characters stay whole
             ("x" * 253 + "Ü", b"x" * 253),
-            ("€" * 100, "€".encode("utf-8") * 84),
+            ("€" * 100, "€".encode() * 84),
         ]
         for text, expected in cases:
             with self.subTest(text=text):

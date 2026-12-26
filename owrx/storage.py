@@ -33,13 +33,13 @@ class Storage(Shared):
                     if not os.path.exists(filePath1):
                         return open(filePath1, "wb", buffering = buffering)
 
-        raise FileExistsError("File '{0}' already exists.".format(filePath))
+        raise FileExistsError(f"File '{filePath}' already exists.")
 
     # Delete stored file by name, the name must match pattern
     def deleteFile(self, fileName: str):
         if re.match(self.filePattern, fileName):
             filePath = self.getFilePath(fileName)
-            logger.info("Deleting '{0}'.".format(filePath))
+            logger.info(f"Deleting '{filePath}'.")
             with self.lock:
                 try:
                     os.unlink(filePath)
@@ -133,7 +133,7 @@ class Storage(Shared):
             logger.debug("convertImage(): " + str(e))
 
 
-class DataRecorder(object):
+class DataRecorder:
     def __init__(self, filePrefix: str = None, fileExtension: str = "", maxBytes: int = 8 * 1024 * 1024):
         self.frequency = 0
         self.filePfx   = filePrefix

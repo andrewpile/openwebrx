@@ -171,7 +171,7 @@ class ServiceHandler(SdrSourceEventClient):
                     if len(group) > 1:
                         cf = self.get_center_frequency(group)
                         bw = self.get_bandwidth(group)
-                        logger.debug("setting up resampler on center frequency: {0}, bandwidth: {1}".format(cf, bw))
+                        logger.debug(f"setting up resampler on center frequency: {cf}, bandwidth: {bw}")
                         resampler_props = PropertyLayer(center_freq=cf, samp_rate=bw)
                         resampler = Resampler(resampler_props, self.source)
 
@@ -214,7 +214,7 @@ class ServiceHandler(SdrSourceEventClient):
                 "frequency": freqs[i]["frequency"],
                 "distance": freqs[i + 1]["frequency"] - freqs[i]["frequency"],
             }
-            for i in range(0, len(freqs) - 1)
+            for i in range(len(freqs) - 1)
         ]
 
         distances = [d for d in distances if d["distance"] > 0]
@@ -243,7 +243,7 @@ class ServiceHandler(SdrSourceEventClient):
                 "groups": groups,
             }
 
-        usages = [calculate_usage(i) for i in range(0, len(freqs))]
+        usages = [calculate_usage(i) for i in range(len(freqs))]
         # another possible outcome might be that it's best not to resample at all. this is a special case.
         usages += [
             {
@@ -255,7 +255,7 @@ class ServiceHandler(SdrSourceEventClient):
         results = sorted(usages, key=lambda f: f["total_bandwidth"])
 
         for r in results:
-            logger.debug("splits: {0}, total: {1}".format(r["num_splits"], r["total_bandwidth"]))
+            logger.debug("splits: {}, total: {}".format(r["num_splits"], r["total_bandwidth"]))
 
         best = results[0]
         if best["num_splits"] is None:
@@ -300,7 +300,7 @@ class ServiceHandler(SdrSourceEventClient):
         return chain
 
 
-class Services(object):
+class Services:
     handlers = {}
     schedulers = {}
 

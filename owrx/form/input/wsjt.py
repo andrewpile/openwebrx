@@ -9,7 +9,7 @@ class Q65ModeMatrix(Input):
     inputClass = "form-check"
 
     def checkbox_id(self, mode, interval):
-        return "{0}-{1}-{2}".format(self.id, mode.value, interval.value)
+        return f"{self.id}-{mode.value}-{interval.value}"
 
     def render_checkbox(self, mode: Q65Mode, interval: Q65Interval, value, errors):
         return render("""
@@ -22,8 +22,8 @@ class Q65ModeMatrix(Input):
         """,
             classes=self.input_classes(errors),
             id=self.checkbox_id(mode, interval),
-            checked="checked" if "{}{}".format(mode.name, interval.value) in value else "",
-            checkboxText="Mode {} interval {}s".format(mode.name, interval.value),
+            checked="checked" if f"{mode.name}{interval.value}" in value else "",
+            checkboxText=f"Mode {mode.name} interval {interval.value}s",
             disabled="" if interval.is_available(mode) and not self.disabled else "disabled",
         )
 
@@ -50,7 +50,7 @@ class Q65ModeMatrix(Input):
 
         return {
             self.id: [
-                "{}{}".format(mode.name, interval.value)
+                f"{mode.name}{interval.value}"
                 for interval in Q65Interval
                 for mode in Q65Mode
                 if in_response(mode, interval)

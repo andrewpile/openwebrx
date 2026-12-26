@@ -2,7 +2,6 @@ from owrx.source.soapy import SoapyConnectorSource, SoapyConnectorDeviceDescript
 from owrx.form.input import Input
 from owrx.form.input.device import BiasTeeInput, DirectSamplingInput
 from owrx.form.input.validator import Range
-from typing import List
 
 
 class RtlSdrSoapySource(SoapyConnectorSource):
@@ -14,7 +13,7 @@ class RtlSdrSoapyDeviceDescription(SoapyConnectorDeviceDescription):
     name = "RTL-SDR device (via SoapySDR)"
     sampleRateRanges = [Range(250000, 3200000)]
 
-    def getInputs(self) -> List[Input]:
+    def getInputs(self) -> list[Input]:
         return super().getInputs() + [BiasTeeInput(), DirectSamplingInput()]
 
     def getDeviceOptionalKeys(self):

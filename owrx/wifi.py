@@ -34,14 +34,14 @@ class WiFi(Shared):
         try:
             return subprocess.run(["nmcli", *args], stdout=subprocess.PIPE, text=True, check=True).stdout
         except subprocess.CalledProcessError as e:
-            raise RuntimeError("nmcli returned {0}".format(e.returncode)) from None
+            raise RuntimeError(f"nmcli returned {e.returncode}") from None
 
     def startHotspot(self, ssid: str = "openwebrx", password: str = "openwebrx", ip: str = "192.168.10.1", device: str = "wlan0"):
         if len(ssid) > 0 and len(password) > 0 and len(device) > 0:
             # Make sure WiFi is on
             self.enableRadio()
             # Create a WiFi hotspot
-            logger.info("Starting hotspot '{0}'...".format(ssid))
+            logger.info(f"Starting hotspot '{ssid}'...")
             try:
                 self._nmcli(
                     "device", "wifi", "hotspot",
@@ -58,7 +58,7 @@ class WiFi(Shared):
                 self._nmcli("con", "up", "owrx-hotspot")
                 return True
             except Exception as e:
-                logger.error("Failed to start hotspot '{0}': {1}".format(ssid, str(e)))
+                logger.error(f"Failed to start hotspot '{ssid}': {str(e)}")
         return False
 
     def stopHotspot(self):
@@ -69,7 +69,7 @@ class WiFi(Shared):
             self._nmcli("radio", "wifi", "on" if enable else "off")
             return True
         except Exception as e:
-            logger.error("Failed to {0} radio: {1}".format("enable" if enable else "disable", str(e)))
+            logger.error("Failed to {} radio: {}".format("enable" if enable else "disable", str(e)))
         return False
 
     def getCurrentSSID(self, device: str = "wlan0"):
@@ -97,7 +97,7 @@ class WiFi(Shared):
 
     def add(self, ssid: str, password: str, device: str = "wlan0"):
         if len(ssid) > 0 and len(password) > 0 and len(device) > 0:
-            logger.info("Adding connection '{0}'...".format(ssid))
+            logger.info(f"Adding connection '{ssid}'...")
             try:
                 self._nmcli(
                     "con", "add",
@@ -111,17 +111,17 @@ class WiFi(Shared):
                 )
                 return True
             except Exception as e:
-                logger.error("Failed to add connection '{0}': {1}".format(ssid, str(e)))
+                logger.error(f"Failed to add connection '{ssid}': {str(e)}")
         return False
 
     def delete(self, name: str):
         if len(name) > 0:
-            logger.info("Deleting connection '{0}'...".format(name))
+            logger.info(f"Deleting connection '{name}'...")
             try:
                 self._nmcli("con", "delete", name)
                 return True
             except Exception as e:
-                logger.error("Failed to delete connection '{0}': {1}".format(name, str(e)))
+                logger.error(f"Failed to delete connection '{name}': {str(e)}")
         return False
 
     def applyNewSettings(self):
@@ -153,14 +153,14 @@ class WiFi(Shared):
     # Wait for a while, then check if WiFi connection is active
     # Start WiFi hotspot if there is no active WiFi connection
     def _connectionThread(self):
-        logger.info("Will check for active connection in {0} seconds.".format(self.checkDelay))
+        logger.info(f"Will check for active connection in {self.checkDelay} seconds.")
         self.event.wait(self.checkDelay)
         if self.event.is_set():
             logger.info("Cancelled active connection check.")
         else:
             ssid = self.getCurrentSSID()
             if ssid is not None:
-                logger.info("Found active connection to '{0}'.".format(ssid))
+                logger.info(f"Found active connection to '{ssid}'.")
             else:
                 pm = Config.get()
                 if pm["wifi_enable_ap"]:

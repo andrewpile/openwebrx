@@ -269,7 +269,7 @@ class GeneralSettingsController(SettingsFormController):
                 DropdownInput(
                     "tuning_precision",
                     "Tuning precision",
-                    options=[Option(str(i), "{} Hz".format(10 ** i)) for i in range(0, 6)],
+                    options=[Option(str(i), f"{10 ** i} Hz") for i in range(6)],
                     converter=IntConverter(),
                 ),
                 NumberInput(
@@ -403,7 +403,7 @@ class GeneralSettingsController(SettingsFormController):
                 ),
             ),
             Section(
-                "Change password for '{0}'".format(self.user.name),
+                f"Change password for '{self.user.name}'",
                 PasswordInput(
                     "admin_pass_0",
                     "Current password",
@@ -427,7 +427,7 @@ class GeneralSettingsController(SettingsFormController):
         # remove all possible file extensions
         for ext in ["png", "jpg", "webp"]:
             try:
-                os.unlink("{}/{}.{}".format(config.get_data_directory(), image_id, ext))
+                os.unlink(f"{config.get_data_directory()}/{image_id}.{ext}")
             except FileNotFoundError:
                 pass
 
@@ -449,12 +449,12 @@ class GeneralSettingsController(SettingsFormController):
                     else:
                         self.remove_existing_image(image_id)
                         ext = matches.group(1)
-                        data_file = "{}/{}.{}".format(config.get_data_directory(), image_id, ext)
-                        temporary_file = "{}/{}".format(config.get_temporary_directory(), data[image_id])
+                        data_file = f"{config.get_data_directory()}/{image_id}.{ext}"
+                        temporary_file = f"{config.get_temporary_directory()}/{data[image_id]}"
                         shutil.copy(temporary_file, data_file)
             del data[image_id]
             # remove any accumulated temporary files on save
-            for file in glob("{}/{}*".format(config.get_temporary_directory(), image_id)):
+            for file in glob(f"{config.get_temporary_directory()}/{image_id}*"):
                 os.unlink(file)
 
     def processData(self, data):
@@ -462,7 +462,7 @@ class GeneralSettingsController(SettingsFormController):
         for img in ["receiver_avatar", "receiver_top_photo"]:
             self.handle_image(data, img)
         # Handle changing admin password
-        current, new, repeated = [data.pop("admin_pass_{}".format(i), "") for i in range(3)]
+        current, new, repeated = [data.pop(f"admin_pass_{i}", "") for i in range(3)]
         if new or repeated:
             if not self.user.password.is_valid(current):
                 raise Exception("Cannot change password. The current password is incorrect.")

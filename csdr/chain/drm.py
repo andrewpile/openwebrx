@@ -68,5 +68,5 @@ class Drm(BaseDemodulatorChain, FixedIfSampleRateChain, FixedAudioRateChain, HdS
                 status["mode"] = "DRM"
                 self.metaWriter.write(pickle.dumps(status));
             except Exception as e:
-                logger.error("DRM status error: {0}".format(e))
+                logger.error(f"DRM status error: {e}")
 

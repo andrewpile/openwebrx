@@ -1,4 +1,3 @@
-from typing import List
 
 from owrx.source.soapy_remote import SoapyRemoteSource, SoapyRemoteDeviceDescription
 from owrx.source.sdrplay import SdrplayDeviceDescription
@@ -29,7 +28,7 @@ class SdrplayRemoteDeviceDescription(SoapyRemoteDeviceDescription):
     def getName(self):
         return "SDRplay device connected to a SoapyRemote server"
 
-    def getInputs(self) -> List[Input]:
+    def getInputs(self) -> list[Input]:
         inputs = [i for i in super().getInputs()
                   if i.id not in ("rf_gain", "remote_driver")]
         return inputs + [
@@ -57,5 +56,5 @@ class SdrplayRemoteDeviceDescription(SoapyRemoteDeviceDescription):
     def getProfileOptionalKeys(self):
         return super().getProfileOptionalKeys() + list(SDRPLAY_SETTINGS)
 
-    def getSampleRateRanges(self) -> List[Range]:
+    def getSampleRateRanges(self) -> list[Range]:
         return SdrplayDeviceDescription().getSampleRateRanges()

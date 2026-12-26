@@ -67,7 +67,7 @@ class Stations(Shared):
             row = self.licenses.locate(callsign)
             if row is not None:
                 city, state, lat, lon = row
-                return {"place": "{0}, {1}".format(city, state), "lat": lat, "lon": lon, "exact": True}
+                return {"place": f"{city}, {state}", "lat": lat, "lon": lon, "exact": True}
             state = self.licenses.find(callsign)
             if state is not None:
                 return {"place": state}

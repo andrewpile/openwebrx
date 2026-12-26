@@ -32,7 +32,7 @@ class ProtocolError(WebSocketException):
         self.code = code
 
 
-class FrameParser(object):
+class FrameParser:
     """Takes bytes as they arrive, and gives back complete messages as opcode and content."""
 
     # Clients only send commands and chat messages
@@ -110,7 +110,7 @@ class Handler(ABC):
         pass
 
 
-class WebSocketConnection(object):
+class WebSocketConnection:
     connections = []
 
     @staticmethod
@@ -143,12 +143,10 @@ class WebSocketConnection(object):
         self.handler.connection.setblocking(0)
         ws_key = headers["sec-websocket-key"]
         shakey = hashlib.sha1()
-        shakey.update("{ws_key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11".format(ws_key=ws_key).encode())
+        shakey.update(f"{ws_key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11".encode())
         ws_key_toreturn = base64.b64encode(shakey.digest())
         self.handler.wfile.write(
-            "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {0}\r\nCQ-CQ-de: HA5KFU\r\n\r\n".format(
-                ws_key_toreturn.decode()
-            ).encode()
+            f"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {ws_key_toreturn.decode()}\r\nCQ-CQ-de: HA5KFU\r\n\r\n".encode()
         )
         self.handler.responseStarted = True
 
@@ -320,7 +318,7 @@ class WebSocketConnection(object):
                 logger.debug("websocket close frame received; closing connection")
                 self.open = False
             else:
-                logger.warning("unsupported opcode: {0}".format(opcode))
+                logger.warning(f"unsupported opcode: {opcode}")
             if not self.open:
                 return
 

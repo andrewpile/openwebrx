@@ -23,7 +23,7 @@ class StationLocation(LatLngLocation):
 
     def __dict__(self):
         # Return APRS-like dictionary object with "antenna tower" symbol
-        res = super(StationLocation, self).__dict__()
+        res = super().__dict__()
         res["symbol"] = self.getSymbolData('r', '/')
         res.update(self.data)
         return res
@@ -68,7 +68,7 @@ class HdRadioModule(ThreadModule):
     def setProgram(self, program: int) -> None:
         if program != self.program:
             self.program = program
-            logger.info("Now playing program #{0}".format(self.program))
+            logger.info(f"Now playing program #{self.program}")
             # Clear program metadata
             with self.metaLock:
                 self.meta["program"] = self.program
@@ -97,7 +97,7 @@ class HdRadioModule(ThreadModule):
             self.frequency = frequency
             self.program = 0
             self.programLogos.clear()
-            logger.info("Now playing program #{0} at {1}MHz".format(self.program, self.frequency / 1000000))
+            logger.info(f"Now playing program #{self.program} at {self.frequency / 1000000}MHz")
             self._clearMeta()
 
     # Set metadata consumer
@@ -107,7 +107,7 @@ class HdRadioModule(ThreadModule):
     # Write metadata
     def _writeMeta(self) -> None:
         if self.meta and self.metaWriter:
-            logger.debug("Metadata: {0}".format(self.meta))
+            logger.debug(f"Metadata: {self.meta}")
             self.metaWriter.write(pickle.dumps(self.meta))
 
     # Write image file

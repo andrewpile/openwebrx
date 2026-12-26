@@ -1,7 +1,6 @@
 from owrx.source.soapy import SoapyConnectorSource, SoapyConnectorDeviceDescription
 from owrx.form.input import Input, CheckboxInput, NumberInput
 from owrx.form.input.validator import Range
-from typing import List
 
 
 class SddcSoapySource(SoapyConnectorSource):
@@ -25,7 +24,7 @@ class SddcSoapyDeviceDescription(SoapyConnectorDeviceDescription):
     ]
     gainStages = ["RF", "IF"]
 
-    def getInputs(self) -> List[Input]:
+    def getInputs(self) -> list[Input]:
         return super().getInputs() + [
             CheckboxInput(
                 "bias_tee_hf",

@@ -12,7 +12,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-class Bookmark(object):
+class Bookmark:
     SCANNABLE_MODES = ["lsb", "usb", "cw", "am", "sam", "nfm"]
 
     def __init__(self, j, srcFile: str = None):
@@ -60,7 +60,7 @@ class Bookmark(object):
         }
 
 
-class BookmarkSubscription(object):
+class BookmarkSubscription:
     def __init__(self, subscriptee, range, subscriber: callable):
         self.subscriptee = subscriptee
         self.range = range
@@ -116,11 +116,11 @@ class Bookmarks(Shared):
         # 2) Region-specific bookmark files
         region = pm["bandplan_region"]
         if region > 0:
-            result += self._listJsonFiles("{0}/r{1}".format(Bookmarks.MAIN_DIR, region))
+            result += self._listJsonFiles(f"{Bookmarks.MAIN_DIR}/r{region}")
         # 3) Country-specific bookmark files
         country = pm["receiver_country"].lower()
         if country != "":
-            result += self._listJsonFiles("{0}/{1}".format(Bookmarks.MAIN_DIR, country))
+            result += self._listJsonFiles(f"{Bookmarks.MAIN_DIR}/{country}")
         # 4) Main bookmark file editable by admin
         result += [ Bookmarks._getMainBookmarkFile() ]
         # Return the final list of bookmark files
@@ -150,7 +150,7 @@ class Bookmarks(Shared):
             # Main file bookmarks will not have srcFile set
             srcFile = file if file != mainFile else None
             try:
-                with open(file, "r") as f:
+                with open(file) as f:
                     content = f.read()
                 if content:
                     # Replace previous bookmarks at the same frequencies
@@ -181,7 +181,7 @@ class Bookmarks(Shared):
     @staticmethod
     def _getMainBookmarkFile():
         coreConfig = CoreConfig()
-        return "{data_directory}/bookmarks.json".format(data_directory=coreConfig.get_data_directory())
+        return f"{coreConfig.get_data_directory()}/bookmarks.json"
 
     def store(self):
         # Only save main file bookmarks, i.e. ones with no srcFle

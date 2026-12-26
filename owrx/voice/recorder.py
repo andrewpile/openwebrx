@@ -55,7 +55,7 @@ def outline(samples: array, points: int = 96) -> list:
     return [round(100 * v / top) for v in levels]
 
 
-class VoiceRecorder(object):
+class VoiceRecorder:
     # Seconds of audio to keep before and after someone talks
     BEFORE = 0.6
     AFTER = 1.0
@@ -81,7 +81,7 @@ class VoiceRecorder(object):
         self.kept = 0
         self.stopping = False
 
-        self.path = VoiceLibrary.getSharedInstance().getPath("{0}-{1}.part".format(signal.frequency, time.time_ns()))
+        self.path = VoiceLibrary.getSharedInstance().getPath(f"{signal.frequency}-{time.time_ns()}.part")
         self.file = open(self.path, "wb")
 
         self.chain = self._createChain(bandwidth, signal.frequency - centerFreq)
@@ -224,7 +224,7 @@ class VoiceRecorder(object):
             "outline": outline(samples),
         })
         library = VoiceLibrary.getSharedInstance()
-        name = "{0}-{1}".format(
+        name = "{}-{}".format(
             datetime.fromtimestamp(details["started"], timezone.utc).strftime("%Y%m%d-%H%M%S"),
             details["frequency"] // 1000
         )

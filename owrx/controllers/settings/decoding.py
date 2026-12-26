@@ -327,12 +327,12 @@ class DecodingSettingsController(SettingsFormController):
                 MultiCheckboxInput(
                     "fst4_enabled_intervals",
                     "Enabled FST4 intervals",
-                    [Option(v, "{}s".format(v)) for v in Fst4Profile.availableIntervals],
+                    [Option(v, f"{v}s") for v in Fst4Profile.availableIntervals],
                 ),
                 MultiCheckboxInput(
                     "fst4w_enabled_intervals",
                     "Enabled FST4W intervals",
-                    [Option(v, "{}s".format(v)) for v in Fst4wProfile.availableIntervals],
+                    [Option(v, f"{v}s") for v in Fst4wProfile.availableIntervals],
                 ),
                 Q65ModeMatrix("q65_enabled_combinations", "Enabled Q65 Mode combinations"),
             ),

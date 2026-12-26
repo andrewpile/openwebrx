@@ -1,9 +1,8 @@
-from typing import List
 from abc import ABC, abstractmethod
 from owrx.markup import join, render
 
 
-class BreadcrumbItem(object):
+class BreadcrumbItem:
     def __init__(self, title, href):
         self.title = title
         self.href = href
@@ -14,8 +13,8 @@ class BreadcrumbItem(object):
         )
 
 
-class Breadcrumb(object):
-    def __init__(self, breadcrumbs: List[BreadcrumbItem]):
+class Breadcrumb:
+    def __init__(self, breadcrumbs: list[BreadcrumbItem]):
         self.items = breadcrumbs
 
     def render(self, documentRoot):

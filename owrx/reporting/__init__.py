@@ -32,14 +32,14 @@ class ReportingEngine(Shared):
 
     def __init__(self):
         self.reporters = []
-        configKeys = ["{}_enabled".format(n) for n in self.reporterClasses.keys()]
+        configKeys = [f"{n}_enabled" for n in self.reporterClasses.keys()]
         self.configSub = Config.get().filter(*configKeys).wire(self.setupReporters)
         self.setupReporters()
 
     def setupReporters(self, *args):
         config = Config.get()
         for typeStr, reporterClass in self.reporterClasses.items():
-            configKey = "{}_enabled".format(typeStr)
+            configKey = f"{typeStr}_enabled"
             if isinstance(reporterClass, tuple):
                 # feature check
                 if FeatureDetector().is_available(typeStr):

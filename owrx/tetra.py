@@ -4,7 +4,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-class TetraParser(object):
+class TetraParser:
     def __init__(self):
         self.frequency = 0
 

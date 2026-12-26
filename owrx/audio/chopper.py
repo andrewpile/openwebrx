@@ -29,7 +29,7 @@ class AudioChopper(ThreadModule, ProfileSourceSubscriber):
         self.writers = []
         mode = Modes.findByModulation(mode_str)
         if mode is None or not isinstance(mode, AudioChopperMode):
-            raise ValueError("Mode {} is not an audio chopper mode".format(mode_str))
+            raise ValueError(f"Mode {mode_str} is not an audio chopper mode")
         self.profile_source = mode.get_profile_source()
         super().__init__()
 

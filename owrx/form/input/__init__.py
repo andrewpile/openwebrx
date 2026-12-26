@@ -236,7 +236,7 @@ class CheckboxInput(Input):
         return self.checkboxText
 
 
-class Option(object):
+class Option:
     # used for both MultiCheckboxInput and DropdownInput
     def __init__(self, value, text):
         self.value = value
@@ -254,7 +254,7 @@ class MultiCheckboxInput(Input):
         return join(self.render_checkbox(o, value, errors) for o in self.options)
 
     def checkbox_id(self, option):
-        return "{0}-{1}".format(self.id, option.value)
+        return f"{self.id}-{option.value}"
 
     def render_checkbox(self, option, value, errors):
         return render("""
@@ -428,7 +428,7 @@ class ExponentialInput(Input):
         )
 
     def parse(self, data):
-        exponent_id = "{}-exponent".format(self.id)
+        exponent_id = f"{self.id}-exponent"
         if self.id in data and exponent_id in data:
             value = int(float(data[self.id][0]) * 10 ** int(data[exponent_id][0]))
             return {self.id: value}

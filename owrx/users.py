@@ -26,7 +26,7 @@ class Password(ABC):
             return CleartextPassword(d)
         elif d["encoding"] == "hash":
             return HashedPassword(d)
-        raise PasswordException("invalid passord encoding: {0}".format(d["type"]))
+        raise PasswordException("invalid passord encoding: {}".format(d["type"]))
 
     @abstractmethod
     def is_valid(self, inp: str) -> bool:
@@ -69,13 +69,11 @@ class HashedPassword(Password):
         self._salt = os.urandom(32)
         dk = hashlib.pbkdf2_hmac(self._algorithm, pw.encode(), self._salt, self.iterations)
         self._hash = dk.hex()
-        pass
 
     def _loadFromDict(self, d: dict):
         self._hash = d["value"]
         self._algorithm = d["algorithm"]
         self._salt = bytes.fromhex(d["salt"])
-        pass
 
     def is_valid(self, inp: str) -> bool:
         dk = hashlib.pbkdf2_hmac(self._algorithm, inp.encode(), self._salt, self.iterations)
@@ -93,7 +91,7 @@ class HashedPassword(Password):
 DefaultPasswordClass = HashedPassword
 
 
-class User(object):
+class User:
     def __init__(self, name: str, enabled: bool, password: Password, must_change_password: bool = False):
         self.name = name
         self.enabled = enabled
@@ -142,7 +140,7 @@ class UserList(Shared):
 
     def _getUsersFile(self):
         config = CoreConfig()
-        return "{data_directory}/users.json".format(data_directory=config.get_data_directory())
+        return f"{config.get_data_directory()}/users.json"
 
     def _getUsersFileModifiedTimestamp(self):
         timestamp = 0
@@ -158,7 +156,7 @@ class UserList(Shared):
         # get early, store late
         modified = self._getUsersFileModifiedTimestamp()
         try:
-            with open(usersFile, "r") as f:
+            with open(usersFile) as f:
                 users_json = json.load(f)
 
             users = {u.name: u for u in [User.fromJson(d) for d in users_json]}
@@ -207,7 +205,7 @@ class UserList(Shared):
     def __delitem__(self, key):
         self.refresh()
         if key not in self.users:
-            raise KeyError("User {user} doesn't exist".format(user=key))
+            raise KeyError(f"User {key} doesn't exist")
         del self.users[key]
         self.store()
 
@@ -222,7 +220,7 @@ class UserList(Shared):
     def __setitem__(self, key, value):
         self.refresh()
         if key in self.users:
-            raise KeyError("User {user} already exists".format(user=key))
+            raise KeyError(f"User {key} already exists")
         self.users[key] = value
         self.store()
 

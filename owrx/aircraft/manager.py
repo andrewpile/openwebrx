@@ -78,7 +78,7 @@ class AircraftLocation(LatLngLocation):
             return { "x": 0, "y": 0 }
 
     def __dict__(self):
-        res = super(AircraftLocation, self).__dict__()
+        res = super().__dict__()
         res["symbol"] = self.getSymbol()
         # Convert aircraft-specific data into APRS-like data
         for x in ["icao", "aircraft", "flight", "country", "ccode", "speed", "altitude", "course", "destination", "origin", "vspeed", "squawk", "rssi", "msglog", "ttl", "temperature", "wind", "route"]:
@@ -231,7 +231,7 @@ class AircraftManager(Shared):
         with self.lock:
             too_old = [x for x in self.aircraft.keys() if self.aircraft[x]["ttl"] < now]
             if too_old:
-                logger.info("Following aircraft have become stale: {0}".format(too_old))
+                logger.info(f"Following aircraft have become stale: {too_old}")
                 for id in too_old:
                     self._removeFromMap(id)
                     del self.aircraft[id]
