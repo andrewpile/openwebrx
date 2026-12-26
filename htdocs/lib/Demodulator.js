@@ -74,8 +74,8 @@ Envelope.prototype.draw = function(visible_range){
         from += this.demodulator.low_cut;
         to += this.demodulator.high_cut;
     }
-    var from_px = scale_px_from_freq(from, range);
-    var to_px = scale_px_from_freq(to, range);
+    var from_px = scale_px_from_freq(from, visible_range);
+    var to_px = scale_px_from_freq(to, visible_range);
     if (to_px < from_px) /* swap'em */ {
         var temp_px = to_px;
         to_px = from_px;
@@ -131,7 +131,7 @@ Envelope.prototype.draw = function(visible_range){
     }
     if (typeof line !== "undefined") // out of screen?
     {
-        var line_px = scale_px_from_freq(line, range);
+        var line_px = scale_px_from_freq(line, visible_range);
         if (!(line_px < 0 || line_px > window.innerWidth)) {
             drag_ranges.line = {x1: line_px - env_line_click_area / 2, x2: line_px + env_line_click_area / 2};
             drag_ranges.line_on_screen = true;
@@ -306,7 +306,8 @@ Demodulator.prototype.set_offset_frequency = function(to_what) {
     this.offset_frequency = to_what;
     this.set();
     this.emit("frequencychange", to_what);
-    mkenvelopes(get_visible_freq_range());
+    // Otherwise, set() has already done it
+    if (!this.started) mkenvelopes(get_visible_freq_range());
 };
 
 Demodulator.prototype.get_offset_frequency = function() {
