@@ -30,9 +30,6 @@ function AudioEngine(maxBufferLength, audioReporter) {
 
     this.maxBufferSize = maxBufferLength * this.getSampleRate();
 
-    // Normal recorder is mono, but HD recorder may have to record stereo
-    this.recorder = new AudioRecorder(this.getOutputRate(), 128);
-    this.hdRecorder = new AudioRecorder(this.getHdOutputRate(), 128, 2);
     this.recording = false;
     this.lastHd = false;
 }
@@ -370,7 +367,19 @@ AudioEngine.prototype.startRecording = function() {
             .replaceAll('-','').replaceAll(':','').replaceAll('T','-');
         var freq = Math.round(UI.getFrequency() / 1000);
         this.mp3fileName = "REC-" + date + '-' + freq + ".mp3";
+
+        // Normal recorder is mono, but HD recorder may have to record stereo
+        var ready = AudioRecorder.loadEncoder();
+        var recorder = this.recorder = new AudioRecorder(ready, this.getOutputRate(), 128);
+        this.hdRecorder = new AudioRecorder(ready, this.getHdOutputRate(), 128, 2);
         this.recording = true;
+
+        var me = this;
+        ready.then(function(loaded) {
+            if (loaded) return;
+            if (me.recorder === recorder) UI.toggleRecording(false);
+            divlog('Cannot record, as the MP3 encoder did not load. Check the connection to the receiver, then try again.', true);
+        });
     }
 };
 
@@ -385,20 +394,42 @@ AudioEngine.prototype.stopRecording = function() {
             this.recorder.saveRecording(this.mp3fileName);
         }
 
-        // Clear and stop all recorders
-        this.hdRecorder.stopRecording();
-        this.recorder.stopRecording();
+        this.hdRecorder = this.recorder = null;
     }
 };
 
-function AudioRecorder(sampleRate, kbps, channels = 1) {
-    // Mono (unless asked otherwise) with given sample rate and bitrate
-    this.mp3encoder = new lamejs.Mp3Encoder(channels, sampleRate, kbps);
+function AudioRecorder(ready, sampleRate, kbps, channels = 1) {
     this.blockSize  = 1152; // better be a multiple of 576
     this.mp3Data    = [];
+    this.pending    = [];
+
+    // Mono (unless asked otherwise) with given sample rate and bitrate
+    this.ready = ready.then((loaded) => {
+        if (loaded) {
+            this.mp3encoder = new lamejs.Mp3Encoder(channels, sampleRate, kbps);
+            this.pending.forEach(this.record, this);
+        }
+        this.pending = null;
+        return loaded;
+    });
 }
 
+// Few listeners ever record, so the encoder is not a part of the page.
+// Tells if it could be loaded.
+AudioRecorder.loadEncoder = function() {
+    if (window.lamejs) return Promise.resolve(true);
+    return Promise.resolve($.ajax({
+        url: 'static/lib/lame.min.js', dataType: 'script', cache: true, timeout: 30000
+    })).then(() => true, () => false);
+};
+
 AudioRecorder.prototype.record = function(samples) {
+    // Keep the sound until the encoder is there
+    if (!this.mp3encoder) {
+        if (this.pending) this.pending.push(samples);
+        return;
+    }
+
     for (var i = 0; i < samples[0].length; i += this.blockSize) {
         var chunk  = samples.map((x) => { return x.subarray(i, i + this.blockSize); });
         var mp3buf = this.mp3encoder.encodeBuffer(chunk[0], chunk[chunk.length > 1? 1 : 0]);
@@ -406,12 +437,9 @@ AudioRecorder.prototype.record = function(samples) {
     }
 };
 
-AudioRecorder.prototype.stopRecording = function() {
-    this.mp3encoder.flush();
-    this.mp3Data = [];
-}
+AudioRecorder.prototype.saveRecording = async function(name) {
+    if (!await this.ready) return false;
 
-AudioRecorder.prototype.saveRecording = function(name) {
     // finish writing mp3
     var mp3buf = this.mp3encoder.flush();
     if (mp3buf.length>0) this.mp3Data.push(new Int8Array(mp3buf));
