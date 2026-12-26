@@ -9,5 +9,20 @@ ExecStart=/usr/bin/openwebrx
 Restart=always
 Environment="HOME=/tmp"
 
+# The receiver and the decoders it starts work on whatever comes in over the
+# air or the network, so do not let them near the rest of the system. They do
+# need USB devices, and exchange files with other programs through /tmp.
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=read-only
+ProtectControlGroups=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
 [Install]
 WantedBy=multi-user.target

@@ -1,0 +1,31 @@
+/*
+ * What the receiver page and the recordings page have in common.
+ * Colors come from lib/Palette.js, the ones below are there until it loads.
+ */
+
+@font-face {
+    font-family: 'IBM Plex Mono';
+    src: url('../fonts/IBMPlexMono-Regular.woff2') format('woff2');
+    font-weight: 400;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'IBM Plex Mono';
+    src: url('../fonts/IBMPlexMono-Medium.woff2') format('woff2');
+    font-weight: 500 700;
+    font-display: swap;
+}
+
+:root {
+    color-scheme: dark;
+    --ground: #04140B;
+    --fill: #0E3A24;
+    --line: #2F5B42;
+    --muted: #9CC9AE;
+    --text: #D9FFE8;
+    --accent: #5CFF9D;
+    --warn: #FF6B5C;
+    accent-color: var(--accent);
+    scrollbar-color: var(--line) transparent;
+}

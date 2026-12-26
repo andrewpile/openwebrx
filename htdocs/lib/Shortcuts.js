@@ -489,5 +489,5 @@ Shortcuts.keycap = function(key) {
 
     var k = keymap[key.toUpperCase()] || key.toUpperCase();
 
-    return `<button class="kbc-button kbc-button-sm" title="${key}"><b>${k}</b></button>`;
+    return `<kbd title="${key}">${k}</kbd>`;
 };
