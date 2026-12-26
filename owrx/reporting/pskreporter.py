@@ -170,7 +170,11 @@ class Uploader(object):
         )
 
     def encodeString(self, s):
-        return [len(s)] + list(s.encode("utf-8"))
+        encoded = s.encode("utf-8")
+        if len(encoded) > 254:
+            # a length of 255 has another meaning, and characters must stay whole
+            encoded = encoded[:254].decode("utf-8", "ignore").encode("utf-8")
+        return [len(encoded)] + list(encoded)
 
     def encodeShortSpot(self, spot):
         try:

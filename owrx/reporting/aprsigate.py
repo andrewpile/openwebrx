@@ -1,37 +1,36 @@
-from owrx.reporting.reporter import FilteredReporter
+from owrx.reporting.reporter import FilteredReporter, QueueWorker
 from owrx.version import openwebrx_version
 from owrx.config import Config
 
 import logging
-import queue
+import select
 import socket
 import threading
 import re
 
 logger = logging.getLogger(__name__)
 
-PoisonPill = object()
-
 
 class AprsIgate(FilteredReporter):
     NO_REPORT_PATTERN = re.compile(r"(TCPIP|RFONLY|NOGATE)\*?")
+    ADDRESS_PATTERN = re.compile(r"[A-Za-z0-9-]+\*?")
 
     DEFAULT_PORT = 14580
     BEACON_INITIAL_DELAY = 30
     BEACON_INTERVAL = 1800
     FEET_PER_METER = 3.28084
+    SEND_TIMEOUT = 10
 
     def __init__(self):
         self.connLock = threading.Lock()
-        self.queue = queue.Queue(500)
         self.socket = None
         self.enabled = None
         self.rejected = False
         self.beaconThread = None
         self.beaconWait = threading.Event()
         # Run reporter thread
-        self.thread = threading.Thread(target=self.run, name="AprsIsIgate", daemon=True)
-        self.thread.start()
+        self.worker = QueueWorker("AprsIsIgate", 500, self.send)
+        self.worker.start()
         # Subscribe to APRS iGate changes
         self.locationSub = Config.get().filter("receiver_gps").wire(self.onLocationChanged)
         self.configSub = Config.get().filter(
@@ -51,14 +50,14 @@ class AprsIgate(FilteredReporter):
 
     # Stop all threads
     def stop(self):
+        self.locationSub.cancel()
+        self.configSub.cancel()
         # Stop beacons
         self.enableBeacon(False)
         # Stop main thread
-        if self.thread is not None:
-            while not self.queue.empty():
-                self.queue.get(timeout=1)
-                self.queue.task_done()
-            self.queue.put(PoisonPill)
+        self.worker.stop()
+        self.enabled = False
+        self.disconnect()
 
     # Queue up received packet
     def spot(self, spot):
@@ -74,9 +73,11 @@ class AprsIgate(FilteredReporter):
             # Queue packet for reporting
             pm = Config.get()
             try:
-                self.queue.put(self.buildTnc2Line(spot, pm["aprs_callsign"]))
-            except Exception:
-                logger.exception("Failed to build APRS-IS packet")
+                line = self.buildTnc2Line(spot, pm["aprs_callsign"])
+            except ValueError as e:
+                logger.warning("Not forwarding packet to APRS-IS: %s", e)
+                return
+            self.worker.put(line)
 
     # When location changes, issue a new beacon
     def onLocationChanged(self, *args):
@@ -117,12 +118,16 @@ class AprsIgate(FilteredReporter):
     # Build TNC2-compatible message
     def buildTnc2Line(self, data, callsign):
         src  = data.get("source", "")
-        dst  = data.get("destination", "")
-        dst  = dst if dst else "APRS"
-        path = data.get("path", [])
-        path = ",".join(path)
-        info = data.get("data", "")
-        return f"{src}>{dst},{path},qAO,{callsign}:{info}"
+        path = [data.get("destination") or "APRS"] + data.get("path", [])
+        for address in [src] + path:
+            if not self.ADDRESS_PATTERN.fullmatch(address):
+                raise ValueError(f"invalid address {address!r}")
+        # A line break would start another packet
+        info = re.split(r"[\r\n]", data.get("data", ""), maxsplit=1)[0]
+        if not info:
+            raise ValueError("no data")
+        path = ",".join(path + ["qAO", callsign])
+        return f"{src}>{path}:{info}"
 
     # Build our IGate position, including symbol
     def buildPosition(self, lat, lon, symbol):
@@ -203,7 +208,7 @@ class AprsIgate(FilteredReporter):
         while self.beaconThread is not None:
             if self.isBeaconEnabled():
                 try:
-                    self.queue.put(self.buildBeaconLine(pm["aprs_callsign"]))
+                    self.worker.put(self.buildBeaconLine(pm["aprs_callsign"]))
                 except Exception:
                     logger.exception("APRS-IS beacon failed")
             self.beaconWait.wait(self.BEACON_INTERVAL)
@@ -211,30 +216,29 @@ class AprsIgate(FilteredReporter):
         # Done sending beacons
         self.beaconThread = None
 
-    # Main thread sending queued packets to APRS-IS
-    def run(self):
-        while True:
-            line = self.queue.get()
-            if line is PoisonPill:
-                break
-            try:
-                self.send(line)
-            except Exception:
-                logger.exception("APRS-IS forward failed")
-        self.disconnect()
-        self.thread = None
-
     # Send message to the APRS-IS server, connecting as needed
     def send(self, line):
         with self.connLock:
+            if self.rejected:
+                return
+            self.readServer()
             if not self.connect() or self.rejected:
                 return
             try:
-                self.socket.sendall((line.rstrip() + "\r\n").encode("ascii", errors="replace"))
+                self.socket.sendall((line.rstrip() + "\r\n").encode("utf-8"))
                 logger.debug("Forwarded packet to APRS-IS: %s", line)
             except OSError:
                 logger.warning("APRS-IS connection lost while sending")
                 self.disconnect()
+
+    # Drop what the server keeps telling us, and notice when it is gone
+    def readServer(self):
+        try:
+            while self.socket is not None and select.select([self.socket], [], [], 0)[0]:
+                if not self.socket.recv(4096):
+                    self.disconnect()
+        except OSError:
+            self.disconnect()
 
     # Disconnect from the APRS-IS server
     def disconnect(self):
@@ -286,7 +290,7 @@ class AprsIgate(FilteredReporter):
                 self.rejected = f"# logresp {callsign} verified," not in resp
             except socket.timeout:
                 pass
-            sock.settimeout(None)
+            sock.settimeout(self.SEND_TIMEOUT)
             self.socket = sock
             logger.info("%s by APRS-IS server %s:%d as %s",
                 "Rejected" if self.rejected else "Accepted",
