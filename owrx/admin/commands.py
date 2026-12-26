@@ -19,14 +19,14 @@ class UserCommand(Command, metaclass=ABCMeta):
                 password = os.environ["OWRX_PASSWORD"]
                 generated = False
             else:
-                print("Generating password for user {username}...".format(username=username))
+                print(f"Generating password for user {username}...")
                 password = self.getRandomPassword()
                 generated = True
-                print('Password for {username} is "{password}".'.format(username=username, password=password))
+                print(f'Password for {username} is "{password}".')
                 print('This password is suitable for initial setup only, you will be asked to reset it on initial use.')
                 print('This password cannot be recovered from the system, please copy it now.')
         else:
-            password = getpass("Please enter the new password for {username}: ".format(username=username))
+            password = getpass(f"Please enter the new password for {username}: ")
             confirm = getpass("Please confirm the new password: ")
             if password != confirm:
                 raise ValueError("Password mismatch")
@@ -44,11 +44,11 @@ class NewUser(UserCommand):
         userList = UserList()
         # early test to bypass the password stuff if the user already exists
         if username in userList:
-            raise KeyError("User {username} already exists".format(username=username))
+            raise KeyError(f"User {username} already exists")
 
         password, generated = self.getPassword(args, username)
 
-        print("Creating user {username}...".format(username=username))
+        print(f"Creating user {username}...")
         user = User(name=username, enabled=True, password=DefaultPasswordClass(password), must_change_password=generated)
         userList.addUser(user)
 
@@ -56,7 +56,7 @@ class NewUser(UserCommand):
 class DeleteUser(UserCommand):
     def run(self, args):
         username = args.user
-        print("Deleting user {username}...".format(username=username))
+        print(f"Deleting user {username}...")
         userList = UserList()
         userList.deleteUser(username)
 
@@ -94,7 +94,7 @@ class ListUsers(Command):
         print("List of enabled users:")
         for u in userList.values():
             if args.all or u.enabled:
-                print("  {name}".format(name=u.name))
+                print(f"  {u.name}")
 
 
 class HasUser(Command):
@@ -105,10 +105,10 @@ class HasUser(Command):
         userList = UserList()
         if args.user in userList:
             if not args.silent:
-                print('User "{name}" exists.'.format(name=args.user))
+                print(f'User "{args.user}" exists.')
             return 0
         else:
             if not args.silent:
-                print('User "{name}" does not exist.'.format(name=args.user))
+                print(f'User "{args.user}" does not exist.')
             # in bash, a return code > 0 is interpreted as "false"
             return 1

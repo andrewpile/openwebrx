@@ -15,7 +15,6 @@ class LocationValidator(Validator):
             raise ValidationError(key, "Latitude out of range (-90 to 90)")
         if "lon" in value and not -180 < value["lon"] < 180:
             raise ValidationError(key, "Longitude out of range (-180 to 180)")
-        pass
 
 
 class LocationInput(Input):
@@ -51,7 +50,7 @@ class LocationInput(Input):
                 step="any" {disabled}>
             </div>
         """,
-            id="{0}-{1}".format(self.id, id),
+            id=f"{self.id}-{id}",
             label=self.label,
             classes=self.input_classes(errors),
             value=value[id],
@@ -59,5 +58,5 @@ class LocationInput(Input):
         )
 
     def parse(self, data):
-        value = {k: float(data["{0}-{1}".format(self.id, k)][0]) for k in ["lat", "lon"]}
+        value = {k: float(data[f"{self.id}-{k}"][0]) for k in ["lat", "lon"]}
         return {self.id: value}

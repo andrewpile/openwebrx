@@ -1,4 +1,4 @@
-class ColorCache(object):
+class ColorCache:
     def __init__(self):
         # Use these colors for labels
         self.colors = [

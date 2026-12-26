@@ -247,7 +247,7 @@ class AircraftParser(TextParser):
                 fMHz = int(out["message"]) / 1000
                 out["message"] = f"Change frequency to {fMHz}MHz"
             except ValueError:
-                logger.error("Failed to parse frequency: '{0}'".format(out["message"]))
+                logger.error("Failed to parse frequency: '{}'".format(out["message"]))
 
         # Look for ARINC622 data decoded by LibACARS
         if "libacars" in data and "arinc622" in data["libacars"]:
@@ -691,7 +691,7 @@ class AdsbParser(AircraftParser):
                             "aircraft" : data
                         }))
             except Exception as exptn:
-                logger.info("Failed to check file '{0}': {1}".format(self.jsonFile, exptn))
+                logger.info(f"Failed to check file '{self.jsonFile}': {exptn}")
             # Wait until the next check or termination
             self.stopEvent.wait(self.checkPeriod)
         # Thread is done, free resources
@@ -701,7 +701,7 @@ class AdsbParser(AircraftParser):
     def parseJson(self, file: str):
         # Load JSON from supplied file
         try:
-            with open(file, "r") as f:
+            with open(file) as f:
                 data = f.read()
                 f.close()
                 data = json.loads(data)

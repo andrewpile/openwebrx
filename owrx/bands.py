@@ -10,7 +10,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-class Band(object):
+class Band:
     def __init__(self, b_dict):
         self.name = b_dict["name"]
         self.lower_bound = b_dict["lower_bound"]
@@ -22,9 +22,7 @@ class Band(object):
             for (mode, freqs) in b_dict["frequencies"].items():
                 if mode not in availableModes:
                     logger.info(
-                        'Modulation "{mode}" is not available, bandplan bookmark will not be displayed'.format(
-                            mode=mode
-                        )
+                        f'Modulation "{mode}" is not available, bandplan bookmark will not be displayed'
                     )
                     continue
                 if not isinstance(freqs, list):
@@ -113,7 +111,7 @@ class Bandplan(Shared):
         for file in self.fileList:
             region_file = self._getRegionFile(file)
             try:
-                f = open(region_file, "r")
+                f = open(region_file)
                 bands_json = json.load(f)
                 f.close()
                 return [Band(d) for d in bands_json]

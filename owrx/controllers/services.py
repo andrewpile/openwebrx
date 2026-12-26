@@ -53,7 +53,7 @@ class ServiceController(AuthorizationMixin, WebpageController):
     @staticmethod
     def lastBooted():
         try:
-            with open('/proc/uptime', 'r') as f:
+            with open('/proc/uptime') as f:
                 return time.time() - float(f.readline().split()[0])
         except:
             return 0
@@ -72,7 +72,7 @@ class ServiceController(AuthorizationMixin, WebpageController):
             return render("<div style='color:{0};text-align:center;'>{1}</div>\n", color, text)
 
         def started(what, ts):
-            return line("{0} at {1}.".format(what, ServiceController.renderTime(ts)), True) if ts > 0 else ""
+            return line(f"{what} at {ServiceController.renderTime(ts)}.", True) if ts > 0 else ""
 
         def downloaded(what, ts):
             return started(what + " downloaded", ts) or line(what + " not downloaded.", False)
@@ -101,7 +101,7 @@ class ServiceController(AuthorizationMixin, WebpageController):
         else:
             unit = "Hz"
         # Removing trailing zeros, converting mode to upper case
-        freq = re.sub(r"\.?0+$", "", "{0}".format(freq))
+        freq = re.sub(r"\.?0+$", "", f"{freq}")
         # Format row
         return render("<tr><td>{0}</td><td>{1} {2}</td><td>{3}{4}</td></tr>",
             c["mode"].upper(), c["sdr"], c["band"], freq, unit

@@ -54,7 +54,7 @@ class SdrClientClass(Enum):
     USER = 3
 
 
-class SdrSourceEventClient(object):
+class SdrSourceEventClient:
     def onStateChange(self, state: SdrSourceState):
         pass
 
@@ -401,7 +401,7 @@ class SdrSource(ABC):
             def wait_for_process_to_end():
                 nonlocal failed
                 rc = self.process.wait()
-                self.logger.debug("shut down with RC={0}".format(rc))
+                self.logger.debug(f"shut down with RC={rc}")
                 self.stdoutPipe.close()
                 self.stdoutPipe = None
                 self.stderrPipe.close()
@@ -452,14 +452,14 @@ class SdrSource(ABC):
                 # the process may still be there, and it would be in the way of the next attempt
                 self._endProcess()
                 if self.retryCount < self.maxRetries:
-                    self.logger.debug("Source start attempt {0}/{1} failed.".format(self.retryCount, self.maxRetries))
+                    self.logger.debug(f"Source start attempt {self.retryCount}/{self.maxRetries} failed.")
                     self._scheduleRestart()
                     return
 
         if not failed:
             # startup succeeded
             if self.retryCount > 1:
-                self.logger.debug("Source running after {0} start attempts.".format(self.retryCount))
+                self.logger.debug(f"Source running after {self.retryCount} start attempts.")
             self.setState(SdrSourceState.RUNNING)
             self.retryCount = 0
         else:
@@ -471,13 +471,11 @@ class SdrSource(ABC):
         """
         override this method in subclasses if there's anything to be done before starting up the actual SDR
         """
-        pass
 
     def postStart(self):
         """
         override this method in subclasses if there's things to do after the actual SDR has started up
         """
-        pass
 
     def isAvailable(self):
         return self.monitor is not None
@@ -676,16 +674,16 @@ class SdrDeviceTypeDisplay(Input):
         return {}
 
 
-class SdrDeviceDescription(object):
+class SdrDeviceDescription:
     @staticmethod
     def getByType(sdr_type: str) -> "SdrDeviceDescription":
         try:
             className = "".join(x for x in sdr_type.title() if x.isalnum()) + "DeviceDescription"
-            module = __import__("owrx.source.{0}".format(sdr_type), fromlist=[className])
+            module = __import__(f"owrx.source.{sdr_type}", fromlist=[className])
             cls = getattr(module, className)
             return cls()
         except (ImportError, AttributeError):
-            raise SdrDeviceDescriptionMissing("Device description for type {} not available".format(sdr_type))
+            raise SdrDeviceDescriptionMissing(f"Device description for type {sdr_type} not available")
 
     @staticmethod
     def getTypes():
@@ -719,19 +717,19 @@ class SdrDeviceDescription(object):
         """
         return True
 
-    def getDeviceInputs(self) -> List[Input]:
+    def getDeviceInputs(self) -> list[Input]:
         keys = self.getDeviceMandatoryKeys() + self.getDeviceOptionalKeys()
         return [TextInput("name", "Device name", validator=RequiredValidator())] + [
             i for i in self.getInputs() if i.id in keys
         ]
 
-    def getProfileInputs(self) -> List[Input]:
+    def getProfileInputs(self) -> list[Input]:
         keys = self.getProfileMandatoryKeys() + self.getProfileOptionalKeys()
         return [TextInput("name", "Profile name", validator=RequiredValidator())] + [
             i for i in self.getInputs() if i.id in keys
         ]
 
-    def getInputs(self) -> List[Input]:
+    def getInputs(self) -> list[Input]:
         return [
             SdrDeviceTypeDisplay("type", "Device type"),
             CheckboxInput("enabled", "Enable this device", converter=OptionalConverter(defaultFormValue=True)),
@@ -792,7 +790,7 @@ class SdrDeviceDescription(object):
             DropdownInput(
                 "tuning_step",
                 "Tuning step",
-                options=[Option(str(i), "{} Hz".format(i)) for i in [1, 10, 20, 50, 100, 500, 1000, 2500, 3000, 5000, 6000, 6250, 8330, 9000, 10000, 12000, 12500, 25000, 50000]],
+                options=[Option(str(i), f"{i} Hz") for i in [1, 10, 20, 50, 100, 500, 1000, 2500, 3000, 5000, 6000, 6250, 8330, 9000, 10000, 12000, 12500, 25000, 50000]],
                 converter=IntConverter(),
             ),
             CheckboxInput(
@@ -879,6 +877,6 @@ class SdrDeviceDescription(object):
             self.getProfileOptionalKeys(),
         )
 
-    def getSampleRateRanges(self) -> List[Range]:
+    def getSampleRateRanges(self) -> list[Range]:
         # semi-sane default value. should be overridden with more specific values per device.
         return [Range(48000, 30000000)]

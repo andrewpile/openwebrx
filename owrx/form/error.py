@@ -1,6 +1,6 @@
 class FormError(Exception):
     def __init__(self, key, message):
-        super().__init__("Error processing form data for {}: {}".format(key, message))
+        super().__init__(f"Error processing form data for {key}: {message}")
         self.key = key
         self.message = message
 

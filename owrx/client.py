@@ -42,9 +42,7 @@ class ClientRegistry(Shared):
         pm = Config.get()
         if self.isBanned(client.conn.handler):
             raise BannedClientException()
-        elif self.clientCount() >= pm["max_clients"]:
-            raise TooManyClientsException()
-        elif self.ipCount(client) >= pm["max_clients_per_ip"]:
+        elif self.clientCount() >= pm["max_clients"] or self.ipCount(client) >= pm["max_clients_per_ip"]:
             raise TooManyClientsException()
         self.clients.append(client)
         self.broadcast()
@@ -133,7 +131,7 @@ class ClientRegistry(Shared):
                     self.chat[client]["name"] = name
             else:
                 # Create name and color for a new client
-                name  = "User%d" % self.chatCount if not name else name
+                name  = name if name else "User%d" % self.chatCount
                 color = self.chatColors.getColor(name)
                 self.chat[client] = { "name": name, "color": color }
                 self.chatCount = self.chatCount + 1

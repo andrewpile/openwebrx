@@ -19,7 +19,6 @@
 from owrx.source.soapy import SoapyConnectorSource, SoapyConnectorDeviceDescription
 from owrx.form.input import Input, CheckboxInput, DropdownInput, DropdownEnum
 from owrx.form.input.device import BiasTeeInput
-from typing import List
 
 
 class MiricsSource(SoapyConnectorSource):
@@ -67,7 +66,7 @@ class MiricsDeviceDescription(SoapyConnectorDeviceDescription):
         "Mixbuffer",
     ]
 
-    def getInputs(self) -> List[Input]:
+    def getInputs(self) -> list[Input]:
         return super().getInputs() + [
             BiasTeeInput(),
             CheckboxInput(

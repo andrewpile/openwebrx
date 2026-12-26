@@ -30,14 +30,14 @@ class Receivers(Shared, WebAgent):
         for source, scrape in [
             ("OpenWebRX", self.scrapeOWRX), ("KiwiSDR", self.scrapeKiwiSDR), ("WebSDR", self.scrapeWebSDR)
         ]:
-            logger.info("Scraping {0} website...".format(source))
+            logger.info(f"Scraping {source} website...")
             result = scrape()
             if result:
                 success = True
                 receivers.update({ k: { **v, "source": source } for k, v in result.items() })
             else:
                 # Keep what we have got from there before. Older files do not tell the source.
-                logger.warning("No receivers from {0} website, keeping the old ones.".format(source))
+                logger.warning(f"No receivers from {source} website, keeping the old ones.")
                 for x in self.data:
                     if x.get("source", source) == source:
                         receivers.setdefault(x["id"], { **x, "source": source })
@@ -89,10 +89,10 @@ class Receivers(Shared, WebAgent):
                             # Offset colocated receivers by ~500m
                             lon = lon + 0.0005
                     except Exception as e:
-                        logger.error("scrapeOWRX() parsing exception: {0!r}".format(e))
+                        logger.error(f"scrapeOWRX() parsing exception: {e!r}")
 
         except Exception as e:
-            logger.error("scrapeOWRX() exception: {0}".format(e))
+            logger.error(f"scrapeOWRX() exception: {e}")
 
         # Done
         self.report(url, len(result))
@@ -131,10 +131,10 @@ class Receivers(Shared, WebAgent):
                             } for x in entry["bands"]]
                         }
                 except Exception as e:
-                    logger.error("scrapeWebSDR() parsing exception: {0!r}".format(e))
+                    logger.error(f"scrapeWebSDR() parsing exception: {e!r}")
 
         except Exception as e:
-            logger.error("scrapeWebSDR() exception: {0}".format(e))
+            logger.error(f"scrapeWebSDR() exception: {e}")
 
         # Done
         self.report(url, len(result))
@@ -189,7 +189,7 @@ class Receivers(Shared, WebAgent):
                                     result[id]["freql"] = int(m.group(1))
                                     result[id]["freqh"] = int(m.group(2))
                     except Exception as e:
-                        logger.error("scrapeKiwiSDR() parsing exception: {0!r}".format(e))
+                        logger.error(f"scrapeKiwiSDR() parsing exception: {e!r}")
                     # Clear current entry
                     entry = {}
                 else:
@@ -200,7 +200,7 @@ class Receivers(Shared, WebAgent):
                         entry[m.group(1).lower()] = m.group(2)
 
         except Exception as e:
-            logger.error("scrapeKiwiSDR() exception: {0}".format(e))
+            logger.error(f"scrapeKiwiSDR() exception: {e}")
 
         # Done
         self.report(url, len(result))

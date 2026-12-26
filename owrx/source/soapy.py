@@ -1,7 +1,6 @@
 from abc import ABCMeta
 from owrx.command import Option
 from owrx.source.connector import ConnectorSource, ConnectorDeviceDescription
-from typing import List
 from owrx.form.input import Input, NumberInput, TextInput
 from owrx.form.input.validator import Range, RangeValidator
 from owrx.form.input.device import GainInput
@@ -57,7 +56,7 @@ class SoapyConnectorSource(ConnectorSource, metaclass=ABCMeta):
         return settings
 
     def encodeSoapySettings(self, values):
-        return ",".join("{0}={1}".format(k, v) for k, v in self.buildSoapySettings(values).items())
+        return ",".join(f"{k}={v}" for k, v in self.buildSoapySettings(values).items())
 
     def convertSoapySettingsValue(self, value):
         if isinstance(value, bool):
@@ -105,10 +104,10 @@ class SoapyConnectorDeviceDescription(ConnectorDeviceDescription):
     def getName(self):
         return self.name
 
-    def getSampleRateRanges(self) -> List[Range]:
+    def getSampleRateRanges(self) -> list[Range]:
         return super().getSampleRateRanges() if self.sampleRateRanges is None else self.sampleRateRanges
 
-    def getInputs(self) -> List[Input]:
+    def getInputs(self) -> list[Input]:
         inputs = super().getInputs() + [
             TextInput(
                 "device",

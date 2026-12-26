@@ -9,7 +9,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-class Authentication(object):
+class Authentication:
     def getUser(self, request):
         if "owrx-session" not in request.cookies:
             return None
@@ -42,7 +42,7 @@ class Authentication(object):
         return user is not None and user.is_enabled() and not user.must_change_password
 
 
-class AuthorizationMixin(object):
+class AuthorizationMixin:
     def __init__(self, handler, request, options):
         self.authentication = Authentication()
         self.user = self.authentication.getUser(request)

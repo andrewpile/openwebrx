@@ -2,7 +2,6 @@ from owrx.source.soapy import SoapyConnectorSource, SoapyConnectorDeviceDescript
 from owrx.form.input import Input, CheckboxInput, DropdownInput, NumberInput, DropdownEnum
 from owrx.form.input.device import BiasTeeInput, GainInput
 from owrx.form.input.validator import Range, RangeValidator
-from typing import List
 
 
 class SdrplaySource(SoapyConnectorSource):
@@ -48,7 +47,7 @@ class SdrplayDeviceDescription(SoapyConnectorDeviceDescription):
         Range(2000000, 10660000),
     ]
 
-    def getInputs(self) -> List[Input]:
+    def getInputs(self) -> list[Input]:
         return super().getInputs() + [
             BiasTeeInput(),
             CheckboxInput(

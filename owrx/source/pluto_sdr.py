@@ -1,7 +1,6 @@
 from owrx.source.soapy import SoapyConnectorSource, SoapyConnectorDeviceDescription
 from owrx.form.input import Input, TextInput
 from owrx.form.input.validator import Range
-from typing import List
 
 
 class PlutoSdrSource(SoapyConnectorSource):
@@ -22,7 +21,7 @@ class PlutoSdrDeviceDescription(SoapyConnectorDeviceDescription):
     name = "PlutoSDR"
     sampleRateRanges = [Range(520833, 61440000)]
 
-    def getInputs(self) -> List[Input]:
+    def getInputs(self) -> list[Input]:
         return super().getInputs() + [
             TextInput(
                 "hostname",

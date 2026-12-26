@@ -28,5 +28,5 @@ class PocsagParser(PickleModule):
         band = "unknown"
         if self.band is not None:
             band = self.band.getName()
-        name = "digiham.decodes.{band}.pocsag".format(band=band)
+        name = f"digiham.decodes.{band}.pocsag"
         Metrics.getSharedInstance().getCounter(name).inc()

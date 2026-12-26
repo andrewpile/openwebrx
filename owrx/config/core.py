@@ -1,11 +1,11 @@
 from owrx.config import ConfigError
 from configparser import ConfigParser
 from pathlib import Path
-from typing import List, Optional
+from typing import Optional
 import os
 
 
-class CoreConfig(object):
+class CoreConfig:
     defaultSearchLocations = ["./openwebrx.conf", "/etc/openwebrx/openwebrx.conf"]
 
     defaults = {
@@ -80,11 +80,11 @@ class CoreConfig(object):
     @staticmethod
     def checkDirectory(dir, key):
         if not os.path.exists(dir):
-            raise ConfigError(key, "{dir} doesn't exist".format(dir=dir))
+            raise ConfigError(key, f"{dir} doesn't exist")
         if not os.path.isdir(dir):
-            raise ConfigError(key, "{dir} is not a directory".format(dir=dir))
+            raise ConfigError(key, f"{dir} is not a directory")
         if not os.access(dir, os.W_OK):
-            raise ConfigError(key, "{dir} is not writable".format(dir=dir))
+            raise ConfigError(key, f"{dir} is not writable")
 
     def get_web_port(self) -> int:
         return self.web_port
@@ -95,7 +95,7 @@ class CoreConfig(object):
     def get_web_bind_address(self) -> Optional[str]:
         return self.web_bind_address
 
-    def get_web_trusted_proxies(self) -> Optional[List[str]]:
+    def get_web_trusted_proxies(self) -> Optional[list[str]]:
         return self.web_trusted_proxies
 
     def get_data_directory(self) -> str:

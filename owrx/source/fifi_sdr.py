@@ -5,7 +5,6 @@ from subprocess import Popen
 from csdr.chain import Chain
 from pycsdr.modules import Convert, Gain
 from pycsdr.types import Format
-from typing import List
 from owrx.form.input import Input, TextInput
 from owrx.form.input.validator import Range, AlsaDeviceValidator
 import logging
@@ -31,7 +30,7 @@ class FifiSdrSource(DirectSource):
         stdoutPipe = LogPipe(logging.DEBUG, self.logger, "STDOUT")
         stderrPipe = LogPipe(logging.DEBUG, self.logger, "STDERR")
         process = Popen(
-            ["rockprog", "--vco", "-w", "--freq={}".format(frequency / 1e6)],
+            ["rockprog", "--vco", "-w", f"--freq={frequency / 1e6}"],
             stdout=stdoutPipe,
             stderr=stderrPipe
         )
@@ -64,7 +63,7 @@ class FifiSdrDeviceDescription(DirectSourceDeviceDescription):
         # not currently mapped, and it's unclear how this should be sent to the device
         return False
 
-    def getInputs(self) -> List[Input]:
+    def getInputs(self) -> list[Input]:
         return super().getInputs() + [
             TextInput(
                 "device",
@@ -77,7 +76,7 @@ class FifiSdrDeviceDescription(DirectSourceDeviceDescription):
     def getDeviceOptionalKeys(self):
         return super().getDeviceOptionalKeys() + ["device"]
 
-    def getSampleRateRanges(self) -> List[Range]:
+    def getSampleRateRanges(self) -> list[Range]:
         return [
             Range(48000),
             Range(96000),

@@ -3,7 +3,6 @@ from owrx.source.soapy import SoapyConnectorSource, SoapyConnectorDeviceDescript
 from owrx.form.input import Input, CheckboxInput, DropdownInput, Option
 from owrx.form.input.device import TextInput
 from owrx.form.input.validator import Validator, ValidationError, Range
-from typing import List
 
 
 AFEDRI_DEVICE_KEYS = ["rx_mode"]
@@ -19,7 +18,7 @@ class IPv4AndPortValidator(Validator):
         try:
             IPv4Address(parts[0])
         except AddressValueError as e:
-            raise ValidationError(key, "IP address error: {}".format(str(e)))
+            raise ValidationError(key, f"IP address error: {str(e)}")
 
         try:
             port = int(parts[1])
@@ -79,7 +78,7 @@ class AfedriDeviceDescription(SoapyConnectorDeviceDescription):
         # not currently mapped
         return False
 
-    def getInputs(self) -> List[Input]:
+    def getInputs(self) -> list[Input]:
         return super().getInputs() + [
             AfedriAddressPortInput(),
             CheckboxInput(

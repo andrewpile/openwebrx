@@ -91,20 +91,20 @@ class ClientController(AuthorizationMixin, WebpageController):
         except ValueError:
             raise RequestError("invalid time")
         if "ip" in data and mins > 0:
-            logger.info("Banning {0} for {1} minutes".format(data["ip"], mins))
+            logger.info("Banning {} for {} minutes".format(data["ip"], mins))
             ClientRegistry.getSharedInstance().banIp(data["ip"], mins)
         self.send_json({})
 
     def unban(self):
         data = self.read_json()
         if "ip" in data:
-            logger.info("Unbanning {0}".format(data["ip"]))
+            logger.info("Unbanning {}".format(data["ip"]))
             ClientRegistry.getSharedInstance().unbanIp(data["ip"])
         self.send_json({})
 
     def broadcast(self):
         text = self.read_json().get("text", "").strip()
         if len(text) > 0:
-            logger.info("Broadcasting '{0}' to all clients".format(text))
+            logger.info(f"Broadcasting '{text}' to all clients")
             ClientRegistry.getSharedInstance().broadcastAdminMessage(text)
         self.send_json({})

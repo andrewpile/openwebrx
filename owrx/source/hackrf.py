@@ -2,7 +2,6 @@ from owrx.source.soapy import SoapyConnectorSource, SoapyConnectorDeviceDescript
 from owrx.form.input import Input
 from owrx.form.input.device import BiasTeeInput
 from owrx.form.input.validator import Range
-from typing import List
 
 
 class HackrfSource(SoapyConnectorSource):
@@ -20,7 +19,7 @@ class HackrfDeviceDescription(SoapyConnectorDeviceDescription):
         # see discussion here: https://groups.io/g/openwebrx/topic/78339109
         return False
 
-    def getInputs(self) -> List[Input]:
+    def getInputs(self) -> list[Input]:
         return super().getInputs() + [BiasTeeInput()]
 
     def getDeviceOptionalKeys(self):

@@ -1,7 +1,6 @@
 from owrx.source.soapy import SoapyConnectorSource, SoapyConnectorDeviceDescription
 from owrx.form.input import Input, CheckboxInput, NumberInput
 from owrx.form.input.validator import Range, RangeValidator
-from typing import List
 
 
 class MalahitRrSource(SoapyConnectorSource):
@@ -18,7 +17,7 @@ class MalahitRrDeviceDescription(SoapyConnectorDeviceDescription):
     name = "Malahit Remote Radio device"
     sampleRateRanges = [ Range(650000), Range(744192), Range(912000) ]
 
-    def getInputs(self) -> List[Input]:
+    def getInputs(self) -> list[Input]:
         return super().getInputs() + [
             CheckboxInput(
                 "biasT",

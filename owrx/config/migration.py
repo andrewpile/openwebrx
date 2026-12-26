@@ -124,7 +124,7 @@ class ConfigMigratorVersion7(ConfigMigrator):
         config["version"] = 8
 
 
-class Migrator(object):
+class Migrator:
     currentVersion = 8
     migrators = {
         1: ConfigMigratorVersion1(),
@@ -143,7 +143,7 @@ class Migrator(object):
             return
         elif version > Migrator.currentVersion:
             raise ValueError(
-                "Configuration version is too high (current: {}, found: {})".format(Migrator.currentVersion, version)
+                f"Configuration version is too high (current: {Migrator.currentVersion}, found: {version})"
             )
 
         logger.debug("migrating config from version %i", version)

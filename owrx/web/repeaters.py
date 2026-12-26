@@ -55,7 +55,7 @@ class Repeaters(Shared, WebAgent):
         if "status" in entry:
             pm = Config.get()
             rxPos = (pm["receiver_gps"]["lat"], pm["receiver_gps"]["lon"])
-            description += ["{0}, {1}km away.".format(
+            description += ["{}, {}km away.".format(
                 entry["status"],
                 Repeaters.distKm(rxPos, (entry["lat"], entry["lon"]))
             )]
@@ -85,7 +85,7 @@ class Repeaters(Shared, WebAgent):
             self.location = location
         elif dist > 10:
             # Do not delete repeater list unless receiver moved a lot
-            logger.info("Receiver moved by {0}km, deleting '{1}'...".format(dist, file))
+            logger.info(f"Receiver moved by {dist}km, deleting '{file}'...")
             self.location = location
             os.remove(file)
 
@@ -137,7 +137,7 @@ class Repeaters(Shared, WebAgent):
             for s in scps:
                 url1 = url.format(script = s, lat = lat, lon = lon, range = rangeKm)
                 data = self._download(url1, hdrs).decode("utf-8")
-                logger.info("Trying {0} ... got {1} bytes".format(url1, len(data)))
+                logger.info(f"Trying {url1} ... got {len(data)} bytes")
                 data = json.loads(data)
                 # ...until we get the result
                 if "results" in data and len(data["results"]) > 0:
@@ -159,10 +159,10 @@ class Repeaters(Shared, WebAgent):
                         "comment" : entry["Notes"]
                     }]
                 except Exception as e:
-                    logger.error("loadFromRepeaterBook() parsing exception: {0!r}".format(e))
+                    logger.error(f"loadFromRepeaterBook() parsing exception: {e!r}")
 
         except Exception as e:
-            logger.error("loadFromRepeaterBook() exception: {0}".format(e))
+            logger.error(f"loadFromRepeaterBook() exception: {e}")
             return None
 
         # Done
@@ -188,7 +188,7 @@ class Repeaters(Shared, WebAgent):
         try:
             data = json.loads(self._download(url).decode('utf-8'))
         except Exception as e:
-            logger.error("loadFromARD() loading exception: {0}".format(e))
+            logger.error(f"loadFromARD() loading exception: {e}")
             return None
 
         # For every entry in the response...
@@ -224,7 +224,7 @@ class Repeaters(Shared, WebAgent):
                     }]
 
             except Exception as e:
-                logger.error("loadFromARD() parsing exception: {0}".format(e))
+                logger.error(f"loadFromARD() parsing exception: {e}")
 
         # Done
         self.report(url, len(result))
@@ -247,7 +247,7 @@ class Repeaters(Shared, WebAgent):
         rxPos = (pm["receiver_gps"]["lat"], pm["receiver_gps"]["lon"])
 
         # No result yet
-        logger.info("Creating bookmarks for {0}-{1}kHz within {2}km...".format(f1//1000, f2//1000, rangeKm))
+        logger.info(f"Creating bookmarks for {f1//1000}-{f2//1000}kHz within {rangeKm}km...")
         result = {}
 
         # Search for repeaters within frequency and distance ranges
@@ -262,10 +262,10 @@ class Repeaters(Shared, WebAgent):
                         result[f] = (entry, d)
 
                 except Exception as e:
-                    logger.error("getBookmarks() exception: {0}".format(e))
+                    logger.error(f"getBookmarks() exception: {e}")
 
         # Return bookmarks for all found entries
-        logger.info("Created {0} bookmarks for {1}-{2}kHz within {3}km.".format(len(result), f1//1000, f2//1000, rangeKm))
+        logger.info(f"Created {len(result)} bookmarks for {f1//1000}-{f2//1000}kHz within {rangeKm}km.")
         return [ Bookmark({
             "name"        : result[f][0]["name"],
             "modulation"  : result[f][0]["mode"],
@@ -283,7 +283,7 @@ class Repeaters(Shared, WebAgent):
         rxPos = (pm["receiver_gps"]["lat"], pm["receiver_gps"]["lon"])
 
         # No result yet
-        logger.info("Looking for repeaters within {0}km...".format(rangeKm))
+        logger.info(f"Looking for repeaters within {rangeKm}km...")
         result = []
 
         # Search for repeaters within given distance range
@@ -294,9 +294,9 @@ class Repeaters(Shared, WebAgent):
                         result += [entry]
 
                 except Exception as e:
-                    logger.error("getAllInRange() exception: {0}".format(e))
+                    logger.error(f"getAllInRange() exception: {e}")
 
         # Done
-        logger.info("Found {0} repeaters within {1}km.".format(len(result), rangeKm))
+        logger.info(f"Found {len(result)} repeaters within {rangeKm}km.")
         return result
 

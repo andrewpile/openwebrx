@@ -32,7 +32,7 @@ class ProfileSource(ABC):
         self.subscribers = []
 
     @abstractmethod
-    def getProfiles(self) -> List[AudioChopperProfile]:
+    def getProfiles(self) -> list[AudioChopperProfile]:
         pass
 
     def subscribe(self, subscriber: ProfileSourceSubscriber):
@@ -59,7 +59,7 @@ class ConfigWiredProfileSource(ProfileSource, metaclass=ABCMeta):
         self.configSub = None
 
     @abstractmethod
-    def getPropertiesToWire(self) -> List[str]:
+    def getPropertiesToWire(self) -> list[str]:
         pass
 
     def subscribe(self, subscriber: ProfileSourceSubscriber):
@@ -78,9 +78,9 @@ class ConfigWiredProfileSource(ProfileSource, metaclass=ABCMeta):
 
 
 class StaticProfileSource(ProfileSource):
-    def __init__(self, profiles: List[AudioChopperProfile]):
+    def __init__(self, profiles: list[AudioChopperProfile]):
         super().__init__()
         self.profiles = profiles
 
-    def getProfiles(self) -> List[AudioChopperProfile]:
+    def getProfiles(self) -> list[AudioChopperProfile]:
         return self.profiles

@@ -1,7 +1,7 @@
 import threading
 
 
-class Shared(object):
+class Shared:
     """
     Base of all classes that the whole receiver has only one instance of.
     Each class creates its own on first use, no matter how many threads ask for it at the same time.

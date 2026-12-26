@@ -1,7 +1,6 @@
 from abc import ABC, abstractmethod
 from owrx.form.error import ValidationError
 from urllib.parse import urlparse
-from typing import List
 
 import re
 
@@ -17,7 +16,7 @@ class RequiredValidator(Validator):
             raise ValidationError(key, "Field is required")
 
 
-class Range(object):
+class Range:
     def __init__(self, start, end = None):
         self.start = start
         self.end = end if end is not None else start
@@ -40,18 +39,18 @@ class RangeValidator(Validator):
             return  # Ignore empty values
         if not self.range.isInRange(float(value)):
             raise ValidationError(
-                key, "Value must be between {min} and {max}".format(min=self.range.start, max=self.range.end)
+                key, f"Value must be between {self.range.start} and {self.range.end}"
             )
 
 
 class RangeListValidator(Validator):
-    def __init__(self, rangeList: List[Range]):
+    def __init__(self, rangeList: list[Range]):
         self.rangeList = rangeList
 
     def validate(self, key, value) -> None:
         if not any(range for range in self.rangeList if range.isInRange(value)):
             raise ValidationError(
-                key, "Value is outside of the allowed range(s) {}".format(self._rangeStr())
+                key, f"Value is outside of the allowed range(s) {self._rangeStr()}"
             )
 
     def _rangeStr(self):

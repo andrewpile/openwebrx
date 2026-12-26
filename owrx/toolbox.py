@@ -252,7 +252,7 @@ class PageParser(TextParser):
 
         # Parse FLEX messages
         r = self.reFlex1.match(msg)
-        r = self.reFlex2.match(msg) if not r else r
+        r = r if r else self.reFlex2.match(msg)
         if r is not None:
             time    = datetime.strptime(r.group(1), "%Y-%m-%d %H:%M:%S")
             time    = time.replace(tzinfo=timezone.utc)

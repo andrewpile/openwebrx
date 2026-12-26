@@ -713,7 +713,7 @@ class DspManager(SdrSourceEventClient, ClientDemodulatorSecondaryDspEventClient)
 
         reader = buffer.getReader()
         self.readers[t] = reader
-        threading.Thread(target=self.chain.pump(reader.read, write), name="dsp_pump_{}".format(t)).start()
+        threading.Thread(target=self.chain.pump(reader.read, write), name=f"dsp_pump_{t}").start()
 
     def _unpickle(self, callback):
         def unpickler(data):

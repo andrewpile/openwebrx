@@ -28,9 +28,7 @@ class FeatureCache(Shared):
         if feature not in self.cache:
             return False
         now = datetime.now()
-        if self.cache[feature]["valid_to"] < now:
-            return False
-        return True
+        return not self.cache[feature]["valid_to"] < now
 
     def get(self, feature):
         return self.cache[feature]["value"]
@@ -40,7 +38,7 @@ class FeatureCache(Shared):
         self.cache[feature] = {"value": value, "valid_to": valid_to}
 
 
-class FeatureDetector(object):
+class FeatureDetector:
     features = {
         # core features; we won't start without these
         "core": ["csdr"],
@@ -143,7 +141,7 @@ class FeatureDetector(object):
         try:
             return FeatureDetector.features[feature]
         except KeyError:
-            raise UnknownFeatureException('Feature "{0}" is not known.'.format(feature))
+            raise UnknownFeatureException(f'Feature "{feature}" is not known.')
 
     def has_requirements(self, requirements):
         passed = True
@@ -167,7 +165,7 @@ class FeatureDetector(object):
         if method is not None:
             result = method()
         else:
-            logger.error("detection of requirement {0} not implement. please fix in code!".format(requirement))
+            logger.error(f"detection of requirement {requirement} not implement. please fix in code!")
 
         cache.set(requirement, result)
         return result
@@ -189,8 +187,7 @@ class FeatureDetector(object):
             return subprocess.run(
                 command,
                 stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                capture_output=True,
                 cwd=CoreConfig().get_temporary_directory(),
                 env=env,
                 encoding="utf-8",
@@ -292,7 +289,7 @@ class FeatureDetector(object):
     def _check_connector(self, command, required_version):
         result = self._run(command, "--version")
         return result is not None and self._has_version(
-            required_version, "^{} version (.*)$".format(re.escape(command)), result.stdout
+            required_version, f"^{re.escape(command)} version (.*)$", result.stdout
         )
 
     def _check_owrx_connector(self, command):

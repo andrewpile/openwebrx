@@ -73,5 +73,5 @@ class LoraParser(TextParser):
                 "destination" : destination,
                 "path"        : path,
                 "data"        : info.encode("utf-8"),
-                "raw"         : "".join("{:02X}".format(x) for x in data),
+                "raw"         : "".join(f"{x:02X}" for x in data),
             })

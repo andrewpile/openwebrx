@@ -46,7 +46,7 @@ class SignalException(Exception):
 
 
 def handleSignal(sig, frame):
-    raise SignalException("Received Signal {sig}".format(sig=sig))
+    raise SignalException(f"Received Signal {sig}")
 
 
 def reportServerState(state):
@@ -91,7 +91,7 @@ def main():
         logging.getLogger().setLevel(logging.DEBUG)
 
     if args.version:
-        print("OpenWebRX+ version {version}".format(version=openwebrx_version))
+        print(f"OpenWebRX+ version {openwebrx_version}")
         return 0
 
     CoreConfig.load(args.config)
@@ -120,7 +120,7 @@ Support and info:       https://groups.io/g/openwebrx
         flush=True
     )
 
-    logger.info("OpenWebRX+ version {0} starting up...".format(openwebrx_version))
+    logger.info(f"OpenWebRX+ version {openwebrx_version} starting up...")
 
     for sig in [signal.SIGINT, signal.SIGTERM]:
         signal.signal(sig, handleSignal)

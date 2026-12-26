@@ -18,7 +18,7 @@ class FeatureDetectorTest(ConfigTestCase):
     def install(self, name, script):
         path = os.path.join(self.folder, name)
         with open(path, "w") as f:
-            f.write("#!/bin/sh\necho x >> {}/{}.runs\n{}\n".format(self.folder, name, script))
+            f.write(f"#!/bin/sh\necho x >> {self.folder}/{name}.runs\n{script}\n")
         os.chmod(path, 0o755)
 
     def getRuns(self, name):

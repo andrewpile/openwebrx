@@ -16,7 +16,7 @@ import time
 
 logger = logging.getLogger(__name__)
 
-class WebAgent(object):
+class WebAgent:
     # Seconds until giving up on a server that does not answer
     TIMEOUT = 60
     # The largest list has some ten megabytes
@@ -55,7 +55,7 @@ class WebAgent(object):
 
     # Get name of the cached database file
     def _getCachedDatabaseFile(self):
-        return "{0}/{1}".format(CoreConfig().get_data_directory(), self.dataName)
+        return f"{CoreConfig().get_data_directory()}/{self.dataName}"
 
     # Get content of a URL, with a fake generic User-Agent by default, since at least KiwiSDR website likes that
     def _download(self, url: str, hdrs: dict = None) -> bytes:
@@ -64,7 +64,7 @@ class WebAgent(object):
         with urllib.request.urlopen(req, timeout = self.TIMEOUT) as response:
             data = response.read(self.MAX_BYTES + 1)
         if len(data) > self.MAX_BYTES:
-            raise ValueError("Too much data at '{0}'".format(url))
+            raise ValueError(f"Too much data at '{url}'")
         return data
 
     # Return the current data
@@ -93,7 +93,7 @@ class WebAgent(object):
     # Start the main thread
     def startThread(self):
         if self.thread is None:
-            logger.info("Starting {0} database thread.".format(type(self).__name__))
+            logger.info(f"Starting {type(self).__name__} database thread.")
             self.event.clear()
             self.thread = threading.Thread(target=self._refreshThread, name=type(self).__name__)
             self.thread.start()
@@ -101,7 +101,7 @@ class WebAgent(object):
     # Stop the main thread
     def stopThread(self):
         if self.thread is not None:
-            logger.info("Stopping {0} database thread.".format(type(self).__name__))
+            logger.info(f"Stopping {type(self).__name__} database thread.")
             self.thread = None
             self.event.set()
 
@@ -120,10 +120,10 @@ class WebAgent(object):
                 try:
                     self.refresh()
                 except Exception:
-                    logger.exception("Error refreshing {0} database".format(type(self).__name__))
+                    logger.exception(f"Error refreshing {type(self).__name__} database")
         # Done with the thread
         self.thread = None
-        logger.info("Stopped {0} database thread.".format(type(self).__name__))
+        logger.info(f"Stopped {type(self).__name__} database thread.")
 
     # Refresh database from the web.
     def refresh(self):
@@ -131,7 +131,7 @@ class WebAgent(object):
         mayTry = self.errorCount < self.maxErrors or time.monotonic() - self.lastAttempt >= self.RETRY_PERIOD
         # If cached database is stale...
         if mayTry and time.time() - self.lastDownloaded() >= self.refreshPeriod:
-            logger.info("Updating {0} database from web (attempt {1})...".format(type(self).__name__, self.errorCount + 1))
+            logger.info(f"Updating {type(self).__name__} database from web (attempt {self.errorCount + 1})...")
             self.lastAttempt = time.monotonic()
             # Load database from the web
             data = self._loadFromWeb()
@@ -156,29 +156,29 @@ class WebAgent(object):
 
     # Save database to a given JSON file.
     def saveData(self, file: str, data):
-        logger.info("Saving {0} items to '{1}'...".format(len(data), file))
+        logger.info(f"Saving {len(data)} items to '{file}'...")
         try:
             writeSafely(file, json.dumps(data, indent=2))
         except Exception as e:
-            logger.error("saveData() exception: {0}".format(e))
+            logger.error(f"saveData() exception: {e}")
 
     # Load database from a given JSON file.
     def loadData(self, file: str):
-        logger.info("Loading items from '{0}'...".format(file))
+        logger.info(f"Loading items from '{file}'...")
         if not os.path.isfile(file):
             result = []
         else:
             try:
-                with open(file, "r") as f:
+                with open(file) as f:
                     result = json.load(f)
                     f.close()
             except Exception as e:
-                logger.error("loadData() exception: {0}".format(e))
+                logger.error(f"loadData() exception: {e}")
                 result = []
         # Optionally sort loaded data
         result = self._sortData(result)
         # Done
-        logger.info("Loaded {0} items from '{1}'...".format(len(result), file))
+        logger.info(f"Loaded {len(result)} items from '{file}'...")
         return result
 
     # Report data download

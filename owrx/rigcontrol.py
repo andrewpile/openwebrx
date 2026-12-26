@@ -11,7 +11,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-class RigControl():
+class RigControl:
     # Mapping from rig names to Rigctl rig types
     RIGS = {
 #       "Hamlib Dummy"        : 1,
@@ -371,17 +371,17 @@ class RigControl():
 
     # Press or release rig's PTT (i.e. transmit)
     def rigTx(self, active: bool) -> bool:
-        logger.debug("PTT is now {0}.".format("ON" if active else "OFF"))
-        return self.rigCommand("T {0}".format(1 if active else 0))
+        logger.debug("PTT is now {}.".format("ON" if active else "OFF"))
+        return self.rigCommand(f"T {1 if active else 0}")
 
     # Set rig's frequency
     def rigFrequency(self, freq: int) -> bool:
-        return self.rigCommand("F {0}".format(freq))
+        return self.rigCommand(f"F {freq}")
 
     # Set rig's modulation
     def rigModulation(self, mod: str) -> bool:
         if mod in self.MODES:
-            return self.rigCommand("M {0} 0".format(self.MODES[mod]))
+            return self.rigCommand(f"M {self.MODES[mod]} 0")
         else:
             return False
 
@@ -417,7 +417,7 @@ class RigControl():
         self.fCenter = None
         self.fOffset = None
         # Done
-        logger.debug("Started RigControl as '{0}'.".format(" ".join(cmd)))
+        logger.debug("Started RigControl as '{}'.".format(" ".join(cmd)))
         return True
 
     # Stop Rigctl and associated thread
@@ -460,10 +460,10 @@ class RigControl():
             try:
                 self.rigctl.stdin.write(cmd + "\n")
                 self.rigctl.stdin.flush()
-                logger.debug("Sent '{0}' to RigControl.".format(cmd))
+                logger.debug(f"Sent '{cmd}' to RigControl.")
                 return True
             except Exception as e:
-                logger.debug("Failed sending '{0}' to RigControl: {1}.".format(cmd, str(e)))
+                logger.debug(f"Failed sending '{cmd}' to RigControl: {str(e)}.")
         # Failed to send command
         return False
 
@@ -476,9 +476,9 @@ class RigControl():
                 readable, _, _ = select.select([self.rigctl.stdout, self.rigctl.stderr], [], [])
                 for pipe in readable:
                     rsp = pipe.read().strip()
-                    logger.debug("STD{0}: {1}".format("ERR" if pipe==self.rigctl.stderr else "OUT", rsp))
+                    logger.debug("STD{}: {}".format("ERR" if pipe==self.rigctl.stderr else "OUT", rsp))
             except Exception as e:
-                logger.debug("Failed receiving from RigControl: {0}.".format(str(e)))
+                logger.debug(f"Failed receiving from RigControl: {str(e)}.")
 
         # Process stopped
-        logger.debug("RigControl process quit ({0}).".format(self.rigctl.poll()))
+        logger.debug(f"RigControl process quit ({self.rigctl.poll()}).")

@@ -22,10 +22,7 @@ class ImageUploadController(AuthorizationMixin, AssetsController):
             raise FileNotFoundError("missing filename")
         elif "../" in self.file:
             raise FileNotFoundError("bad filename")
-        return "{tmp}/{file}".format(
-            tmp=CoreConfig().get_temporary_directory(),
-            file=self.file
-        )
+        return f"{CoreConfig().get_temporary_directory()}/{self.file}"
 
     def indexAction(self):
         self.serve_file(None)
@@ -66,11 +63,7 @@ class ImageUploadController(AuthorizationMixin, AssetsController):
             self.send_json({"error": "unsupported file type"}, code=400)
             return
 
-        self.file = "{id}-{uuid}.{ext}".format(
-            id=file_id,
-            uuid=uuid.uuid4().hex,
-            ext=filetype,
-        )
+        self.file = f"{file_id}-{uuid.uuid4().hex}.{filetype}"
         with open(self.getFilePath(), "wb") as f:
             f.write(contents)
         self.send_json({"file": self.file}, code=200)

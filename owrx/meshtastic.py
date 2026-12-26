@@ -122,7 +122,7 @@ class MeshtasticCache(Shared):
     def loadNodeCache(self, fileName: str):
         with self.cacheLock:
             try:
-                with open(fileName, "r") as f:
+                with open(fileName) as f:
                     return self.pruneNodes({ int(k): v for k, v in json.load(f).items() })
             except Exception as e:
                 logger.error("Failed loading node cache from '%s': %s", fileName, e)

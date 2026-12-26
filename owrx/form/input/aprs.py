@@ -11,7 +11,7 @@ class AprsBeaconSymbols(DescribedEnum):
     BEACON_TX_2 = ("2&", "TX IGate with path set to 2 hops")
 
     def __str__(self):
-        return "{description} ({symbol})".format(description=self.description, symbol=self.value)
+        return f"{self.description} ({self.value})"
 
 
 class AprsAntennaDirections(DropdownEnum):

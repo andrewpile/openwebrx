@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 import shlex
 
 
-class CommandMapper(object):
+class CommandMapper:
     def __init__(self, base=None, mappings=None, static=None):
         self.base = base
         self.mappings = {} if mappings is None else mappings
@@ -12,7 +12,7 @@ class CommandMapper(object):
         args = [self.mappings[k].map(v) for k, v in values.items() if k in self.mappings]
         args = [a for a in args if a != ""]
         options = " ".join(args)
-        command = "{0} {1}".format(self.base, options)
+        command = f"{self.base} {options}"
         if self.static is not None:
             command += " " + self.static
         return command
@@ -62,9 +62,7 @@ class Option(CommandMapping):
 
     def map(self, value):
         if value is not None:
-            return "{option}{spacer}{value}".format(
-                option=self.option, spacer=self.spacer, value=shlex.quote(str(value))
-            )
+            return f"{self.option}{self.spacer}{shlex.quote(str(value))}"
         else:
             return ""
 

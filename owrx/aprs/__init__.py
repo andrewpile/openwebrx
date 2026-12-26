@@ -70,7 +70,7 @@ class Ax25Parser(PickleModule):
                 "source": self.extractCallsign(ax25frame[7:14]),
                 "path": [self.extractCallsign(c, True) for c in chunks(ax25frame[14:control_pid], 7)],
                 "data": ax25frame[control_pid + 2 :],
-                "raw": "".join("{:02X}".format(x) for x in ax25frame)
+                "raw": "".join(f"{x:02X}" for x in ax25frame)
             }
         except (ValueError, IndexError):
             logger.exception("error parsing ax25 frame")
@@ -81,12 +81,12 @@ class Ax25Parser(PickleModule):
         ssid = (input[6] & 0b00011110) >> 1
         mark = "*" if markVisited and (input[6] & 0b10000000)!=0 else ""
         if ssid > 0:
-            return "{callsign}-{ssid}{mark}".format(callsign=cs, ssid=ssid, mark=mark)
+            return f"{cs}-{ssid}{mark}"
         else:
-            return "{callsign}{mark}".format(callsign=cs, mark=mark)
+            return f"{cs}{mark}"
 
 
-class WeatherMapping(object):
+class WeatherMapping:
     def __init__(self, char, key, length, scale=None, after=None):
         self.char = char
         self.key = key
@@ -120,7 +120,7 @@ class WeatherMapping(object):
         return weather, remain
 
 
-class WeatherParser(object):
+class WeatherParser:
     mappings = [
         WeatherMapping("c", "wind.direction", 3),
         # "s" is the wind speed next to the wind direction, and snowfall anywhere else
@@ -165,7 +165,7 @@ class AprsLocation(LatLngLocation):
         self.data = data
 
     def __dict__(self):
-        res = super(AprsLocation, self).__dict__()
+        res = super().__dict__()
         for key in ["comment", "symbol", "course", "speed", "altitude", "weather", "device", "power", "height", "gain", "directivity", "country", "ccode"]:
             if key in self.data:
                 res[key] = self.data[key]
@@ -186,7 +186,7 @@ class AprsParser(PickleModule):
         band = "unknown"
         if self.band is not None:
             band = self.band.getName()
-        name = "aprs.decodes.{band}.aprs.{category}".format(band=band, category=category)
+        name = f"aprs.decodes.{band}.aprs.{category}"
         return Metrics.getSharedInstance().getCounter(name)
 
     def isDirect(self, aprsData):
@@ -567,11 +567,11 @@ class AprsParser(PickleModule):
             out += bytes([buf])
 
         # For now, just print data in hex
-        result["message"] = "".join("{:02X}".format(x) for x in out)
+        result["message"] = "".join(f"{x:02X}" for x in out)
         return result
 
 
-class MicEParser(object):
+class MicEParser:
     def extractNumber(self, input):
         n = ord(input)
         if n >= ord("P"):

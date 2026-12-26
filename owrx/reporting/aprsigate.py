@@ -88,9 +88,7 @@ class AprsIgate(FilteredReporter):
     def onConfigChanged(self, *args):
         # Verify all the important settings
         pm = Config.get()
-        if not pm["aprs_igate_enabled"] or pm["aprs_igate_legacy"] or not pm["aprs_igate_password"]:
-            self.enabled = False
-        elif not pm["aprs_callsign"] or pm["aprs_callsign"] == "N0CALL":
+        if not pm["aprs_igate_enabled"] or pm["aprs_igate_legacy"] or not pm["aprs_igate_password"] or not pm["aprs_callsign"] or pm["aprs_callsign"] == "N0CALL":
             self.enabled = False
         else:
             self.enabled = True
@@ -133,11 +131,11 @@ class AprsIgate(FilteredReporter):
     def buildPosition(self, lat, lon, symbol):
         direction = "N" if lat >= 0 else "S"
         lat = abs(lat)
-        lat_s = "{:02d}{:05.2f}{}".format(int(lat), (lat - int(lat)) * 60, direction)
+        lat_s = f"{int(lat):02d}{(lat - int(lat)) * 60:05.2f}{direction}"
 
         direction = "E" if lon >= 0 else "W"
         lon = abs(lon)
-        lon_s = "{:03d}{:05.2f}{}".format(int(lon), (lon - int(lon)) * 60, direction)
+        lon_s = f"{int(lon):03d}{(lon - int(lon)) * 60:05.2f}{direction}"
         lon_deg = lon_s[0:3]
         lon_min = lon_s[3:8]
         lon_hem = lon_s[8]

@@ -62,7 +62,7 @@ class Client(Handler, metaclass=ABCMeta):
         try:
             if self.conn.send(data):
                 return
-        except IOError:
+        except OSError:
             logger.exception("error in Client::send()")
         # either exception happened or connection closed
         logger.warning("other side must have closed connection")
@@ -306,17 +306,17 @@ class OpenWebRxReceiverClient(OpenWebRxClient, SdrSourceEventClient):
 
     def onFail(self):
         logger.warning('SDR device "%s" has failed, selecting new device', self.sdr.getName())
-        self.write_log_message('SDR device "{0}" has failed, selecting new device'.format(self.sdr.getName()))
+        self.write_log_message(f'SDR device "{self.sdr.getName()}" has failed, selecting new device')
         self.setSdr()
 
     def onDisable(self):
         logger.warning('SDR device "%s" was disabled, selecting new device', self.sdr.getName())
-        self.write_log_message('SDR device "{0}" was disabled, selecting new device'.format(self.sdr.getName()))
+        self.write_log_message(f'SDR device "{self.sdr.getName()}" was disabled, selecting new device')
         self.setSdr()
 
     def onShutdown(self):
         logger.warning('SDR device "%s" is shutting down, selecting new device', self.sdr.getName())
-        self.write_log_message('SDR device "{0}" is shutting down, selecting new device'.format(self.sdr.getName()))
+        self.write_log_message(f'SDR device "{self.sdr.getName()}" is shutting down, selecting new device')
         self.setSdr()
 
     def getClientClass(self) -> SdrClientClass:
@@ -398,10 +398,10 @@ class OpenWebRxReceiverClient(OpenWebRxClient, SdrSourceEventClient):
                             self.getDsp().setTransmit(message["action"] == "start")
 
             else:
-                logger.warning("received message without type: {0}".format(message))
+                logger.warning(f"received message without type: {message}")
 
         except json.JSONDecodeError:
-            logger.warning("message is not json: {0}".format(message))
+            logger.warning(f"message is not json: {message}")
 
     def setProfile(self, sdr: str, profile: str, allowed: bool = False):
         # Set new SDR source
@@ -678,7 +678,7 @@ class HandshakeMessageHandler(Handler):
     def handleTextMessage(self, conn, message):
         if message[:16] == "SERVER DE CLIENT":
             meta = message[17:].split(" ")
-            handshake = {v[0]: "=".join(v[1:]) for v in map(lambda x: x.split("="), meta)}
+            handshake = {v[0]: "=".join(v[1:]) for v in (x.split("=") for x in meta)}
 
             logger.debug("client connection initialized")
 
@@ -694,7 +694,7 @@ class HandshakeMessageHandler(Handler):
             if client is not None:
                 logger.debug("handshake complete, handing off to %s", client.__name__)
                 # hand off all further communication to the correspondig connection
-                conn.send("CLIENT DE SERVER server=openwebrx version={version}".format(version=openwebrx_version))
+                conn.send(f"CLIENT DE SERVER server=openwebrx version={openwebrx_version}")
                 conn.setMessageHandler(client(conn))
             else:
                 logger.warning('invalid handshake received')

@@ -3,7 +3,6 @@ from owrx.socket import getAvailablePort
 from owrx.property import PropertyDeleted
 import socket
 from owrx.command import Flag, Option
-from typing import List
 from owrx.form.input import Input, NumberInput, CheckboxInput
 
 
@@ -38,8 +37,8 @@ class ConnectorSource(SdrSource):
                 for prop, value in changes.items():
                     if value is PropertyDeleted:
                         value = None
-                    self.logger.debug("sending property change over control socket: {0} changed to {1}".format(prop, value))
-                    self.controlSocket.sendall("{prop}:{value}\n".format(prop=prop, value=value).encode())
+                    self.logger.debug(f"sending property change over control socket: {prop} changed to {value}")
+                    self.controlSocket.sendall(f"{prop}:{value}\n".encode())
 
     def onPropertyChange(self, changes):
         if self.monitor is None:
@@ -76,7 +75,7 @@ class ConnectorSource(SdrSource):
 
 
 class ConnectorDeviceDescription(SdrDeviceDescription):
-    def getInputs(self) -> List[Input]:
+    def getInputs(self) -> list[Input]:
         return super().getInputs() + [
             NumberInput(
                 "rtltcp_compat",

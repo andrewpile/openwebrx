@@ -17,7 +17,7 @@ class KeyException(Exception):
     pass
 
 
-class Key(object):
+class Key:
     def __init__(self, keyString):
         matches = keyRegex.match(keyString)
         if not matches:
@@ -27,7 +27,7 @@ class Key(object):
         self.secret = matches.group(3)
 
 
-class KeyChallenge(object):
+class KeyChallenge:
     def __init__(self, challengeString):
         matches = keyChallengeRegex.match(challengeString)
         if not matches:
@@ -37,7 +37,7 @@ class KeyChallenge(object):
         self.challenge = matches.group(3)
 
 
-class KeyResponse(object):
+class KeyResponse:
     def __init__(self, source, id, time, signature):
         self.source = source
         self.id = id
@@ -45,15 +45,10 @@ class KeyResponse(object):
         self.signature = signature
 
     def __str__(self):
-        return "{source}-{id}-{time}-{signature}".format(
-            source=self.source,
-            id=self.id,
-            time=self.time,
-            signature=self.signature,
-        )
+        return f"{self.source}-{self.id}-{self.time}-{self.signature}"
 
 
-class ReceiverId(object):
+class ReceiverId:
     @staticmethod
     def getResponseHeader(requestHeader):
         matches = headerRegex.match(requestHeader)

@@ -52,7 +52,7 @@ logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
 
-class Request(object):
+class Request:
     def __init__(self, url, method, headers, ip):
         parsed_url = urlparse(url)
         self.path = parsed_url.path

@@ -25,7 +25,7 @@ def localTarget(ref: str = None) -> str:
     return "/" + path
 
 
-class LoginThrottle(object):
+class LoginThrottle:
     """Makes an address wait once it got too many passwords wrong."""
 
     maxFailures = 10
@@ -121,7 +121,7 @@ class SessionController(WebpageController):
             cookie["owrx-session"]["secure"] = True
         if user.must_change_password:
             # force password change
-            target = "/pwchange?{0}".format(urlencode({"ref": target}))
+            target = "/pwchange?{}".format(urlencode({"ref": target}))
         self.set_response_cookies(cookie)
         self.send_redirect(target)
 

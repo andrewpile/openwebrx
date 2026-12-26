@@ -39,7 +39,7 @@ class DscParser(TextParser):
         # Report message
         ReportingEngine.getSharedInstance().spot(out)
         # Log received messages for debugging
-        logger.debug("{0}".format(out))
+        logger.debug(f"{out}")
         # When in interactive mode, add color to identify sender
         if not self.service and "src" in out:
             out["color"] = self.colors.getColor(out["src"])

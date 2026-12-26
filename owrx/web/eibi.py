@@ -65,7 +65,7 @@ class EIBI(Shared, WebAgent):
             description += [(
                 "Transmitting from " +
                 ", ".join([
-                    "{0} ({1}km)".format(x["name"], EIBI.distKm(rxPos, (x["lat"], x["lon"])))
+                    "{} ({}km)".format(x["name"], EIBI.distKm(rxPos, (x["lat"], x["lon"])))
                     for x in EIBI_Locations[b["src"]]
                 ]) + "."
             )]
@@ -137,7 +137,7 @@ class EIBI(Shared, WebAgent):
                                     result[name]["ttl"] = max(ttl, result[name]["ttl"]);
 
                 except Exception as e:
-                    logger.error("currentTransmitters() exception: {0}".format(e))
+                    logger.error(f"currentTransmitters() exception: {e}")
 
         # Done
         return result
@@ -161,7 +161,7 @@ class EIBI(Shared, WebAgent):
         # No result yet
         result = {}
 
-        logger.info("Creating bookmarks for {0}-{1}kHz within {2}km...".format(f1//1000, f2//1000, rangeKm))
+        logger.info(f"Creating bookmarks for {f1//1000}-{f2//1000}kHz within {rangeKm}km...")
 
         # Search for current entries
         with self.lock:
@@ -203,9 +203,9 @@ class EIBI(Shared, WebAgent):
                         result[f] = ( entry, dist )
 
                 except Exception as e:
-                    logger.error("currentBookmarks() exception: {0}".format(e))
+                    logger.error(f"currentBookmarks() exception: {e}")
 
-        logger.info("Created {0} bookmarks for {1}-{2}kHz within {3}km.".format(len(result), f1//1000, f2//1000, rangeKm))
+        logger.info(f"Created {len(result)} bookmarks for {f1//1000}-{f2//1000}kHz within {rangeKm}km.")
 
         # Return bookmarks for all found entries
         return [ Bookmark({
@@ -286,7 +286,7 @@ class EIBI(Shared, WebAgent):
         # Fetch and parse CSV file
         result = []
         try:
-            logger.info("Scraping '{0}'...".format(url))
+            logger.info(f"Scraping '{url}'...")
             for line in self._download(url).splitlines():
                 # Convert read bytes to a string
                 line = line.decode('cp1252').rstrip()
@@ -362,7 +362,7 @@ class EIBI(Shared, WebAgent):
                     })
 
         except Exception as e:
-            logger.error("loadFromWeb() exception: {0}".format(e))
+            logger.error(f"loadFromWeb() exception: {e}")
             return None
 
         # Done

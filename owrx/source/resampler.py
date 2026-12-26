@@ -6,7 +6,7 @@ from csdr.chain import Chain
 
 class Resampler(SdrSource):
     def onPropertyChange(self, changes):
-        self.logger.warning("Resampler is unable to handle property changes: {0}".format(changes))
+        self.logger.warning(f"Resampler is unable to handle property changes: {changes}")
 
     def __init__(self, props, sdr):
         sdrProps = sdr.getProps()
@@ -39,7 +39,6 @@ class Resampler(SdrSource):
 
     def activateProfile(self, profile_id=None):
         self.logger.warning("Resampler does not support setting profiles")
-        pass
 
     def validateProfiles(self):
         # resampler does not support profiles

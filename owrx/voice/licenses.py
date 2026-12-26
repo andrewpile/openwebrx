@@ -23,14 +23,14 @@ ZIP_CODES = "https://download.geonames.org/export/zip/{0}.zip"
 TERRITORIES = ["US", "PR", "VI", "GU", "AS", "MP"]
 
 
-class Licenses(object):
+class Licenses:
     def __init__(self, path: str):
         self.path = path
 
     def _get(self, columns: str, callsign: str):
-        db = sqlite3.connect("file:{0}?mode=ro".format(self.path), uri=True)
+        db = sqlite3.connect(f"file:{self.path}?mode=ro", uri=True)
         try:
-            return db.execute("SELECT {0} FROM licenses WHERE callsign = ?".format(columns), (callsign,)).fetchone()
+            return db.execute(f"SELECT {columns} FROM licenses WHERE callsign = ?", (callsign,)).fetchone()
         finally:
             db.close()
 
@@ -73,7 +73,7 @@ def build(source: str, zipCodes: dict, path: str) -> int:
     def licenses(archive):
         active = {r[1]: r[4] for r in rows(archive, "HD.dat") if r[0] == "HD" and len(r) > 5 and r[5] == "A"}
         if len(active) < 100000:
-            raise ValueError("only {0} licenses, something is wrong with the list".format(len(active)))
+            raise ValueError(f"only {len(active)} licenses, something is wrong with the list")
         for r in rows(archive, "EN.dat"):
             # Not all at once, as that takes a lot of memory
             if r[0] == "EN" and len(r) > 18 and r[1] in active:
