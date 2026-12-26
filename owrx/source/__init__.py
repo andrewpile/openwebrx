@@ -80,6 +80,7 @@ class SdrSourceEventClient(object):
 class SdrProfileCarousel(PropertyCarousel):
     def __init__(self, props):
         super().__init__()
+        self.profilesSub = None
         if "profiles" not in props:
             return
 
@@ -88,7 +89,12 @@ class SdrProfileCarousel(PropertyCarousel):
         # activate first available profile
         self.switch()
 
-        props["profiles"].wire(self.handleProfileUpdate)
+        self.profilesSub = props["profiles"].wire(self.handleProfileUpdate)
+
+    def shutdown(self):
+        if self.profilesSub is not None:
+            self.profilesSub.cancel()
+            self.profilesSub = None
 
     def addLayer(self, profile_id, profile):
         profile_stack = PropertyStack()
@@ -156,7 +162,7 @@ class SdrSource(ABC):
 
         # make sure that when center_freq is changed in the profile,
         # that change gets propagated to the top layer
-        self.profileCarousel.filter("center_freq").wire(self._handleCenterFreqChanged)
+        self.subscriptions = [self.profileCarousel.filter("center_freq").wire(self._handleCenterFreqChanged)]
 
         self.sdrProps = self.props.filter(*self.getEventNames())
 
@@ -170,9 +176,12 @@ class SdrSource(ABC):
         self.spectrumLock = threading.RLock()
         self.process = None
         self.modificationLock = threading.RLock()
+        # set as soon as the process is supposed to end, so that a start in progress gives up,
+        # and so that the end does not look like a failure
+        self.endRequested = threading.Event()
         self.state = SdrSourceState.STOPPED
         self.enabled = "enabled" not in props or props["enabled"]
-        props.filter("enabled").wire(self._handleEnableChanged)
+        self.subscriptions.append(props.filter("enabled").wire(self._handleEnableChanged))
         self.failed = False
         self.busyState = SdrBusyState.IDLE
         self.restartTimer = None
@@ -185,7 +194,7 @@ class SdrSource(ABC):
         if self.isAlwaysOn() and self.isEnabled():
             self.start()
 
-        props.filter("always-on").wire(self._handleAlwaysOnChanged)
+        self.subscriptions.append(props.filter("always-on").wire(self._handleAlwaysOnChanged))
 
     def isEnabled(self):
         return self.enabled
@@ -199,6 +208,7 @@ class SdrSource(ABC):
         if not self.enabled:
             # Clear failed status
             self.failed = False
+            self.retryCount = 0
             # Stop source
             self.stop()
         for c in self.clients.copy():
@@ -266,7 +276,7 @@ class SdrSource(ABC):
         pass
 
     def wireEvents(self):
-        self.sdrProps.wire(self.onPropertyChange)
+        self.subscriptions.append(self.sdrProps.wire(self.onPropertyChange))
 
     def getCommand(self):
         return [self.getCommandMapper().map(self.getCommandValues())]
@@ -348,6 +358,8 @@ class SdrSource(ABC):
             if self.isFailed():
                 return
 
+            self.endRequested.clear()
+
             try:
                 self.preStart()
             except Exception:
@@ -390,13 +402,14 @@ class SdrSource(ABC):
                 nonlocal failed
                 rc = self.process.wait()
                 self.logger.debug("shut down with RC={0}".format(rc))
-                self.process = None
-                self.monitor = None
                 self.stdoutPipe.close()
                 self.stdoutPipe = None
                 self.stderrPipe.close()
                 self.stderrPipe = None
-                if self.getState() is SdrSourceState.RUNNING:
+                self.process = None
+                # the source can be started again from here on
+                self.monitor = None
+                if self.getState() is SdrSourceState.RUNNING and not self.endRequested.is_set():
                     self.fail()
                 else:
                     failed = True
@@ -406,31 +419,42 @@ class SdrSource(ABC):
             self.monitor.start()
 
             retries = 1000
-            while retries > 0 and not failed:
+            while retries > 0 and not failed and not self.endRequested.is_set():
                 retries -= 1
                 if self.monitor is None:
                     break
-                testsock = socket.socket()
-                testsock.settimeout(1)
                 try:
-                    testsock.connect(("127.0.0.1", self.getPort()))
-                    testsock.close()
+                    with socket.socket() as testsock:
+                        testsock.settimeout(1)
+                        testsock.connect(("127.0.0.1", self.getPort()))
                     available = True
                     break
-                except:
+                except OSError:
                     time.sleep(0.1)
 
-            if not available:
+            if available:
+                try:
+                    self.postStart()
+                except Exception:
+                    self.logger.exception("Exception during postStart()")
+                    failed = True
+            else:
                 failed = True
 
-            try:
-                self.postStart()
-            except Exception:
-                self.logger.exception("Exception during postStart()")
-                failed = True
+            if self.endRequested.is_set():
+                self._endProcess()
+                return
 
-        # count startup retries
-        self.retryCount = self.retryCount + 1
+            # count startup retries
+            self.retryCount = self.retryCount + 1
+
+            if failed:
+                # the process may still be there, and it would be in the way of the next attempt
+                self._endProcess()
+                if self.retryCount < self.maxRetries:
+                    self.logger.debug("Source start attempt {0}/{1} failed.".format(self.retryCount, self.maxRetries))
+                    self._scheduleRestart()
+                    return
 
         if not failed:
             # startup succeeded
@@ -438,10 +462,6 @@ class SdrSource(ABC):
                 self.logger.debug("Source running after {0} start attempts.".format(self.retryCount))
             self.setState(SdrSourceState.RUNNING)
             self.retryCount = 0
-        elif self.retryCount < self.maxRetries:
-            # startup failed, retry in a minute
-            self.logger.debug("Source start attempt {0}/{1} failed.".format(self.retryCount, self.maxRetries))
-            self._scheduleRestart()
         else:
             # startup repeatedly failed, consider device failed
             self.logger.debug("Source repeatedly failed to start, writing it off.")
@@ -471,32 +491,35 @@ class SdrSource(ABC):
         # check current profile and the overall source setting
         return "key_locked" in self.props and self.props["key_locked"]
 
+    def _endProcess(self):
+        self.endRequested.set()
+        process, monitor = self.process, self.monitor
+        if process is None or monitor is None:
+            return
+        try:
+            os.killpg(os.getpgid(process.pid), signal.SIGTERM)
+            # wait 10 seconds for a regular shutdown
+            monitor.join(10)
+            if self.monitor is monitor:
+                self.logger.warning("source has not shut down normally within 10 seconds, sending SIGKILL")
+                os.killpg(os.getpgid(process.pid), signal.SIGKILL)
+                monitor.join(10)
+        except ProcessLookupError:
+            # been killed by something else, the monitor is about to notice
+            monitor.join(10)
+
     def stop(self):
+        # clients have locks of their own, and may be waiting for ours while holding them
+        if self.process is not None:
+            self.setState(SdrSourceState.STOPPING)
+        # don't wait for a start in progress
+        self.endRequested.set()
+
         with self.modificationLock:
             # make sure we do not restart after stop
             self._cancelRestart()
 
-            if self.process is not None:
-                self.setState(SdrSourceState.STOPPING)
-                try:
-                    os.killpg(os.getpgid(self.process.pid), signal.SIGTERM)
-                    if self.monitor:
-                        # wait 10 seconds for a regular shutdown
-                        self.monitor.join(10)
-                        # if the monitor is still running, the process still hasn't ended, so kill it
-                    if self.monitor:
-                        self.logger.warning("source has not shut down normally within 10 seconds, sending SIGKILL")
-                        os.killpg(os.getpgid(self.process.pid), signal.SIGKILL)
-                except ProcessLookupError:
-                    # been killed by something else, ignore
-                    pass
-                except AttributeError:
-                    # self.process has been overwritten by the monitor since we checked it, which is fine
-                    pass
-
-            if self.monitor:
-                self.monitor.join()
-                self.monitor = None
+            self._endProcess()
 
             if self.tcpSource is not None:
                 self.tcpSource.stop()
@@ -505,6 +528,10 @@ class SdrSource(ABC):
             self.buffer = None
 
     def shutdown(self):
+        # the configuration may outlive this source, and must not bring it back
+        while self.subscriptions:
+            self.subscriptions.pop().cancel()
+        self.profileCarousel.shutdown()
         self.stop()
         for c in self.clients.copy():
             c.onShutdown()
@@ -832,7 +859,7 @@ class SdrDeviceDescription(object):
             "eibi_bookmarks_range",
             "repeater_range",
             "rig_enabled",
-            "rig_rx_enabled",
+            "rig_tx_enabled",
             "key_locked",
         ]
         if self.supportsPpm():
