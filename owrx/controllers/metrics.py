@@ -1,14 +1,12 @@
 from . import Controller
 from owrx.metrics import CounterMetric, DirectMetric, Metrics
-import json
 import re
 
 
 
 class MetricsController(Controller):
     def indexAction(self):
-        data = json.dumps(Metrics.getSharedInstance().getHierarchicalMetrics())
-        self.send_response(data, content_type="application/json")
+        self.send_json(Metrics.getSharedInstance().getHierarchicalMetrics())
 
     def prometheusAction(self):
         metrics = Metrics.getSharedInstance().getFlatMetrics()

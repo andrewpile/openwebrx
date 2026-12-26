@@ -4,7 +4,6 @@ from owrx.controllers.admin import AuthorizationMixin
 from owrx.config.core import CoreConfig
 from owrx.form.input.gfx import AvatarInput, TopPhotoInput
 import uuid
-import json
 
 class ImageUploadController(AuthorizationMixin, AssetsController):
     # max upload filesizes
@@ -42,18 +41,18 @@ class ImageUploadController(AuthorizationMixin, AssetsController):
 
     def processImage(self):
         if "id" not in self.request.query:
-            self.send_json_response({"error": "missing id"}, code=400)
+            self.send_json({"error": "missing id"}, code=400)
             return
         file_id = self.request.query["id"][0]
 
         if file_id not in ImageUploadController.max_sizes:
-            self.send_json_response({"error": "unexpected image id"}, code=400)
+            self.send_json({"error": "unexpected image id"}, code=400)
             return
 
         try:
             contents = self.get_body(ImageUploadController.max_sizes[file_id])
         except BodySizeError:
-            self.send_json_response({"error": "file size too large"}, code=400)
+            self.send_json({"error": "file size too large"}, code=400)
             return
 
         filetype = None
@@ -64,7 +63,7 @@ class ImageUploadController(AuthorizationMixin, AssetsController):
         elif self._is_webp(contents):
             filetype = "webp"
         if filetype is None:
-            self.send_json_response({"error": "unsupported file type"}, code=400)
+            self.send_json({"error": "unsupported file type"}, code=400)
             return
 
         self.file = "{id}-{uuid}.{ext}".format(
@@ -74,7 +73,4 @@ class ImageUploadController(AuthorizationMixin, AssetsController):
         )
         with open(self.getFilePath(), "wb") as f:
             f.write(contents)
-        self.send_json_response({"file": self.file}, code=200)
-
-    def send_json_response(self, obj, code):
-        self.send_response(json.dumps(obj), code=code, content_type="application/json")
+        self.send_json({"file": self.file}, code=200)

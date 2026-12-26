@@ -4,12 +4,8 @@ from owrx.controllers.assets import AssetsController
 from owrx.storage import Storage
 from owrx.markup import join, render
 
-import json
 import re
 import os
-import logging
-
-logger = logging.getLogger(__name__)
 
 
 class FileController(AssetsController):
@@ -73,13 +69,10 @@ class FilesController(WebpageController):
         self.serve_template("files.html", **self.template_variables())
 
     def delete(self):
-        try:
-            data = json.loads(self.get_body().decode("utf-8"))
-            file = data["name"].strip() if "name" in data else ""
-            # Only delete if we have a file name AND are authorized
-            if self.isAuthorized() and len(file) > 0:
-                Storage.getSharedInstance().deleteFile(file)
-            self.send_response("{}", content_type="application/json", code=200)
-        except Exception as e:
-            logger.debug("delete(): " + str(e))
-            self.send_response("{}", content_type="application/json", code=400)
+        if not self.isAuthorized():
+            self.send_json({}, code=403)
+            return
+        file = self.read_json().get("name", "").strip()
+        if len(file) > 0:
+            Storage.getSharedInstance().deleteFile(file)
+        self.send_json({})

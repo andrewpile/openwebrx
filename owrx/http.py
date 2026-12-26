@@ -1,3 +1,4 @@
+from owrx.controllers import RequestError
 from owrx.controllers.status import StatusController
 from owrx.controllers.template import IndexController, MapController, PolicyController
 from owrx.controllers.feature import FeatureController
@@ -44,6 +45,7 @@ import ipaddress
 import posixpath
 import re
 import logging
+import ssl
 import threading
 
 logger = logging.getLogger(__name__)
@@ -259,8 +261,17 @@ class Router(object):
             route = self.find_route(request)
         # follow the route
         if route is not None:
-            controller = route.controller
-            controller(handler, request, route.controllerOptions).handle_request()
+            try:
+                route.controller(handler, request, route.controllerOptions).handle_request()
+            except RequestError as e:
+                handler.send_error(e.code, explain=str(e))
+            except (ConnectionError, TimeoutError):
+                logger.debug("client closed the connection")
+            except Exception:
+                logger.exception("Error while handling %s", request.path)
+                # too late to say so if the response is on its way
+                if not handler.responseStarted:
+                    handler.send_error(500)
         else:
             handler.send_error(404, "Not Found", "The page you requested could not be found.")
 
@@ -307,6 +318,22 @@ class Router(object):
 
 class RequestHandler(BaseHTTPRequestHandler):
     timeout = 30
+    responseStarted = False
+
+    def handle(self):
+        try:
+            super().handle()
+        except ssl.SSLError as e:
+            # mostly browsers that do not know the certificate
+            logger.debug("%s: %s", self.address_string(), e)
+
+    def end_headers(self):
+        self.responseStarted = True
+        self.send_header("X-Content-Type-Options", "nosniff")
+        # Other sites may show the receiver in a frame, but not the pages that change it
+        if re.match("/(settings|clients|services|login|pwchange)", getattr(self, "path", "")):
+            self.send_header("Content-Security-Policy", "frame-ancestors 'self'")
+        super().end_headers()
 
     def log_message(self, format, *args):
         logger.debug("%s - - [%s] %s", self.address_string(), self.log_date_time_string(), format % args)

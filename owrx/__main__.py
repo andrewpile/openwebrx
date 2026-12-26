@@ -176,7 +176,8 @@ Support and info:       https://groups.io/g/openwebrx
         if os.path.isfile(keyFile) and os.path.isfile(certFile):
             ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             ctx.load_cert_chain(certFile, keyFile)
-            server.socket = ctx.wrap_socket(server.socket, server_side=True)
+            # leave the handshake to the thread of each connection, or one slow client keeps out all others
+            server.socket = ctx.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
             logger.info("Found SSL certificate, using https:// protocol.")
         else:
             logger.info("No SSL certificate, using http:// protocol.")
