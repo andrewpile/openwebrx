@@ -1,62 +1,99 @@
 from owrx.controllers.template import WebpageController
 from owrx.config import Config
 from urllib.parse import parse_qs, urlencode
-from uuid import uuid4
 from http.cookies import SimpleCookie
 from owrx.users import UserList
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+
+import re
+import secrets
+import ssl
+import threading
 
 import logging
 
 logger = logging.getLogger(__name__)
 
 
+def localTarget(ref: str = None) -> str:
+    """Where to go after logging in: a page of this receiver, whatever the link says."""
+    path = "" if ref is None else ref.lstrip("/")
+    # browsers read "\\" as "/" and skip control characters
+    if not path or re.search(r"[^!-~]|\\", path):
+        return "/settings"
+    return "/" + path
+
+
+class LoginThrottle(object):
+    """Makes an address wait once it got too many passwords wrong."""
+
+    maxFailures = 10
+    period = timedelta(minutes=10)
+
+    def __init__(self):
+        self.failures = {}
+        self.lock = threading.Lock()
+
+    def _recent(self, ip):
+        since = datetime.now(timezone.utc) - self.period
+        return [t for t in self.failures.get(ip, []) if t > since]
+
+    def isBlocked(self, ip) -> bool:
+        with self.lock:
+            return len(self._recent(ip)) >= self.maxFailures
+
+    def addFailure(self, ip):
+        with self.lock:
+            self.failures = {k: self._recent(k) for k in self.failures if self._recent(k)}
+            self.failures.setdefault(ip, []).append(datetime.now(timezone.utc))
+
+    def clear(self, ip):
+        with self.lock:
+            self.failures.pop(ip, None)
+
+
 class SessionStorage(object):
     sharedInstance = None
+    creationLock = threading.Lock()
     sessionLifetime = timedelta(hours=6)
 
     @staticmethod
     def getSharedInstance():
-        if SessionStorage.sharedInstance is None:
-            SessionStorage.sharedInstance = SessionStorage()
+        with SessionStorage.creationLock:
+            if SessionStorage.sharedInstance is None:
+                SessionStorage.sharedInstance = SessionStorage()
         return SessionStorage.sharedInstance
 
     def __init__(self):
         self.sessions = {}
 
-    def generateKey(self):
-        return str(uuid4())
-
     def startSession(self, data):
-        key = self.generateKey()
+        now = datetime.now(timezone.utc)
+        self.sessions = {k: v for k, v in self.sessions.items() if v[0] >= now}
+        key = secrets.token_urlsafe(32)
         self.updateSession(key, data)
         return key
 
     def getSession(self, key):
-        if key not in self.sessions:
+        expires, data = self.sessions.get(key, (None, None))
+        if data is None:
             return None
-        expires, data = self.sessions[key]
-        if expires < datetime.utcnow():
-            del self.sessions[key]
+        if expires < datetime.now(timezone.utc):
+            self.dropSession(key)
             return None
         return data
 
     def updateSession(self, key, data):
-        expires = datetime.utcnow() + SessionStorage.sessionLifetime
+        expires = datetime.now(timezone.utc) + SessionStorage.sessionLifetime
         self.sessions[key] = expires, data
 
-    def prolongSession(self, key):
-        data = self.getSession(key)
-        if data is None:
-            raise KeyError("Invalid session key")
-        self.updateSession(key, data)
-
     def dropSession(self, key):
-        if key in self.sessions:
-            del self.sessions[key]
+        self.sessions.pop(key, None)
 
 
 class SessionController(WebpageController):
+    throttle = LoginThrottle()
+
     def loginAction(self):
         if self.request.isLocal() or Config.get()["allow_remote_config"]:
             self.serve_template("login.html", **self.template_variables())
@@ -67,30 +104,33 @@ class SessionController(WebpageController):
         if not self.request.isLocal() and not Config.get()["allow_remote_config"]:
             self.send_response("access forbidden", code=403)
             return
+        if self.throttle.isBlocked(self.request.ip):
+            self.send_response("too many failed logins, please try again later", code=429)
+            return
 
         data = parse_qs(self.get_body().decode("utf-8"))
         data = {k: v[0] for k, v in data.items()}
-        userlist = UserList.getSharedInstance()
-        if "user" in data and "password" in data:
-            if data["user"] in userlist:
-                user = userlist[data["user"]]
-                if user.is_enabled() and user.password.is_valid(data["password"]):
-                    key = SessionStorage.getSharedInstance().startSession({"user": user.name})
-                    cookie = SimpleCookie()
-                    cookie["owrx-session"] = key
-                    cookie["owrx-session"]["httponly"] = True
-                    cookie["owrx-session"]["samesite"] = "Lax"
-                    target = self.request.query["ref"][0] if "ref" in self.request.query else "/settings"
-                    if user.must_change_password:
-                        # force password change
-                        target = "/pwchange?{0}".format(urlencode({"ref": target}))
-                    elif not target.startswith("/"):
-                        # prevent redirecting to external URL
-                        target = "/settings"
-                    self.set_response_cookies(cookie)
-                    self.send_redirect(target)
-                    return
-        target = "{}login?{}".format(self.get_document_root(), urlencode({"ref": self.request.query["ref"][0]}))
+        target = localTarget(self.request.query.get("ref", [None])[0])
+        user = UserList.getSharedInstance().authenticate(data.get("user", ""), data.get("password", ""))
+        if user is None:
+            logger.warning("Failed login from %s", self.request.ip)
+            self.throttle.addFailure(self.request.ip)
+            self.send_redirect("{}login?{}".format(self.get_document_root(), urlencode({"ref": target})))
+            return
+
+        self.throttle.clear(self.request.ip)
+        cookie = SimpleCookie()
+        cookie["owrx-session"] = SessionStorage.getSharedInstance().startSession(
+            {"user": user.name, "password": user.password.toJson()}
+        )
+        cookie["owrx-session"]["httponly"] = True
+        cookie["owrx-session"]["samesite"] = "Lax"
+        if isinstance(self.handler.connection, ssl.SSLSocket):
+            cookie["owrx-session"]["secure"] = True
+        if user.must_change_password:
+            # force password change
+            target = "/pwchange?{0}".format(urlencode({"ref": target}))
+        self.set_response_cookies(cookie)
         self.send_redirect(target)
 
     def logoutAction(self):

@@ -25,7 +25,7 @@ class FilesController(WebpageController):
         super().__init__(handler, request, options)
 
     def isAuthorized(self):
-        return self.user is not None and self.user.is_enabled() and not self.user.must_change_password
+        return Authentication.isAdmin(self.user)
 
     def template_variables(self):
         # We need to know if the user is authorized to delete files

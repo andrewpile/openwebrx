@@ -1,8 +1,8 @@
+from owrx.address import clientIp
 from owrx.config import Config
 from owrx.config.core import CoreConfig
 from owrx.color import ColorCache
 from datetime import datetime, timedelta
-from ipaddress import ip_address
 import threading
 import re
 
@@ -163,15 +163,10 @@ class ClientRegistry(object):
 
     # Get client IP address from the handler.
     def getIp(self, handler):
-        trusted = CoreConfig().get_web_trusted_proxies()
-        ip = handler.client_address[0]
-        # Parse X-Forwarded-For header when incoming connection is
-        # from a local address or a trusted proxy
-        if ip_address(ip).is_private or (trusted is not None and ip in trusted):
-            if hasattr(handler, "headers") and "x-forwarded-for" in handler.headers:
-                ip = handler.headers['x-forwarded-for'].split(',')[0]
-        # Done
-        return ip
+        peer = handler.client_address[0]
+        headers = getattr(handler, "headers", {})
+        ip = clientIp(peer, headers.get("X-Forwarded-For"), CoreConfig().get_web_trusted_proxies())
+        return peer if ip is None else str(ip)
 
     # List all active and banned clients.
     def listAll(self):

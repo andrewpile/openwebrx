@@ -209,7 +209,9 @@ class SdrFormControllerWithModal(SdrFormController, metaclass=ABCMeta):
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                            <a type="button" class="btn btn-danger" href="{confirm_url}">Delete</a>
+                            <form method="POST" action="{confirm_url}">
+                                <button type="submit" class="btn btn-danger">Delete</button>
+                            </form>
                         </div>
                     </div>
                 </div>
@@ -368,10 +370,10 @@ class SdrProfileController(SdrFormControllerWithModal):
 
     def _get_profile(self):
         if self.device is None:
-            return None
+            return None, None
         profile_id = unquote(self.request.matches.group(2))
         if profile_id not in self.device["profiles"]:
-            return None
+            return None, None
         return profile_id, self.device["profiles"][profile_id]
 
     def isProfileActive(self, profile_id) -> bool:
@@ -436,7 +438,7 @@ class SdrProfileController(SdrFormControllerWithModal):
         return self.moveProfile(self.profile_id, True)
 
     def moveProfile(self, id: str, moveDown: bool):
-        if id is None or id not in self.device["profiles"]:
+        if id is None:
             return self.send_response("profile not found", code=404)
         # Prevent multiple requests from messing things up
         with self.lock:
@@ -464,7 +466,7 @@ class NewProfileController(SdrProfileController):
         self.data_layer = PropertyLayer(name="")
         super().__init__(handler, request, options)
         # Clone profile, if given
-        if self.request.matches.lastindex >= 2:
+        if self.device is not None and self.request.matches.lastindex >= 2:
             profile_id = unquote(self.request.matches.group(2))
             if profile_id in self.device["profiles"]:
                 for k, v in self.device["profiles"][profile_id].items():
@@ -478,6 +480,8 @@ class NewProfileController(SdrProfileController):
         )
 
     def _get_profile(self):
+        if self.device is None:
+            return None, None
         return str(uuid4()), self.data_layer
 
     def isNewProfileActive(self) -> bool:

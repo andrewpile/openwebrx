@@ -114,11 +114,19 @@ class TextInput(Input):
         return TextConverter()
 
 
-class PasswordInput(TextInput):
+class PasswordInput(Input):
+    """Never sends the current password to the browser. Leaving the field empty keeps it."""
+
     def input_properties(self, value, errors):
-        props = super().input_properties(value, errors)
+        props = super().input_properties("", errors)
         props["type"] = "password"
+        props["autocomplete"] = "new-password"
+        if value:
+            props["placeholder"] = "Leave empty to keep the current one"
         return props
+
+    def parse(self, data):
+        return super().parse(data) if any(data.get(self.id, [])) else {}
 
 
 class NumberInput(Input):
