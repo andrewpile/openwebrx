@@ -1,4 +1,5 @@
 from owrx.bands import Bandplan
+from owrx.bookmarks import Bookmarks
 from owrx.config import Config
 from owrx.controllers.assets import GzipMixin
 from owrx.controllers.template import WebpageController
@@ -14,6 +15,14 @@ import os
 import re
 
 
+# Civil and military air traffic
+AIRBAND = ((118000000, 137000000), (225000000, 260000000))
+
+
+def isAir(recording: dict) -> bool:
+    return any(low <= recording["frequency"] <= high for low, high in AIRBAND)
+
+
 class RecordingsController(GzipMixin, WebpageController):
     PAGE = 200
     # Characters of the transcript to show in the list
@@ -23,10 +32,11 @@ class RecordingsController(GzipMixin, WebpageController):
         self.serve_template("recordings.html", **self.template_variables())
 
     # Newest recordings, or the ones from before the given time, and only those
-    # with the given words or call sign
+    # with the given words or call sign. Air traffic has a list of its own.
     def listAction(self):
+        air = self.request.query.get("section") == ["air"]
         library = VoiceLibrary.getSharedInstance()
-        recordings = library.list()
+        recordings = [self._addChannel(r) for r in library.list() if isAir(r) == air]
         if "q" in self.request.query:
             words = self.request.query["q"][0].lower().split()
             recordings = [r for r in recordings if self._contains(r, words)]
@@ -35,7 +45,7 @@ class RecordingsController(GzipMixin, WebpageController):
             before = int(self.request.query["before"][0])
             recordings = [r for r in recordings if r["started"] < before]
         content = {
-            "active": [self._addBand(r) for r in VoiceService.getActive()],
+            "active": [self._addBand(self._addChannel(r)) for r in VoiceService.getActive() if isAir(r) == air],
             "recordings": [self._addBand(self._shorten(r)) for r in recordings[:self.PAGE]],
             "more": len(recordings) > self.PAGE,
             "total": total,
@@ -48,6 +58,7 @@ class RecordingsController(GzipMixin, WebpageController):
         text = " ".join(
             [s["text"] for s in recording.get("transcript", [])]
             + [c["callsign"] for c in recording.get("callsigns", [])]
+            + [recording.get("channel", "")]
         ).lower()
         return all(w in text for w in words)
 
@@ -58,6 +69,13 @@ class RecordingsController(GzipMixin, WebpageController):
             text = " ".join(s["text"] for s in recording["transcript"])
             short["snippet"] = text[:self.SNIPPET]
         return short
+
+    # Who the frequency belongs to, going by the bookmarks
+    def _addChannel(self, recording: dict) -> dict:
+        if isAir(recording):
+            for b in Bookmarks.getSharedInstance().getBookmarks((recording["frequency"], recording["frequency"])):
+                return dict(recording, channel=b.getName(), users=b.getDescription())
+        return recording
 
     def _addBand(self, recording: dict) -> dict:
         band = Bandplan.getSharedInstance().findBand(recording["frequency"])

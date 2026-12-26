@@ -304,6 +304,8 @@ CommandMenu.homeItems = function() {
     var go = [
         this.link('Map', 'Stations and repeaters', 'map', 'M'),
         this.link('Recordings', 'Recent conversations', 'recordings', ''),
+        { group: 'Go to', name: 'Heard on the air bands', hint: 'Towers and aircraft', search: 'airband airplanes aviation recordings',
+          run: () => $('<a href="recordings#air" target="openwebrx-heard" rel="opener"></a>')[0].click() },
         { group: 'Go to', name: 'Heard map', hint: 'Where voices are from', search: 'recordings stations call signs',
           // Not in the tab of the recordings, as that may be playing one
           run: () => $('<a href="recordings#map" target="openwebrx-heard" rel="opener"></a>')[0].click() },

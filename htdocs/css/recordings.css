@@ -345,7 +345,7 @@ h2 {
     text-overflow: ellipsis;
 }
 
-.said.none {
+.said.none span {
     font-style: italic;
 }
 
@@ -1127,7 +1127,23 @@ h2 {
     }
 }
 
+/* The tabs need the room */
+@media (max-width: 480px) {
+    #summary {
+        display: none;
+    }
+}
+
 @media (max-width: 359px) {
+    header {
+        gap: 8px;
+    }
+
+    nav {
+        gap: 12px;
+        font-size: 14px;
+    }
+
     #back {
         display: none !important;
     }

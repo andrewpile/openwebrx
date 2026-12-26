@@ -22,6 +22,8 @@ Recordings.current = null;
 Recordings.failed = false;
 Recordings.transcribing = false;
 Recordings.query = '';
+// Which list to show, air traffic has its own
+Recordings.section = '';
 // Recording with its transcript open, and the transcripts read so far
 Recordings.open = null;
 // What to play one after another, if not what the list shows
@@ -124,10 +126,30 @@ Recordings.checkVersion = function() {
 };
 
 Recordings.markView = function() {
-    var view = { '#map': 'map', '#pictures': 'pictures' }[window.location.hash] || 'list';
+    var view = { '#air': 'air', '#map': 'map', '#pictures': 'pictures' }[window.location.hash] || 'list';
+    if (view === 'air') this.setSection('air');
+    if (view === 'list') this.setSection('');
     $('nav a').each(function() {
         $(this).attr('aria-current', this.id === 'view-' + view? 'page' : null);
     });
+};
+
+Recordings.setSection = function(section) {
+    if (section === this.section) return;
+    // What plays goes on with the list it is from
+    if (this.current && !this.queue) this.queue = this.shown();
+    this.section = section;
+    this.query = this.band = '';
+    this.open = null;
+    this.list = [];
+    this.active = [];
+    this.more = false;
+    this.total = 0;
+    $('#search').val('').attr('placeholder', section === 'air'? 'Words or airports' : 'Words or call signs');
+    this.render();
+    $('#message').text('Loading\u2026');
+    window.scrollTo(0, 0);
+    this.refresh();
 };
 
 Recordings.find = function(name) {
@@ -149,15 +171,16 @@ Recordings.search = function(query) {
 
 Recordings.url = function(before) {
     var params = new URLSearchParams();
+    if (this.section) params.set('section', this.section);
     if (before) params.set('before', before);
     if (this.query) params.set('q', this.query);
     return 'recordings.json?' + params;
 };
 
 Recordings.refresh = function() {
-    var query = this.query;
-    return this.fetch(this.url()).then((data) => {
-        if (query !== this.query) return;
+    var url = this.url();
+    return this.fetch(url).then((data) => {
+        if (url !== this.url()) return;
         this.transcribing = data.transcribing;
         var fresh = data.recordings;
         // Keep the older ones that were asked for. What is missing from the
@@ -176,9 +199,9 @@ Recordings.refresh = function() {
 };
 
 Recordings.loadOlder = function() {
-    var $more = $('#more').prop('disabled', true), query = this.query;
+    var $more = $('#more').prop('disabled', true), url = this.url();
     this.fetch(this.url(this.list[this.list.length - 1].started)).then((data) => {
-        if (query !== this.query) return;
+        if (url !== this.url()) return;
         this.list = this.list.concat(data.recordings);
         this.more = data.more;
         this.render();
@@ -221,13 +244,22 @@ Recordings.isTunable = function(freq) {
     return this.tunable.some((range) => freq >= range[0] && freq <= range[1]);
 };
 
+// What to choose from above the list: bands, or towers and such
+Recordings.group = function(r) {
+    return this.section === 'air'? r.channel || this.printFreq(r.frequency) : r.band;
+};
+
 Recordings.shown = function() {
-    return this.band? this.list.filter((r) => r.band === this.band) : this.list;
+    return this.band? this.list.filter((r) => this.group(r) === this.band) : this.list;
+};
+
+Recordings.printName = function(r) {
+    return r.channel || this.printFreq(r.frequency) + ' ' + r.modulation.toUpperCase();
 };
 
 Recordings.render = function() {
     // Bands, as long as there is a choice
-    var bands = [...new Set(this.list.map((r) => r.band))].filter((b) => b);
+    var bands = [...new Set(this.list.map((r) => this.group(r)))].filter((b) => b);
     if (this.band && !bands.includes(this.band)) this.band = '';
     this.update('#bands', bands.length < 2? [] : [''].concat(bands).map((band) =>
         $('<button type="button" role="radio"></button>').val(band).text(band || 'All')
@@ -238,7 +270,7 @@ Recordings.render = function() {
     this.update('#on-air ul', this.active.map((r) => $('<li></li>').toggleClass('talking', r.talking).append(
         $('<i aria-hidden="true"></i>'),
         this.renderFreq(r),
-        $('<span class="since"></span>').text((r.talking? 'Talking' : 'Quiet') + ', since ' + this.printTime(r.started)),
+        $('<span class="since"></span>').text((r.channel? r.channel + (r.talking? ', talking' : ', quiet') : r.talking? 'Talking,' : 'Quiet,') + ' since ' + this.printTime(r.started)),
         this.renderTune(r)
     )));
     $('#on-air').prop('hidden', !this.active.length);
@@ -260,7 +292,8 @@ Recordings.render = function() {
         this.total? this.total + (this.total === 1? ' conversation' : ' conversations') : '');
     $('#message').prop('hidden', shown.length > 0).text(this.query?
         'Nobody said that, or it was written down differently. Try a part of the word.' : this.active.length?
-        'A conversation shows up here once it is over.' :
+        'A conversation shows up here once it is over.' : this.section === 'air'?
+        'Nothing recorded yet. Air traffic gets recorded while the receiver is on one of the Air bands.' :
         'Nothing recorded yet. Conversations on the band that the receiver is on show up here once they are over.');
 };
 
@@ -314,14 +347,17 @@ Recordings.renderRecording = function(r) {
 
 // Who was heard, and the first words
 Recordings.renderSaid = function(r) {
+    var who = () => r.channel? $('<b></b>').text(r.channel) : null;
     if (r.snippet === undefined) {
-        return this.transcribing? $('<span class="said none">Not transcribed yet</span>') : null;
+        return this.transcribing || r.channel? $('<span class="said none"></span>').append(
+            who(), $('<span></span>').text(this.transcribing? 'Not transcribed yet' : '')
+        ) : null;
     }
-    if (!r.snippet) return $('<span class="said none">No clear English</span>');
+    if (!r.snippet) return $('<span class="said none"></span>').append(who(), '<span>No clear English</span>');
     if (this.open === r.name) {
-        return $('<button type="button" class="said" aria-expanded="true"><span>Hide transcript</span></button>');
+        return $('<button type="button" class="said" aria-expanded="true"></button>').append(who(), '<span>Hide transcript</span>');
     }
-    var calls = (r.callsigns || []).filter((c) => c.sure).map((c) => c.callsign);
+    var calls = r.channel? [r.channel] : (r.callsigns || []).filter((c) => c.sure).map((c) => c.callsign);
     return $('<button type="button" class="said"></button>')
         .attr('aria-expanded', 'false')
         .append(
@@ -333,6 +369,8 @@ Recordings.renderSaid = function(r) {
 Recordings.renderTranscript = function(r) {
     var data = this.transcripts[r.name];
     var $all = $('<div class="transcript"></div>');
+    // A name like "Kingston-Ulster +13" leaves out some
+    if (/ \+\d+$/.test(r.channel)) $all.append($('<p></p>').text('Shared by ' + r.users));
     if (!data) return $all.append(this.renderLines(r.name));
 
     var link = (c) => $('<a target="_blank" rel="noopener"></a>')
@@ -410,7 +448,7 @@ Recordings.toggle = function(r) {
         this.audio.src = 'recordings/' + r.name + '.mp3';
         this.audio.playbackRate = this.audio.defaultPlaybackRate;
         $('#player').prop('hidden', false);
-        $('#playing').text(this.printFreq(r.frequency) + ' ' + r.modulation.toUpperCase())
+        $('#playing').text(this.printName(r))
             .append($('<span></span>').text(', ' + this.printTime(r.started)));
         $('#player input').attr('max', r.duration);
         $('body').addClass('has-player');
@@ -465,7 +503,7 @@ Recordings.stateChanged = function() {
 Recordings.describe = function(r) {
     if (!('mediaSession' in navigator)) return;
     navigator.mediaSession.metadata = new MediaMetadata({
-        title: this.printFreq(r.frequency) + ' MHz ' + r.modulation.toUpperCase(),
+        title: this.printName(r),
         artist: this.printDay(r.started) + ', ' + this.printTime(r.started),
         album: r.band
     });
