@@ -1,0 +1,267 @@
+//
+// Map on the recordings page: where the stations are that were heard
+//
+
+function StationMap() {}
+
+StationMap.stations = [];
+StationMap.receiver = null;
+StationMap.lookup = '';
+StationMap.selected = null;
+// Also show call signs that may be mistakes
+StationMap.doubtful = false;
+StationMap.markers = {};
+// Recordings of the selected station, by name
+StationMap.recordings = null;
+
+StationMap.init = function() {
+    var me = this;
+    $('#stations').on('click', '.station > button', function() {
+        var callsign = $(this).parent().data('callsign');
+        me.select(me.selected === callsign? null : callsign, false);
+    }).on('click', '.heard button', function() {
+        me.play(this.value);
+    });
+    $('#doubtful').on('click', function() {
+        me.doubtful = !me.doubtful;
+        me.render();
+        me.fit();
+    });
+    window.addEventListener('hashchange', () => this.show());
+    setInterval(() => { if (this.isShown() && !document.hidden) this.refresh(); }, 60000);
+    this.show();
+};
+
+StationMap.isShown = function() {
+    return window.location.hash === '#map';
+};
+
+StationMap.show = function() {
+    var on = this.isShown();
+    $('body').toggleClass('map-view', on);
+    $('#view-list').attr('aria-current', on? null : 'page');
+    $('#view-map').attr('aria-current', on? 'page' : null);
+    if (!on) return;
+    window.scrollTo(0, 0);
+    this.load().then(() => this.refresh()).then(() => {
+        if (!this.map) return;
+        this.map.invalidateSize();
+        if (!this.fitted) this.fit();
+    });
+};
+
+StationMap.refresh = function() {
+    return Recordings.fetch('stations.json').then((data) => {
+        this.stations = data.stations;
+        this.receiver = data.receiver;
+        this.lookup = data.lookup;
+        this.render();
+    }).catch(() => {
+        if (!this.stations.length) $('#stations-message').text('Can not reach the receiver.').prop('hidden', false);
+    });
+};
+
+// Leaflet, and the outlines of land and borders. All from the receiver, so it
+// works without the internet, and nobody else learns where one looks.
+StationMap.load = function() {
+    if (this.loading) return this.loading;
+    var script = new Promise((resolve, reject) => {
+        document.head.append(Object.assign(document.createElement('script'), {
+            src: 'static/lib/leaflet.min.js', onload: resolve, onerror: reject
+        }));
+    });
+    this.loading = Promise.all([Recordings.fetch('static/gfx/world.json'), script])
+        .then(([world]) => this.create(world))
+        .catch(() => {
+            this.loading = null;
+            $('#map').text('Can not load the map.');
+        });
+    return this.loading;
+};
+
+StationMap.create = function(world) {
+    $('#map').empty();
+    this.map = L.map('map', { zoomControl: false, zoomSnap: 0.5, minZoom: 1, maxZoom: 9 }).setView([40, -95], 3);
+    L.control.zoom({ position: 'bottomleft' }).addTo(this.map);
+    this.map.attributionControl.setPrefix(false)
+        .addAttribution('Natural Earth, <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a>');
+    L.geoJSON(world, { interactive: false, style: (f) => ({ className: f.properties.kind }) }).addTo(this.map);
+    this.layer = L.layerGroup().addTo(this.map);
+    this.map.on('click', () => this.select(null, false));
+    // The player takes some of its room
+    new ResizeObserver(() => {
+        this.map.invalidateSize();
+        this.reveal();
+    }).observe($('#map')[0]);
+};
+
+StationMap.shown = function() {
+    return this.stations.filter((s) => s.sure || this.doubtful);
+};
+
+StationMap.find = function(callsign) {
+    return this.stations.find((s) => s.callsign === callsign);
+};
+
+StationMap.isLocated = function(s) {
+    return typeof s.lat === 'number';
+};
+
+StationMap.printDistance = function(s) {
+    if (!this.isLocated(s) || !this.receiver) return '';
+    var km = Utils.distanceKm(s, this.receiver);
+    var miles = /-(US|GB|LR|MM)\b/.test(navigator.language);
+    return (s.exact? '' : 'about ') + Math.round(miles? km / 1.609344 : km).toLocaleString() + (miles? ' mi' : ' km');
+};
+
+//
+// List
+//
+
+StationMap.render = function() {
+    var shown = this.shown(), rest = this.stations.length - this.stations.filter((s) => s.sure).length;
+    if (this.selected && !shown.some((s) => s.callsign === this.selected)) this.selected = null;
+
+    Recordings.update('#stations ul', shown.map((s) => this.renderStation(s)));
+    $('#stations-count').text(shown.length + (shown.length === 1? ' station' : ' stations'));
+    $('#doubtful').prop('hidden', !rest).attr('aria-pressed', this.doubtful)
+        .text(this.doubtful? 'Hide doubtful' : 'Show ' + rest + ' doubtful');
+    $('#stations-message').prop('hidden', shown.length > 0)
+        .text('Nobody yet. Stations show up here once their call sign is heard in a recording.');
+    this.draw();
+};
+
+StationMap.renderStation = function(s) {
+    var open = s.callsign === this.selected;
+    var $station = $('<li class="station"></li>').attr('data-callsign', s.callsign).toggleClass('unsure', !s.sure)
+        .toggleClass('open', open).append($('<button type="button"></button>').attr('aria-expanded', open).append(
+            $('<span class="who"></span>').append(
+                $('<b></b>').text(s.callsign),
+                s.heard.length > 1? $('<small></small>').text(s.heard.length + '\u00d7') : null,
+                s.sure? null : $('<small>maybe</small>')
+            ),
+            $('<span class="place"></span>').text(s.place || 'Unknown place'),
+            $('<span class="distance"></span>').text(this.printDistance(s)),
+            $('<span class="last"></span>').text(this.printWhen(s.heard[0].started))
+        ));
+    return open? $station.append(this.renderHeard(s)) : $station;
+};
+
+StationMap.printWhen = function(time) {
+    var day = Recordings.printDay(time);
+    if (day !== 'Today' && day !== 'Yesterday') {
+        day = new Date(time * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' });
+    }
+    return day + ', ' + Recordings.printTime(time);
+};
+
+// When and where a station was heard, to listen to again
+StationMap.renderHeard = function(s) {
+    var current = Recordings.current && Recordings.current.name, playing = !Recordings.audio.paused;
+    return $('<div class="heard"></div>').append(
+        s.heard.slice(0, 20).map((h) => {
+            var here = h.name === current;
+            return $('<button type="button"></button>').val(h.name).prop('disabled', !h.recorded)
+                .toggleClass('current', here).append(
+                    $('<span class="icon"></span>').html(h.recorded? Recordings.icons[here && playing? 'pause' : 'play'] : ''),
+                    $('<span></span>').text(this.printWhen(h.started)),
+                    $('<span class="freq"></span>').append(
+                        $('<b></b>').text(Recordings.printFreq(h.frequency)),
+                        $('<small></small>').text(h.recorded? h.modulation.toUpperCase() : 'Deleted')
+                    )
+                );
+        }),
+        $('<p></p>').text(!this.isLocated(s)? 'Not on the map, as the place is not known.' : s.exact?
+            'Placed by the ZIP code of the license. They may be somewhere else.' :
+            'Only the country is known, so this is just the middle of it.'
+        ).append(' ', $('<a target="_blank" rel="noopener">Look up</a>').attr('href', this.lookup.replace('{}', s.callsign)))
+    );
+};
+
+StationMap.play = function(name) {
+    var callsign = this.selected;
+    var go = () => {
+        var r = this.recordings && this.recordings[name];
+        if (!r) return;
+        // Go on with this station, not with the whole list
+        Recordings.queue = this.find(callsign).heard.map((h) => this.recordings[h.name]).filter((x) => x);
+        Recordings.toggle(r);
+    };
+    if (this.recordings && this.recordings[name]) return go();
+    Recordings.fetch('recordings.json?' + new URLSearchParams({ q: callsign })).then((data) => {
+        this.recordings = Object.fromEntries(data.recordings.map((r) => [r.name, r]));
+        if (this.selected === callsign) go();
+    }).catch(() => {});
+};
+
+//
+// Map
+//
+
+StationMap.draw = function() {
+    if (!this.map) return;
+    this.layer.clearLayers();
+    this.markers = {};
+    var home = this.receiver && [this.receiver.lat, this.receiver.lon];
+    var selected = this.selected && this.find(this.selected);
+    if (home && selected && this.isLocated(selected)) {
+        L.polyline([home, [selected.lat, selected.lon]], { className: 'path', interactive: false }).addTo(this.layer);
+    }
+    if (home) {
+        L.circleMarker(home, { radius: 5, className: 'home' }).bindTooltip('Your receiver').addTo(this.layer);
+    }
+    // Last heard on top, and the selected one above all
+    this.shown().filter((s) => this.isLocated(s)).reverse()
+        .sort((a, b) => (a === selected) - (b === selected))
+        .forEach((s) => {
+            var on = s === selected;
+            // Easier to hit than what is visible
+            var hit = L.circleMarker([s.lat, s.lon], { radius: 18, className: 'hit' });
+            var dot = L.circleMarker([s.lat, s.lon], {
+                radius: Math.min(11, 5 + s.heard.length) + (on? 3 : 0), interactive: false,
+                className: 'dot' + (s.sure? '' : ' unsure') + (s.exact? '' : ' rough') + (on? ' on' : '')
+            });
+            hit.bindTooltip(s.callsign, { permanent: on, direction: 'top', offset: [0, -10] });
+            hit.on('click', (e) => {
+                L.DomEvent.stopPropagation(e);
+                this.select(s.callsign, true);
+            });
+            dot.addTo(this.layer);
+            hit.addTo(this.layer);
+            this.markers[s.callsign] = hit;
+        });
+};
+
+// Show everyone but the few that are furthest away. A single one on the other
+// side of the world would make the rest too small to tell apart.
+StationMap.fit = function() {
+    if (!this.map || !this.receiver) return;
+    var stations = this.shown().filter((s) => this.isLocated(s));
+    stations.sort((a, b) => Utils.distanceKm(a, this.receiver) - Utils.distanceKm(b, this.receiver));
+    var points = stations.slice(0, Math.ceil(stations.length * 0.95)).map((s) => [s.lat, s.lon]);
+    points.push([this.receiver.lat, this.receiver.lon]);
+    this.fitted = true;
+    this.map.fitBounds(points, { padding: [32, 32], maxZoom: 7 });
+};
+
+// Bring the selected station into view in the list
+StationMap.reveal = function() {
+    var $station = $('.station.open');
+    if ($station.length) $station[0].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+};
+
+// Chosen in the list, it comes into view on the map too
+StationMap.select = function(callsign, fromMap) {
+    if (this.selected === callsign) return;
+    this.selected = callsign;
+    this.recordings = null;
+    this.render();
+    if (!callsign) return;
+    this.reveal();
+    if (!fromMap && this.markers[callsign]) {
+        var points = L.latLngBounds([this.markers[callsign].getLatLng(), [this.receiver.lat, this.receiver.lon]]);
+        if (!this.map.getBounds().contains(points)) this.map.fitBounds(points, { padding: [40, 40], maxZoom: 7 });
+    }
+};
+
+$(function() { StationMap.init(); });

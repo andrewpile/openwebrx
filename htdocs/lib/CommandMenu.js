@@ -304,6 +304,8 @@ CommandMenu.homeItems = function() {
     var go = [
         this.link('Map', 'Stations and repeaters', 'map', 'M'),
         this.link('Recordings', 'Recent conversations', 'recordings', ''),
+        { group: 'Go to', name: 'Heard map', hint: 'Where voices are from', search: 'recordings stations call signs',
+          run: () => window.open('recordings#map', 'openwebrx-recordings') },
         this.link('Files', 'Saved pictures', 'files', 'F'),
         this.link('Settings', 'Receiver setup', 'settings', ''),
         this.link('Documentation', 'OpenWebRX+ guide', 'help', 'H')

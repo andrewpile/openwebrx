@@ -9,6 +9,7 @@ from owrx.config import Config
 from owrx.voice import licenses
 from owrx.voice.callsigns import findCallsigns
 from owrx.voice.library import VoiceLibrary
+from owrx.voice.stations import Stations
 
 import json
 import subprocess
@@ -47,6 +48,12 @@ class Transcriber(threading.Thread):
         self.stopped.set()
 
     def run(self) -> None:
+        try:
+            for r in self.library.list():
+                if "callsigns" in r:
+                    Stations.getSharedInstance().add(r)
+        except Exception:
+            logger.exception("Error noting down stations")
         wait = 0
         while not self.stopped.wait(wait):
             wait = self.INTERVAL
@@ -86,7 +93,9 @@ class Transcriber(threading.Thread):
         if self.licenses.getAge() is not None:
             # Call signs may go on after a pause
             text = " ".join(s["text"] for s in transcript)
-            self.library.update(name, {"callsigns": findCallsigns(text, self.licenses)})
+            callsigns = findCallsigns(text, self.licenses)
+            Stations.getSharedInstance().add(dict(recording, callsigns=callsigns))
+            self.library.update(name, {"callsigns": callsigns})
 
     def _transcribe(self, name: str, url: str) -> list:
         try:

@@ -24,6 +24,8 @@ Recordings.transcribing = false;
 Recordings.query = '';
 // Recording with its transcript open, and the transcripts read so far
 Recordings.open = null;
+// What to play one after another, if not what the list shows
+Recordings.queue = null;
 Recordings.transcripts = {};
 
 Recordings.icons = {
@@ -37,6 +39,7 @@ Recordings.init = function() {
 
     $('#recordings').on('click', '.recording .play', function() {
         var r = me.find($(this).closest('.recording').data('name'));
+        me.queue = null;
         if (r) me.toggle(r);
     });
     $('#recordings').on('click', '.said', function() {
@@ -45,6 +48,7 @@ Recordings.init = function() {
     });
     $('#recordings').on('click', '.transcript button', function() {
         var r = me.find($(this).closest('.recording').data('name'));
+        me.queue = null;
         if (r) me.playFrom(r, parseFloat(this.value));
     });
     $('#search').on('input', function() {
@@ -358,6 +362,7 @@ Recordings.markCurrent = function() {
         $(this).find('.icon').html(Recordings.icons[on && playing? 'pause' : 'play']);
         $(this).find('.play').attr('aria-current', on? 'true' : null);
     });
+    if (StationMap.isShown()) StationMap.render();
 };
 
 //
@@ -401,7 +406,7 @@ Recordings.start = function() {
 
 // Go down the list, the way it is shown
 Recordings.playNext = function() {
-    var shown = this.shown();
+    var shown = this.queue || this.shown();
     // A search may have taken the current one off the list
     var next = shown[shown.findIndex((r) => r.name === this.current.name) + 1];
     if (next) this.toggle(next);

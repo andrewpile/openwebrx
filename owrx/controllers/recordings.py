@@ -5,6 +5,7 @@ from owrx.controllers.template import WebpageController
 from owrx.sdr import SdrService
 from owrx.voice import Listener, VoiceService
 from owrx.voice.library import VoiceLibrary
+from owrx.voice.stations import Stations
 
 import json
 import os
@@ -69,6 +70,22 @@ class RecordingsController(GzipMixin, WebpageController):
                 half = props["samp_rate"] * Listener.USABLE / 2
                 ranges.append([props["center_freq"] - half, props["center_freq"] + half])
         return ranges
+
+
+class StationsController(GzipMixin, WebpageController):
+    def indexAction(self):
+        library = VoiceLibrary.getSharedInstance()
+        stations = Stations.getSharedInstance().list()
+        for station in stations:
+            for h in station["heard"]:
+                h["recorded"] = library.get(h["name"]) is not None
+        config = Config.get()
+        content = {
+            "stations": stations,
+            "receiver": {k: config["receiver_gps"][k] for k in ("lat", "lon")},
+            "lookup": config["callsign_url"],
+        }
+        self.send_response(json.dumps(content), content_type="application/json", headers={"Cache-Control": "no-store"})
 
 
 class TranscriptController(WebpageController):

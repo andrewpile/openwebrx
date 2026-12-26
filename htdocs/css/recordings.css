@@ -77,7 +77,7 @@ ul {
     list-style: none;
 }
 
-svg {
+svg:not(.leaflet-zoom-animated) {
     display: block;
     width: 22px;
     height: 22px;
@@ -119,14 +119,46 @@ header {
     color: var(--text);
 }
 
+/* The view that is chosen says it already */
 h1 {
-    flex: 1;
+    position: absolute;
+    width: 1px;
+    height: 1px;
     margin: 0;
-    font-size: 16px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+nav {
+    display: flex;
+    flex: 1;
+    gap: 20px;
+}
+
+nav a {
+    display: grid;
+    place-items: center;
+    height: 52px;
+    border-bottom: 3px solid transparent;
+    border-top: 3px solid transparent;
+    color: var(--muted);
+    text-decoration: none;
+}
+
+nav a:hover {
+    color: var(--text);
+}
+
+nav a[aria-current] {
+    border-bottom-color: var(--accent);
+    color: var(--text);
     font-weight: 500;
 }
 
 #summary {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--muted);
     font-size: 14px;
@@ -457,6 +489,296 @@ h2 {
 }
 
 /*
+ * Map of the stations, see lib/StationMap.js
+ */
+
+#stations,
+.map-view main,
+.map-view #summary {
+    display: none;
+}
+
+.map-view header {
+    padding-inline: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+}
+
+.map-view #stations {
+    --bottom: 0px;
+    position: fixed;
+    inset: calc(53px + env(safe-area-inset-top)) 0 var(--bottom);
+    display: grid;
+    grid-template-columns: 380px minmax(0, 1fr);
+}
+
+.map-view.has-player #stations {
+    --bottom: calc(121px + env(safe-area-inset-bottom));
+}
+
+#stations .list {
+    grid-area: 1 / 1;
+    border-right: 1px solid var(--line);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+#stations .bar {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 48px;
+    padding-left: 16px;
+    background: var(--ground);
+    color: var(--muted);
+    font-size: 14px;
+}
+
+#doubtful {
+    height: 48px;
+    padding: 0 16px;
+    color: var(--accent);
+}
+
+.station {
+    border-top: 1px solid var(--fill);
+    scroll-margin-top: 48px;
+}
+
+.station > button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    width: 100%;
+    min-height: 64px;
+    padding: 10px 16px;
+    align-content: center;
+    font-size: 14px;
+    text-align: left;
+}
+
+.who b {
+    color: var(--accent);
+    font-size: 18px;
+}
+
+.unsure .who b {
+    color: var(--text);
+}
+
+.who small {
+    margin-left: 8px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.station .distance {
+    grid-area: 1 / 2;
+    align-self: center;
+    text-align: right;
+}
+
+.station .place {
+    grid-area: 2 / 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.station .last {
+    grid-area: 2 / 2;
+    text-align: right;
+    color: var(--muted);
+}
+
+.station.open {
+    background: var(--fill);
+}
+
+.heard {
+    padding: 0 16px 14px;
+    font-size: 14px;
+}
+
+.heard button {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
+    text-align: left;
+}
+
+.heard button:disabled {
+    color: var(--muted);
+    cursor: default;
+}
+
+.heard .icon {
+    color: var(--accent);
+}
+
+.heard .icon svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+    stroke-width: 1;
+}
+
+.heard .freq b {
+    font-size: 15px;
+}
+
+.heard .current {
+    color: var(--accent);
+}
+
+.heard p, #stations-message {
+    margin: 6px 0 0;
+    color: var(--muted);
+}
+
+.heard a {
+    color: var(--accent);
+}
+
+#stations-message {
+    padding: 8px 16px;
+    font-size: 15px;
+}
+
+#map {
+    grid-area: 1 / 2;
+    min-width: 0;
+    background: var(--ground);
+    color: var(--muted);
+    font: inherit;
+}
+
+#map:not(.leaflet-container) {
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    text-align: center;
+}
+
+.leaflet-container path {
+    outline: none;
+}
+
+.leaflet-container .land {
+    fill: var(--fill);
+    fill-opacity: 1;
+    stroke: none;
+}
+
+.leaflet-container .lake {
+    fill: var(--ground);
+    fill-opacity: 1;
+    stroke: none;
+}
+
+.leaflet-container .state,
+.leaflet-container .country {
+    fill: none;
+    stroke: var(--line);
+    stroke-opacity: 1;
+    stroke-width: 1;
+}
+
+.leaflet-container .country {
+    stroke-width: 2;
+}
+
+.leaflet-container .dot {
+    fill: var(--accent);
+    fill-opacity: .75;
+    stroke: var(--ground);
+    stroke-opacity: 1;
+    stroke-width: 1.5;
+}
+
+.leaflet-container .dot.unsure,
+.leaflet-container .dot.rough {
+    fill-opacity: .15;
+    stroke: var(--accent);
+}
+
+.leaflet-container .dot.rough {
+    stroke-dasharray: 3 3;
+}
+
+.leaflet-container .dot.on {
+    fill: var(--text);
+    fill-opacity: 1;
+}
+
+.leaflet-container .hit {
+    fill-opacity: 0;
+    stroke: none;
+}
+
+.leaflet-container .home {
+    fill: var(--ground);
+    fill-opacity: 1;
+    stroke: var(--warn);
+    stroke-opacity: 1;
+    stroke-width: 2.5;
+}
+
+.leaflet-container .path {
+    stroke: var(--text);
+    stroke-dasharray: 2 6;
+    stroke-opacity: .8;
+    stroke-width: 1.5;
+}
+
+.leaflet-container .leaflet-tooltip {
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 0;
+    background: var(--text);
+    box-shadow: none;
+    color: var(--ground);
+    font: 500 14px/18px 'IBM Plex Mono', monospace;
+}
+
+.leaflet-container .leaflet-tooltip::before {
+    display: none;
+}
+
+.leaflet-container .leaflet-control-zoom {
+    margin: 12px;
+    border: 1px solid var(--line);
+    border-radius: 0;
+}
+
+.leaflet-container .leaflet-control-zoom a {
+    width: 44px;
+    height: 44px;
+    border-color: var(--line);
+    border-radius: 0;
+    background: var(--ground);
+    color: var(--text);
+    font: 22px/42px 'IBM Plex Mono', monospace;
+}
+
+.leaflet-container .leaflet-control-zoom a.leaflet-disabled {
+    color: var(--line);
+}
+
+.leaflet-container .leaflet-control-attribution {
+    background: var(--ground);
+    color: var(--muted);
+    font: 11px/16px 'IBM Plex Mono', monospace;
+}
+
+.leaflet-container .leaflet-control-attribution a {
+    color: var(--muted);
+}
+
+/*
  * Player
  */
 
@@ -567,6 +889,30 @@ h2 {
     font-size: 14px;
 }
 
+/* Map above the list, where there is no room beside it */
+@media (max-width: 800px) and (orientation: portrait) {
+    .map-view #stations {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: 46% minmax(0, 1fr);
+    }
+
+    #map {
+        grid-area: 1 / 1;
+        border-bottom: 1px solid var(--line);
+    }
+
+    #stations .list {
+        grid-area: 2 / 1;
+        border-right: 0;
+    }
+}
+
+@media (max-width: 900px) and (orientation: landscape) {
+    .map-view #stations {
+        grid-template-columns: 320px minmax(0, 1fr);
+    }
+}
+
 /*
  * Phones
  */
@@ -646,6 +992,10 @@ h2 {
 
 /* Phones on their side have no height to spare */
 @media (max-height: 480px) and (min-width: 641px) {
+    .map-view.has-player #stations {
+        --bottom: calc(65px + env(safe-area-inset-bottom));
+    }
+
     #player {
         display: flex;
         flex-direction: row-reverse;

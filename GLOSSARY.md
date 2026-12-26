@@ -47,3 +47,7 @@ _Avoid_: Captions, log
 **Call sign**:
 The name of a licensed station. It is sure if it was heard twice, or was spelled clearly and is rare enough not to match by chance.
 _Avoid_: Callsign, handle
+
+**Station**:
+Someone with a call sign who was heard, and where their license says they are. They may be somewhere else.
+_Avoid_: Contact, which is a conversation between two stations
