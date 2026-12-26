@@ -169,8 +169,8 @@ class OpenWebRxReceiverClient(OpenWebRxClient, SdrSourceEventClient):
         # Get initial robot score based on the number of recent connections
         self.lastProfileChange = time.time()
         self.robotAlert = ClientRegistry.getSharedInstance().robotScore(self)
-        # Ban the suspected robot
-        if self.robotAlert >= 30 and self.stack["bot_ban_enabled"]:
+        # Ban the suspected robot (self.stack does not exist yet)
+        if self.robotAlert >= 30 and Config.get()["bot_ban_enabled"]:
             ClientRegistry.getSharedInstance().banClient(self, 60 * 12)
 
         try:
