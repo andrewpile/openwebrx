@@ -1,3 +1,7 @@
+function escapeText(text) {
+    return $('<div>').text(text ?? '').html();
+}
+
 function Editor(table) {
     this.table = table;
 }
@@ -51,7 +55,7 @@ Editor.prototype.getValue = function() {
 };
 
 Editor.prototype.getHtml = function() {
-    return this.getValue();
+    return escapeText(this.getValue());
 };
 
 function NameEditor(table) {
@@ -409,10 +413,9 @@ $.fn.bookmarktable = function() {
                     var row = $(
                         '<tr>' +
                             '<td><input class="form-check-input select" type="checkbox">&nbsp;</td>' +
-                            '<td>' + b.name + '</td>' +
+                            '<td>' + escapeText(b.name) + '</td>' +
                             '<td class="frequency">' + renderFrequency(b.frequency) + '</td>' +
-                            '<td>' + renderModulation(b.modulation, modes) + '</td>' +
-//                            '<td>' + renderModulation(b.underlying, modes) + '</td>' +
+                            '<td>' + escapeText(renderModulation(b.modulation, modes)) + '</td>' +
                         '</tr>'
                     );
                     row.data('bookmark', b);

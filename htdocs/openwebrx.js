@@ -1042,7 +1042,7 @@ function on_ws_recv(evt) {
                     case "profiles":
                         var listbox = $("#openwebrx-sdr-profiles-listbox");
                         listbox.html(json['value'].map(function (profile) {
-                            return '<option value="' + profile['id'] + '">' + profile['name'] + "</option>";
+                            return Utils.html`<option value="${profile['id']}">${profile['name']}</option>`;
                         }).join(""));
                         $('#openwebrx-sdr-profiles-listbox').val(currentprofile.toString());
                         CommandMenu.updateBand();
@@ -1239,7 +1239,7 @@ function divlog(what, is_error) {
         what = Utils.html`<span class="webrx-error">${what}</span>`;
         Output.notify('messages'); //show panel if any error is present
     }
-    $('#openwebrx-messages').append(String(Utils.html`<div>${what}</div>`)).scrollTop(1e9);
+    Utils.appendLine('#openwebrx-messages', Utils.html`<div>${what}</div>`);
 }
 
 var volumeBeforeMute = 100.0;

@@ -339,12 +339,9 @@ FeatureMarker.prototype.getInfoHTML = function(name, receiverMarker = null) {
         }
     }
 
-    var moreDetails = this.detailsData;
-    if (typeof moreDetails === 'object') {
-        Object.keys(moreDetails).sort().forEach(function (k, i) {
-            detailsString += Utils.makeListItem(k.charAt(0).toUpperCase() + k.slice(1), moreDetails[k]);
-        });
-    }
+    Object.entries(this.details || {}).sort().forEach(([k, v]) => {
+        detailsString += Utils.makeListItem(k.charAt(0).toUpperCase() + k.slice(1), v);
+    });
 
     if (this.schedule) {
         var odd = false;

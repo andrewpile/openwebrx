@@ -63,6 +63,13 @@ Utils.html = function(strings, ...values) {
     return new Html(strings.reduce((out, s, i) => out + Utils.htmlEscape(values[i - 1]) + s));
 };
 
+// Add a line to a log and scroll to it, dropping the oldest lines of a long log
+Utils.appendLine = function(log, line) {
+    var $log = $(log).append(String(line));
+    $log.children().slice(0, -1000).remove();
+    $log.scrollTop(1e9);
+};
+
 // Return given URL if it leads to a web page or an image, or an empty string.
 Utils.webUrl = function(url) {
     try {
