@@ -5,6 +5,7 @@ from owrx.controllers.clients import ClientController
 from owrx.controllers.services import ServiceController
 from owrx.breadcrumb import Breadcrumb, BreadcrumbItem, BreadcrumbMixin
 from owrx.websocket import WebSocketConnection
+from owrx.markup import Markup, join, render
 from abc import ABCMeta, abstractmethod
 from urllib.parse import parse_qs
 
@@ -56,24 +57,24 @@ class SettingsFormController(AuthorizationMixin, BreadcrumbMixin, WebpageControl
         return res
 
     def render_sections(self):
-        sections = "".join(section.render(self.buildRenderData(), self.getErrors()) for section in self.getSections())
+        sections = join(section.render(self.buildRenderData(), self.getErrors()) for section in self.getSections())
         buttons = self.render_buttons()
-        return """
+        return render("""
             <form class="settings-body" method="POST">
                 {sections}
                 <div class="buttons container">
                     {buttons}
                 </div>
             </form>
-        """.format(
+        """,
             sections=sections,
             buttons=buttons,
         )
 
     def render_buttons(self):
-        return """
+        return Markup("""
             <button type="submit" class="btn btn-primary">Apply and save</button>
-        """
+        """)
 
     def indexAction(self):
         self.serve_template("settings/general.html", **self.template_variables())
@@ -152,7 +153,7 @@ class SettingsFormController(AuthorizationMixin, BreadcrumbMixin, WebpageControl
         if self.globalError is None:
             return ""
 
-        return """
+        return render("""
             <div class="card text-white bg-danger">
                 <div class="card-header">Error</div>
                 <div class="card-body">
@@ -160,7 +161,7 @@ class SettingsFormController(AuthorizationMixin, BreadcrumbMixin, WebpageControl
                     <div>{error}</div>
                 </div>
             </div>
-        """.format(
+        """,
             error=self.globalError
         )
 

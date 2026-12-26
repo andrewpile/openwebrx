@@ -1,7 +1,8 @@
-from owrx.form.input import Input, CheckboxInput, DropdownInput, DropdownEnum, TextInput
+from owrx.form.input import Input, CheckboxInput, DropdownInput, DescribedEnum, TextInput
 from owrx.form.input.converter import OptionalConverter
 from owrx.form.input.validator import RequiredValidator
 from owrx.soapy import SoapySettings
+from owrx.markup import Markup, join, render
 
 
 class GainInput(Input):
@@ -16,7 +17,7 @@ class GainInput(Input):
         except (ValueError, TypeError):
             display_value = "0.0"
 
-        return """
+        return render("""
             <select class="{classes}" id="{id}-select" name="{id}-select" {disabled}>
                 {options}
             </select>
@@ -25,22 +26,22 @@ class GainInput(Input):
                 placeholder="Manual device gain" step="any" {disabled}>
             </div>
             {stageoption}
-        """.format(
+        """,
             id=self.id,
             classes=self.input_classes(errors),
             value=display_value,
             options=self.render_options(value),
             stageoption="" if self.gain_stages is None else self.render_stage_option(value, errors),
-            disabled="disabled" if self.disabled else "",
+            disabled=self.disabledAttribute,
         )
 
     def render_input_group(self, value, errors):
-        return """
+        return render("""
             <div id="{id}">
                 {input}
                 {errors}
             </div>
-        """.format(
+        """,
             id=self.id, input=self.render_input(value, errors), errors=self.render_errors(errors)
         )
 
@@ -54,10 +55,10 @@ class GainInput(Input):
 
         mode = self.getMode(value)
 
-        return "".join(
-            """
+        return join(
+            render("""
                 <option value="{value}" {selected}>{text}</option>
-            """.format(
+            """,
                 value=v[0], text=v[1], selected="selected" if mode == v[0] else ""
             )
             for v in options
@@ -84,24 +85,24 @@ class GainInput(Input):
         except (AttributeError, ValueError):
             value_dict = {}
 
-        return """
+        return render("""
             <div class="option stages container container-fluid" style="display: none;">
                 {inputs}
             </div>
-        """.format(
-            inputs="".join(
-                """
+        """,
+            inputs=join(
+                render("""
                     <div class="row">
                         <label class="col-form-label col-form-label-sm col-3">{stage}</label>
                         <input type="number" id="{id}-{stage}" name="{id}-{stage}" value="{value}"
                         class="col-9 {classes}" placeholder="{stage}" step="any" {disabled}>
                     </div>
-                """.format(
+                """,
                     id=self.id,
                     stage=stage,
                     value=value_dict[stage] if stage in value_dict else "",
                     classes=self.input_classes(errors),
-                    disabled="disabled" if self.disabled else "",
+                    disabled=self.disabledAttribute,
                 )
                 for stage in self.gain_stages
             )
@@ -142,20 +143,10 @@ class BiasTeeInput(CheckboxInput):
         super().__init__("bias_tee", "Enable Bias-Tee power supply")
 
 
-class DirectSamplingOptions(DropdownEnum):
+class DirectSamplingOptions(DescribedEnum):
     DIRECT_SAMPLING_OFF = (0, "Off")
     DIRECT_SAMPLING_I = (1, "Direct Sampling (I branch)")
     DIRECT_SAMPLING_Q = (2, "Direct Sampling (Q branch)")
-
-    def __new__(cls, *args, **kwargs):
-        value, description = args
-        obj = object.__new__(cls)
-        obj._value_ = value
-        obj.description = description
-        return obj
-
-    def __str__(self):
-        return self.description
 
 
 class DirectSamplingInput(DropdownInput):
@@ -193,10 +184,10 @@ class SchedulerInput(Input):
         if value and "schedule" in value and config_key in value["schedule"]:
             stage_value = value["schedule"][config_key]
 
-        options = "".join(
-            """
+        options = join(
+            render("""
                 <option value="{id}" {selected}>{name}</option>
-            """.format(
+            """,
                 id=p_id,
                 name=p["name"],
                 selected="selected" if stage_value == p_id else "",
@@ -206,56 +197,56 @@ class SchedulerInput(Input):
 
         if allow_empty:
             # prepend a special "off" option to allow a schedule slot to go unused (daylight scheduler)
-            options = """<option value="None" {selected}>Off</option>""".format(
+            options = render("""<option value="None" {selected}>Off</option>""",
                 selected="selected" if value is None else ""
             ) + options
 
-        return """
+        return render("""
             <select class="{extra_classes} {classes}" id="{id}" name="{id}" {disabled}>
                 {options}
             </select> 
-        """.format(
+        """,
             id="{}-{}".format(self.id, stage),
             classes=self.input_classes(errors),
             extra_classes=extra_classes,
-            disabled="disabled" if self.disabled else "",
+            disabled=self.disabledAttribute,
             options=options,
         )
 
     def render_static_entires(self, value, errors):
         def render_time_inputs(v):
             values = ["{}:{}".format(x[0:2], x[2:4]) for x in [v[0:4], v[5:9]]]
-            return '<div class="p-1">-</div>'.join(
-                """
+            return join((
+                render("""
                     <input type="time" class="{classes}" id="{id}" name="{id}" {disabled} value="{value}">
-                """.format(
+                """,
                     id="{}-{}-{}".format(self.id, "time", "start" if i == 0 else "end"),
                     classes=self.input_classes(errors),
-                    disabled="disabled" if self.disabled else "",
+                    disabled=self.disabledAttribute,
                     value=v,
                 )
                 for i, v in enumerate(values)
-            )
+            ), Markup('<div class="p-1">-</div>'))
 
         schedule = {"0000-0000": ""}
         if value is not None and value and "schedule" in value and "type" in value and value["type"] == "static":
             schedule = value["schedule"]
 
-        rows = "".join(
-            """
+        rows = join(
+            render("""
                 <div class="row scheduler-static-time-inputs">
                     {time_inputs}
                     {select}
                     <button type="button" class="btn btn-sm btn-danger remove-button">X</button>
                 </div>
-            """.format(
+            """,
                 time_inputs=render_time_inputs(slot),
                 select=self.render_profiles_select(value, errors, slot, "profile"),
             )
             for slot, entry in schedule.items()
         )
 
-        return """
+        return render("""
             {rows}
             <div class="row scheduler-static-time-inputs template" style="display: none;">
                 {time_inputs}
@@ -265,20 +256,20 @@ class SchedulerInput(Input):
             <div class="row">
                 <button type="button" class="btn btn-sm btn-primary col-12 add-button">Add...</button>
             </div>
-        """.format(
+        """,
             rows=rows,
             time_inputs=render_time_inputs("0000-0000"),
             select=self.render_profiles_select("", errors, "0000-0000", "profile"),
         )
 
     def render_daylight_entries(self, value, errors):
-        return "".join(
-            """
+        return join(
+            render("""
                 <div class="row">
                     <label class="col-form-label col-form-label-sm col-3">{name}</label>
                     {select}
                 </div>
-            """.format(
+            """,
                 name=name,
                 select=self.render_profiles_select(
                     value, errors, stage, stage, extra_classes="col-9", allow_empty=True
@@ -288,7 +279,7 @@ class SchedulerInput(Input):
         )
 
     def render_input(self, value, errors):
-        return """
+        return render("""
             <div id="{id}">
                 <select class="{classes} mode" id="{id}-select" name="{id}-select" {disabled}>
                     {options}
@@ -300,10 +291,10 @@ class SchedulerInput(Input):
                     {stages}
                 </div>
             </div>
-        """.format(
+        """,
             id=self.id,
             classes=self.input_classes(errors),
-            disabled="disabled" if self.disabled else "",
+            disabled=self.disabledAttribute,
             options=self.render_options(value),
             entries=self.render_static_entires(value, errors),
             stages=self.render_daylight_entries(value, errors),
@@ -322,10 +313,10 @@ class SchedulerInput(Input):
 
         mode = self._get_mode(value)
 
-        return "".join(
-            """
+        return join(
+            render("""
                 <option value="{value}" {selected}>{name}</option>
-            """.format(
+            """,
                 value=value, name=name, selected="selected" if mode == value else ""
             )
             for value, name in options
@@ -370,12 +361,12 @@ class WaterfallLevelsInput(Input):
         super().__init__(id, label, infotext=infotext)
 
     def render_input_group(self, value, errors):
-        return """
+        return render("""
             <div class="row {rowclass}" id="{id}">
                 {input}
             </div>
             {errors}
-        """.format(
+        """,
             rowclass="is-invalid" if errors else "",
             id=self.id,
             input=self.render_input(value, errors),
@@ -389,8 +380,8 @@ class WaterfallLevelsInput(Input):
         return {"min": "Minimum", "max": "Maximum"}
 
     def render_input(self, value, errors):
-        return "".join(
-            """
+        return join(
+            render("""
                 <div class="col row">
                     <label class="col-3 col-form-label col-form-label-sm" for="{id}-{name}">{label}</label>
                     <div class="col-9 input-group input-group-sm">
@@ -400,13 +391,13 @@ class WaterfallLevelsInput(Input):
                         </div>
                     </div>
                 </div>
-            """.format(
+            """,
                 id=self.id,
                 name=name,
                 label=label,
                 value=value[name] if value and name in value else "0",
                 classes=self.input_classes(errors),
-                disabled="disabled" if self.disabled else "",
+                disabled=self.disabledAttribute,
                 unit=self.getUnit(),
             )
             for name, label in self.getFields().items()

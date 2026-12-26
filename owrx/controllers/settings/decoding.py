@@ -8,6 +8,7 @@ from owrx.form.input.converter import OptionalConverter
 from owrx.form.input.validator import RangeValidator, UrlValidator
 from owrx.wsjt import Fst4Profile, Fst4wProfile
 from owrx.breadcrumb import Breadcrumb, BreadcrumbItem
+from owrx.markup import Markup
 
 
 class DecodingSettingsController(SettingsFormController):
@@ -93,13 +94,13 @@ class DecodingSettingsController(SettingsFormController):
                 ),
                 CheckboxInput(
                     "digital_voice_dmr_id_lookup",
-                    'Enable lookup of DMR ids in the <a href="https://www.radioid.net/" target="_blank">'
-                    + "radioid</a> database to show callsigns and names",
+                    Markup('Enable lookup of DMR ids in the <a href="https://www.radioid.net/" target="_blank">'
+                    + "radioid</a> database to show callsigns and names"),
                 ),
                 CheckboxInput(
                     "digital_voice_nxdn_id_lookup",
-                    'Enable lookup of NXDN ids in the <a href="https://www.radioid.net/" target="_blank">'
-                    + "radioid</a> database to show callsigns and names",
+                    Markup('Enable lookup of NXDN ids in the <a href="https://www.radioid.net/" target="_blank">'
+                    + "radioid</a> database to show callsigns and names"),
                 ),
             ),
             Section(

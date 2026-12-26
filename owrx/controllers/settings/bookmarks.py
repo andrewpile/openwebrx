@@ -4,6 +4,7 @@ from owrx.controllers.settings import SettingsBreadcrumb
 from owrx.bookmarks import Bookmark, Bookmarks
 from owrx.modes import Modes, AnalogMode
 from owrx.breadcrumb import Breadcrumb, BreadcrumbItem, BreadcrumbMixin
+from owrx.markup import Markup, join, render
 import json
 import math
 
@@ -23,13 +24,13 @@ class BookmarksController(AuthorizationMixin, BreadcrumbMixin, WebpageController
 
     def render_table(self):
         bookmarks = Bookmarks.getSharedInstance().getEditableBookmarks()
-        emptyText = """
+        emptyText = Markup("""
             <tr class="emptytext"><td colspan="7">
                 No bookmarks in storage. You can add new bookmarks using the buttons below. 
             </td></tr>
-        """
+        """)
 
-        return """
+        return render("""
             <table class="table" data-modes='{modes}'>
                 <tr>
                     <th>Name</th>
@@ -42,8 +43,8 @@ class BookmarksController(AuthorizationMixin, BreadcrumbMixin, WebpageController
                 </tr>
                 {bookmarks}
             </table>
-        """.format(
-            bookmarks="".join(self.render_bookmark(b) for b in bookmarks) if bookmarks else emptyText,
+        """,
+            bookmarks=join(self.render_bookmark(b) for b in bookmarks) if bookmarks else emptyText,
             modes=json.dumps({m.modulation: {
                 "name"       : m.name,
                 "analog"     : isinstance(m, AnalogMode),
@@ -76,7 +77,7 @@ class BookmarksController(AuthorizationMixin, BreadcrumbMixin, WebpageController
         mode1 = Modes.findByModulation(name1)
         mode2 = Modes.findByModulation(name2)
 
-        return """
+        return render("""
             <tr data-id="{id}">
                 <td data-editor="name" data-value="{name}">{name}</td>
                 <td data-editor="frequency" data-value="{frequency}" class="frequency">{rendered_frequency}</td>
@@ -88,7 +89,7 @@ class BookmarksController(AuthorizationMixin, BreadcrumbMixin, WebpageController
                     <button type="button" class="btn btn-sm btn-danger bookmark-delete">delete</button>
                 </td>
             </tr>
-        """.format(
+        """,
             id=id(bookmark),
             name=bookmark.getName(),
             # TODO render frequency in si units
@@ -100,7 +101,7 @@ class BookmarksController(AuthorizationMixin, BreadcrumbMixin, WebpageController
             underlying_name="None" if not name2 else name2 if mode2 is None else mode2.name,
             description=bookmark.getDescription(),
             scannable="true" if scan else "false",
-            scannable_check="&check;" if scan else "",
+            scannable_check="\u2713" if scan else "",
         )
 
     def _findBookmark(self, bookmark_id):

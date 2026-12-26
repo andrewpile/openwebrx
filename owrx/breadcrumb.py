@@ -1,5 +1,6 @@
 from typing import List
 from abc import ABC, abstractmethod
+from owrx.markup import join, render
 
 
 class BreadcrumbItem(object):
@@ -8,7 +9,7 @@ class BreadcrumbItem(object):
         self.href = href
 
     def render(self, documentRoot, active=False):
-        return '<li class="breadcrumb-item {active}"><a href="{documentRoot}{href}">{title}</a></li>'.format(
+        return render('<li class="breadcrumb-item {active}"><a href="{documentRoot}{href}">{title}</a></li>',
             documentRoot=documentRoot, href=self.href, title=self.title, active="active" if active else ""
         )
 
@@ -18,14 +19,14 @@ class Breadcrumb(object):
         self.items = breadcrumbs
 
     def render(self, documentRoot):
-        return """
+        return render("""
             <ol class="breadcrumb">
                 {crumbs}
                 {last_crumb}
             </ol>
-        """.format(
-            crumbs="".join(item.render(documentRoot) for item in self.items[:-1]),
-            last_crumb="".join(item.render(documentRoot, True) for item in self.items[-1:]),
+        """,
+            crumbs=join(item.render(documentRoot) for item in self.items[:-1]),
+            last_crumb=join(item.render(documentRoot, True) for item in self.items[-1:]),
         )
 
     def append(self, crumb: BreadcrumbItem):
