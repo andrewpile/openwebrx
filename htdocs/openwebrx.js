@@ -136,27 +136,33 @@ function jumpBySteps(steps) {
     }
 }
 
-function setSmeterRelativeValue(value) {
-    if (value < 0) value = 0;
-    if (value > 1.0) value = 1.0;
-    $('.openwebrx-smeter-bar').css('width', value * 100 + '%');
-}
-
 function getLogSmeterValue(value) {
     return 10 * Math.log10(value);
 }
 
+var smeter;
+
 function setSmeterAbsoluteValue(value) //the value that comes from `csdr squelch_and_smeter_cc`
 {
+    // Levels come in all the time, so look for the elements just once
+    smeter = smeter || {
+        $el: $('#openwebrx-smeter'),
+        $bar: $('.openwebrx-smeter-bar'),
+        $squelch: $('#openwebrx-panel-receiver .openwebrx-squelch-slider'),
+        $level: $('.openwebrx-value-level')
+    };
+
     var logValue = getLogSmeterValue(value);
     var levels = Waterfall.getRange();
-    var percent = function(x) { return (x - (levels.min - 20)) / ((levels.max + 20) - (levels.min - 20)); };
-    var squelch = $('#openwebrx-panel-receiver .openwebrx-squelch-slider').val();
-    setSmeterRelativeValue(percent(logValue));
+    var percent = function(x) {
+        x = (x - (levels.min - 20)) / ((levels.max + 20) - (levels.min - 20));
+        return Math.min(1, Math.max(0, x)) * 100 + '%';
+    };
+    var squelch = smeter.$squelch.val();
+    smeter.$bar.css('width', percent(logValue));
     // Signals below the squelch are not heard
-    $('#openwebrx-smeter').toggleClass('closed', logValue < squelch)
-        .css('--squelch', Math.min(1, Math.max(0, percent(squelch))) * 100 + '%');
-    $('.openwebrx-value-level').text(
+    smeter.$el.toggleClass('closed', logValue < squelch).css('--squelch', percent(squelch));
+    smeter.$level.text(
         isFinite(logValue)? logValue.toFixed(0).replace('-', '\u2212') + ' dB' : ''
     );
 }
@@ -295,25 +301,29 @@ function scale_canvas_mousewheel(evt) {
     for (var i = 0; i < demodulators.length; i++) event_handled |= demodulators[i].envelope.wheel(evt.pageX, dir, adjustWidth);
     // If not handled by demodulators, default to tuning or zooming
     if (!event_handled) canvas_mousewheel(evt);
+    evt.preventDefault();
 }
 
 function scale_px_from_freq(f, range) {
-    return Math.round(((f - range.start) / range.bw) * waterfallWidth());
+    return Math.round(((f - range.start) / range.bw) * range.width);
 }
 
 function get_visible_freq_range() {
     if (!bandwidth) return false;
+    // Reading the width makes the browser finish its layout, so do it once
+    var width = waterfallWidth();
     var fcalc = function (x) {
-        var canvasWidth = waterfallWidth() * zoom_levels[zoom_level];
+        var canvasWidth = width * zoom_levels[zoom_level];
         return Math.round(((-zoom_offset_px + x) / canvasWidth) * bandwidth) + (center_freq - bandwidth / 2);
     };
     var out = {
         start: fcalc(0),
-        center: fcalc(waterfallWidth() / 2),
-        end: fcalc(waterfallWidth()),
+        center: fcalc(width / 2),
+        end: fcalc(width),
+        width: width
     }
     out.bw = out.end - out.start;
-    out.hps = out.bw / waterfallWidth();
+    out.hps = out.bw / width;
     return out;
 }
 
@@ -389,7 +399,7 @@ function get_scale_mark_spacing(range) {
     var out = {};
     var fcalc = function (freq) {
         out.numlarge = (range.bw / freq);
-        out.large = waterfallWidth() / out.numlarge; 	//distance between large markers (these have text)
+        out.large = range.width / out.numlarge; 	//distance between large markers (these have text)
         out.ratio = 5; 														//(ratio-1) small markers exist per large marker
         out.small = out.large / out.ratio; 								//distance between small markers
         if (out.small < scale_min_space_bw_small_markers) return false;
@@ -422,7 +432,7 @@ function mkscale() {
 // Ticks sit at the bottom of the canvas, filter envelopes are drawn over them
 function draw_scale(range) {
     var height = scale_canvas.clientHeight;
-    var width = waterfallWidth();
+    var width = range.width;
     var spacing = get_scale_mark_spacing(range);
     var large = spacing.params.large_marker_per_hz;
     var tuned = UI.getFrequency();
@@ -1107,11 +1117,7 @@ function on_ws_recv(evt) {
                         break;
                     case 'secondary_demod':
                         var value = json['value'];
-                        var panels = ['wsjt', 'packet', 'pocsag', 'page', 'sstv', 'fax', 'ism', 'hfdl', 'adsb', 'dsc', 'skimmer', 'meshtastic'].map(function(id) {
-                            return $('#openwebrx-panel-' + id + '-message')[id + 'MessagePanel']();
-                        });
-                        panels.push($('#openwebrx-panel-js8-message').js8());
-                        if (!panels.some(function(panel) {
+                        if (!message_panels.some(function(panel) {
                             if (!panel.supportsMessage(value)) return false;
                             panel.pushMessage(value);
                             return true;
@@ -1369,8 +1375,7 @@ function init_canvas_container() {
     canvas_container.addEventListener("touchend", process_touch, false);
     canvas_container.addEventListener("touchcancel", process_touch, false);
     canvas_container.addEventListener("touchstart", process_touch, false);
-    var frequency_container = $("#openwebrx-frequency-container");
-    frequency_container.on("wheel", canvas_mousewheel, false);
+    $("#openwebrx-bookmarks-container")[0].addEventListener("wheel", canvas_mousewheel, false);
 }
 
 function shift_canvases() {
@@ -1656,6 +1661,7 @@ var secondary_demod_current_canvas_index;
 var secondary_demod_canvases;
 var secondary_bw = 31.25;
 var if_samp_rate;
+var message_panels = [];
 
 function secondary_demod_create_canvas() {
     var new_canvas = document.createElement("canvas");
@@ -1708,11 +1714,14 @@ function secondary_demod_init() {
         .mousedown(secondary_demod_canvas_container_mousedown)
         .mouseenter(secondary_demod_canvas_container_mousein)
         .mouseleave(secondary_demod_canvas_container_mouseleave);
-    ['wsjt', 'packet', 'pocsag', 'page', 'sstv', 'fax', 'ism', 'hfdl', 'adsb', 'dsc', 'skimmer', 'meshtastic'].forEach(function(id){
-        $('#openwebrx-panel-' + id + '-message')[id + 'MessagePanel']();
-    })
-    $('#openwebrx-panel-js8-message').js8();
+    message_panels = ['wsjt', 'packet', 'pocsag', 'page', 'sstv', 'fax', 'ism', 'hfdl', 'adsb', 'dsc', 'skimmer', 'meshtastic'].map(function(id){
+        return $('#openwebrx-panel-' + id + '-message')[id + 'MessagePanel']();
+    });
+    message_panels.push($('#openwebrx-panel-js8-message').js8());
 }
+
+// Pieces of text to keep, as decoders may run for days
+var secondary_demod_max_text = 10000;
 
 function secondary_demod_push_data(x) {
     x = Array.from(x).filter(function (y) {
@@ -1727,7 +1736,8 @@ function secondary_demod_push_data(x) {
         return y;
     }).join("");
 
-    $("#openwebrx-cursor-blink").before(x);
+    var text = $("#openwebrx-cursor-blink").before(x)[0].parentNode;
+    while (text.childNodes.length > secondary_demod_max_text) text.firstChild.remove();
 
     var nano = $('#openwebrx-digimode-content');
     nano.nanoScroller();

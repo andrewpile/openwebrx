@@ -1,7 +1,6 @@
 from owrx.bands import Bandplan
 from owrx.config import Config
 from owrx.controllers import RequestError
-from owrx.controllers.assets import GzipMixin
 from owrx.controllers.template import WebpageController
 from owrx.sdr import SdrService
 from owrx.voice import Listener, VoiceService
@@ -12,7 +11,7 @@ import os
 import re
 
 
-class RecordingsController(GzipMixin, WebpageController):
+class RecordingsController(WebpageController):
     PAGE = 200
     # Characters of the transcript to show in the list
     SNIPPET = 160
@@ -75,7 +74,7 @@ class RecordingsController(GzipMixin, WebpageController):
         return ranges
 
 
-class StationsController(GzipMixin, WebpageController):
+class StationsController(WebpageController):
     def indexAction(self):
         library = VoiceLibrary.getSharedInstance()
         stations = Stations.getSharedInstance().list()

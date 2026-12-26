@@ -4,7 +4,6 @@
 
 function Waterfall() {}
 
-Waterfall.colors       = chroma.scale([0x000000, 0xFFFFFF]).colors(256, 'rgb');
 Waterfall.levels       = { min: -150, max: 0 };
 Waterfall.fixed_levels = { min: -150, max: 0 };
 Waterfall.auto_levels  = { min: -150, max: 0 };
@@ -12,6 +11,26 @@ Waterfall.cont_levels  = { min: -150, max: 0 };
 Waterfall.auto_min_range = 0;
 Waterfall.measure_minmax_now = false;
 Waterfall.measure_minmax_continuous = false;
+
+// Shades between two neighbors of the 256 theme colors
+Waterfall.shades = 16;
+
+// Pixels for all shades of the given 256 colors, from the weakest signal to
+// the strongest one
+Waterfall.makePixels = function(colors) {
+    var last = (colors.length - 1) * this.shades;
+    var rgba = new Uint8ClampedArray((last + 1) * 4);
+    for (var i = 0; i <= last; i++) {
+        var c0 = colors[Math.floor(i / this.shades)];
+        var c1 = colors[Math.ceil(i / this.shades)];
+        var v = (i % this.shades) / this.shades;
+        for (var j = 0; j < 3; j++) rgba[i * 4 + j] = c0[j] + v * (c1[j] - c0[j]);
+        rgba[i * 4 + 3] = 255;
+    }
+    return new Uint32Array(rgba.buffer);
+};
+
+Waterfall.pixels = Waterfall.makePixels(chroma.scale([0x000000, 0xFFFFFF]).colors(256, 'rgb'));
 
 // Get current waterfall min/max levels range.
 Waterfall.getRange = function() {
@@ -21,7 +40,7 @@ Waterfall.getRange = function() {
 // Set waterfall color theme, passed as an array of
 // integer RGB values.
 Waterfall.setTheme = function(theme) {
-    this.colors = chroma.scale(theme).colors(256, 'rgb');
+    this.pixels = this.makePixels(chroma.scale(theme).colors(256, 'rgb'));
     waterfall_recolor();
 };
 
@@ -167,48 +186,23 @@ Waterfall.measureRange = function(data) {
     }
 };
 
-// Create a color based on the dB value and current color theme.
-Waterfall.makeColor = function(db) {
-    var v = (db - this.levels.min) / (this.levels.max - this.levels.min);
-    v = Math.max(0, Math.min(1, v)) * (this.colors.length - 1);
-    var i = Math.floor(v);
-    v = v - i;
-
-    if (v == 0) {
-        return this.colors[i];
-    } else {
-        var c0 = this.colors[i];
-        var c1 = this.colors[i+1];
-        return [
-            c0[0] + v * (c1[0] - c0[0]),
-            c0[1] + v * (c1[1] - c0[1]),
-            c0[2] + v * (c1[2] - c0[2])
-        ];
-    }
-};
-
 // Draw a single line of waterfall pixels based on the input data. Optionally
 // remember where in the color scale the pixels are, to recolor them later.
 Waterfall.drawLine = function(out, data, offset = 0, history = null) {
-    var y = 0;
-    var scale = 255 / (this.levels.max - this.levels.min);
+    var line = new Uint32Array(out.buffer);
+    var pixels = this.pixels;
+    var last = pixels.length - 1;
+    var min = this.levels.min - offset;
+    var scale = 1 / (this.levels.max - this.levels.min);
     for (var x = 0; x < data.length; x++) {
-        var color = this.makeColor(data[x] + offset);
-        if (history) history[x] = (data[x] + offset - this.levels.min) * scale;
-        out[y++] = color[0];
-        out[y++] = color[1];
-        out[y++] = color[2];
-        out[y++] = 255;
+        var level = (data[x] - min) * scale;
+        line[x] = pixels[Math.round(Math.max(0, Math.min(1, level)) * last)];
+        if (history) history[x] = level * 255;
     }
 };
 
 // Draw remembered pixels with current colors.
 Waterfall.drawHistory = function(out, history) {
-    for (var x = 0, y = 0; x < history.length; x++) {
-        var color = this.colors[history[x]];
-        out[y++] = color[0];
-        out[y++] = color[1];
-        out[y++] = color[2];
-        out[y++] = 255;
-    }
+    var line = new Uint32Array(out.buffer);
+    for (var x = 0; x < history.length; x++) line[x] = this.pixels[history[x] * this.shades];
 };

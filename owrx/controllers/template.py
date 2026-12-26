@@ -1,4 +1,5 @@
 from owrx.controllers import Controller
+from owrx.controllers.assets import GzipMixin, addVersions, MAX_AGE
 from owrx.details import ReceiverDetails
 from owrx.config import Config
 from owrx.markup import Markup, escape
@@ -6,7 +7,7 @@ from string import Template
 import importlib.resources
 
 
-class TemplateController(Controller):
+class TemplateController(GzipMixin, Controller):
     def render_template(self, file, **vars):
         file_content = importlib.resources.files("htdocs").joinpath(file).read_text(encoding="utf-8")
         template = Template(file_content)
@@ -14,7 +15,8 @@ class TemplateController(Controller):
         return Markup(template.safe_substitute(**{k: escape(v) for k, v in vars.items()}))
 
     def serve_template(self, file, **vars):
-        self.send_response(self.render_template(file, **vars), content_type="text/html")
+        # The page has to be current, as it says which versions of its files to use
+        self.send_response(addVersions(self.render_template(file, **vars)), content_type="text/html", max_age=MAX_AGE)
 
     def default_variables(self):
         return {}
