@@ -1,4 +1,5 @@
 from owrx.bands import Bandplan
+from owrx.config import Config
 from owrx.controllers.assets import GzipMixin
 from owrx.controllers.template import WebpageController
 from owrx.sdr import SdrService
@@ -12,26 +13,48 @@ import re
 
 class RecordingsController(GzipMixin, WebpageController):
     PAGE = 200
+    # Characters of the transcript to show in the list
+    SNIPPET = 160
 
     def indexAction(self):
         self.serve_template("recordings.html", **self.template_variables())
 
-    # Newest recordings, or the ones from before the given time
+    # Newest recordings, or the ones from before the given time, and only those
+    # with the given words or call sign
     def listAction(self):
         library = VoiceLibrary.getSharedInstance()
         recordings = library.list()
+        if "q" in self.request.query:
+            words = self.request.query["q"][0].lower().split()
+            recordings = [r for r in recordings if self._contains(r, words)]
         total = len(recordings)
         if "before" in self.request.query:
             before = int(self.request.query["before"][0])
             recordings = [r for r in recordings if r["started"] < before]
         content = {
             "active": [self._addBand(r) for r in VoiceService.getActive()],
-            "recordings": [self._addBand(r) for r in recordings[:self.PAGE]],
+            "recordings": [self._addBand(self._shorten(r)) for r in recordings[:self.PAGE]],
             "more": len(recordings) > self.PAGE,
             "total": total,
             "tunable": self._getTunable(),
+            "transcribing": bool(Config.get()["speech_url"]),
         }
         self.send_response(json.dumps(content), content_type="application/json", headers={"Cache-Control": "no-store"})
+
+    def _contains(self, recording: dict, words: list) -> bool:
+        text = " ".join(
+            [s["text"] for s in recording.get("transcript", [])]
+            + [c["callsign"] for c in recording.get("callsigns", [])]
+        ).lower()
+        return all(w in text for w in words)
+
+    # The list gets asked for all the time, and transcripts are long
+    def _shorten(self, recording: dict) -> dict:
+        short = {k: v for k, v in recording.items() if k != "transcript"}
+        if "transcript" in recording:
+            text = " ".join(s["text"] for s in recording["transcript"])
+            short["snippet"] = text[:self.SNIPPET]
+        return short
 
     def _addBand(self, recording: dict) -> dict:
         band = Bandplan.getSharedInstance().findBand(recording["frequency"])
@@ -46,6 +69,20 @@ class RecordingsController(GzipMixin, WebpageController):
                 half = props["samp_rate"] * Listener.USABLE / 2
                 ranges.append([props["center_freq"] - half, props["center_freq"] + half])
         return ranges
+
+
+class TranscriptController(WebpageController):
+    def indexAction(self):
+        recording = VoiceLibrary.getSharedInstance().get(self.request.matches.group(1))
+        if recording is None:
+            self.send_response("recording not found", code=404)
+            return
+        content = {
+            "transcript": recording.get("transcript"),
+            "callsigns": recording.get("callsigns", []),
+            "lookup": Config.get()["callsign_url"],
+        }
+        self.send_response(json.dumps(content), content_type="application/json", headers={"Cache-Control": "no-store"})
 
 
 class RecordingController(WebpageController):

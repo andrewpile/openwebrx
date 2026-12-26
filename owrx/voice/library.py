@@ -61,11 +61,27 @@ class VoiceLibrary(object):
     # The MP3 file has to be in place already
     def add(self, name: str, details: dict) -> None:
         details = dict(details, name=name, bytes=os.path.getsize(self.getPath(name + ".mp3")))
-        with open(self.getPath(name + ".json"), "w") as file:
-            json.dump(details, file)
         with self.lock:
-            self.recordings[name] = details
+            self._write(name, details)
         self._cleanUp()
+
+    # Add to the description of a recording, unless it is gone by now
+    def update(self, name: str, details: dict) -> None:
+        with self.lock:
+            if name in self.recordings:
+                self._write(name, dict(self.recordings[name], **details))
+
+    def _write(self, name: str, details: dict) -> None:
+        path = self.getPath(name + ".json")
+        with open(path + ".part", "w") as file:
+            json.dump(details, file)
+        os.replace(path + ".part", path)
+        self.recordings[name] = details
+
+    # None if there is no such recording
+    def get(self, name: str):
+        with self.lock:
+            return self.recordings.get(name)
 
     def delete(self, name: str) -> None:
         with self.lock:

@@ -20,6 +20,11 @@ Recordings.more = false;
 Recordings.band = '';
 Recordings.current = null;
 Recordings.failed = false;
+Recordings.transcribing = false;
+Recordings.query = '';
+// Recording with its transcript open, and the transcripts read so far
+Recordings.open = null;
+Recordings.transcripts = {};
 
 Recordings.icons = {
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4.8v14.4L19 12z" /></svg>',
@@ -33,6 +38,18 @@ Recordings.init = function() {
     $('#recordings').on('click', '.recording .play', function() {
         var r = me.find($(this).closest('.recording').data('name'));
         if (r) me.toggle(r);
+    });
+    $('#recordings').on('click', '.said', function() {
+        var name = $(this).closest('.recording').data('name');
+        me.showTranscript(me.open === name? null : name);
+    });
+    $('#recordings').on('click', '.transcript button', function() {
+        var r = me.find($(this).closest('.recording').data('name'));
+        if (r) me.playFrom(r, parseFloat(this.value));
+    });
+    $('#search').on('input', function() {
+        clearTimeout(me.searchTimer);
+        me.searchTimer = setTimeout(() => me.search(this.value), 250);
     });
     $(document).on('click', '.tune', function(e) {
         if (me.tune(this)) e.preventDefault();
@@ -58,7 +75,7 @@ Recordings.init = function() {
 
     $(this.audio)
         .on('play pause', () => this.stateChanged())
-        .on('timeupdate loadedmetadata seeked', () => this.drawPlayer())
+        .on('timeupdate loadedmetadata seeked', () => { this.drawPlayer(); this.markLine(); })
         .on('ended', () => this.playNext())
         .on('error', () => {
             if (!this.current) return;
@@ -89,8 +106,27 @@ Recordings.find = function(name) {
 // Data
 //
 
+Recordings.search = function(query) {
+    query = query.trim();
+    if (query === this.query) return;
+    this.query = query;
+    this.list = [];
+    this.more = false;
+    this.refresh();
+};
+
+Recordings.url = function(before) {
+    var params = new URLSearchParams();
+    if (before) params.set('before', before);
+    if (this.query) params.set('q', this.query);
+    return 'recordings.json?' + params;
+};
+
 Recordings.refresh = function() {
-    return this.fetch('recordings.json').then((data) => {
+    var query = this.query;
+    return this.fetch(this.url()).then((data) => {
+        if (query !== this.query) return;
+        this.transcribing = data.transcribing;
         var fresh = data.recordings;
         // Keep the older ones that were asked for. What is missing from the
         // newest ones has been deleted.
@@ -108,8 +144,9 @@ Recordings.refresh = function() {
 };
 
 Recordings.loadOlder = function() {
-    var $more = $('#more').prop('disabled', true);
-    this.fetch('recordings.json?before=' + this.list[this.list.length - 1].started).then((data) => {
+    var $more = $('#more').prop('disabled', true), query = this.query;
+    this.fetch(this.url(this.list[this.list.length - 1].started)).then((data) => {
+        if (query !== this.query) return;
         this.list = this.list.concat(data.recordings);
         this.more = data.more;
         this.render();
@@ -183,10 +220,14 @@ Recordings.render = function() {
     });
     this.update('#recordings', days.map((d) => $('<section></section>').append($('<h2></h2>').text(d.name), d.$rows)));
     this.markCurrent();
+    this.markLine();
 
+    $('#search').prop('hidden', !this.transcribing && !this.query);
     $('#more').prop('hidden', !this.more);
-    $('#summary').text(this.total? this.total + (this.total === 1? ' conversation' : ' conversations') : '');
-    $('#message').prop('hidden', shown.length > 0).text(this.active.length?
+    $('#summary').text(this.query? this.total + ' found' :
+        this.total? this.total + (this.total === 1? ' conversation' : ' conversations') : '');
+    $('#message').prop('hidden', shown.length > 0).text(this.query?
+        'Nobody said that, or it was written down differently. Try a part of the word.' : this.active.length?
         'A conversation shows up here once it is over.' :
         'Nothing recorded yet. Conversations on the band that the receiver is on show up here once they are over.');
 };
@@ -233,8 +274,70 @@ Recordings.renderRecording = function(r) {
             $('<span class="outline" aria-hidden="true"></span>').html(this.renderOutline(r.outline)),
             $('<span class="length"></span>').text(length)
         ),
-        this.renderTune(r) || $('<span class="tune-space"></span>')
+        this.renderTune(r) || $('<span class="tune-space"></span>'),
+        this.renderSaid(r),
+        this.open === r.name? this.renderTranscript(r) : null
     );
+};
+
+// Who was heard, and the first words
+Recordings.renderSaid = function(r) {
+    if (r.snippet === undefined) {
+        return this.transcribing? $('<span class="said none">Not transcribed yet</span>') : null;
+    }
+    if (!r.snippet) return $('<span class="said none">No clear English</span>');
+    if (this.open === r.name) {
+        return $('<button type="button" class="said" aria-expanded="true"><span>Hide transcript</span></button>');
+    }
+    var calls = (r.callsigns || []).filter((c) => c.sure).map((c) => c.callsign);
+    return $('<button type="button" class="said"></button>')
+        .attr('aria-expanded', 'false')
+        .append(
+            calls.length? $('<b></b>').text(calls.slice(0, 4).join(' ') + (calls.length > 4? ' +' + (calls.length - 4) : '')) : null,
+            $('<span></span>').text(r.snippet)
+        );
+};
+
+Recordings.renderTranscript = function(r) {
+    var data = this.transcripts[r.name];
+    var $all = $('<div class="transcript"></div>');
+    if (!data) return $all.append($('<p></p>').text(data === null? 'Can not get the transcript.' : 'Loading\u2026'));
+
+    var link = (c) => $('<a target="_blank" rel="noopener"></a>')
+        .attr('href', data.lookup.replace('{}', c.callsign))
+        .append($('<b></b>').text(c.callsign), c.place? ' ' + c.place : '');
+    [['Heard', true], ['Maybe', false]].forEach(([title, sure]) => {
+        var calls = data.callsigns.filter((c) => c.sure === sure);
+        if (calls.length) $all.append($('<p class="calls"></p>').append($('<span></span>').text(title), calls.map(link)));
+    });
+    return $all.append(
+        $('<ol></ol>').append(data.transcript.map((s) => $('<li></li>').append(
+            $('<button type="button"></button>').val(s.start).append(
+                $('<time></time>').text(this.printLength(s.start)),
+                $('<span></span>').text(s.text)
+            )
+        ))),
+        $('<p>Written down by a computer, so expect mistakes.</p>')
+    );
+};
+
+Recordings.showTranscript = function(name) {
+    this.open = name;
+    this.render();
+    if (!name || this.transcripts[name]) return;
+    this.fetch('recordings/' + name + '.json').then((data) => {
+        if (data.transcript) this.transcripts[name] = data;
+    }).catch(() => { this.transcripts[name] = null; }).then(() => this.render());
+};
+
+// Show which line of the transcript is being said
+Recordings.markLine = function() {
+    var time = this.audio.currentTime + 0.05;
+    var $lines = $('.recording.current .transcript button');
+    var now = $lines.toArray().filter((line) => parseFloat(line.value) <= time).pop();
+    $lines.each(function() {
+        $(this).toggleClass('now', this === now).attr('aria-current', this === now? 'true' : null);
+    });
 };
 
 Recordings.renderOutline = function(outline) {
@@ -274,12 +377,21 @@ Recordings.toggle = function(r) {
         $('body').addClass('has-player');
         this.describe(r);
         this.start();
+        if (r.snippet) this.showTranscript(r.name);
     } else if (this.audio.paused) {
         this.start();
     } else {
         this.audio.pause();
     }
     this.drawPlayer();
+};
+
+Recordings.playFrom = function(r, time) {
+    if (!this.current || this.current.name !== r.name) this.toggle(r);
+    else if (this.audio.paused) this.start();
+    var seek = () => { this.audio.currentTime = time; };
+    if (this.audio.readyState > 0) seek();
+    else $(this.audio).one('loadedmetadata', seek);
 };
 
 Recordings.start = function() {
@@ -290,6 +402,7 @@ Recordings.start = function() {
 // Go down the list, the way it is shown
 Recordings.playNext = function() {
     var shown = this.shown();
+    // A search may have taken the current one off the list
     var next = shown[shown.findIndex((r) => r.name === this.current.name) + 1];
     if (next) this.toggle(next);
     else this.audio.pause();

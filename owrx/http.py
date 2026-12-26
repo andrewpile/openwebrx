@@ -6,7 +6,7 @@ from owrx.controllers.websocket import WebSocketController
 from owrx.controllers.api import ApiController
 from owrx.controllers.metrics import MetricsController
 from owrx.controllers.file import FilesController, FileController
-from owrx.controllers.recordings import RecordingController, RecordingsController
+from owrx.controllers.recordings import RecordingController, RecordingsController, TranscriptController
 from owrx.controllers.clients import ClientController
 from owrx.controllers.services import ServiceController
 from owrx.controllers.settings import SettingsController
@@ -224,6 +224,7 @@ class Router(object):
             StaticRoute("/recordings", RecordingsController),
             StaticRoute("/recordings.json", RecordingsController, options={"action": "listAction"}),
             RegexRoute("^/recordings/(%s)\\.mp3$" % VoiceLibrary.namePattern, RecordingController),
+            RegexRoute("^/recordings/(%s)\\.json$" % VoiceLibrary.namePattern, TranscriptController),
             StaticRoute("/policy", PolicyController),
             StaticRoute("/clients", ClientController),
             StaticRoute("/services", ServiceController),

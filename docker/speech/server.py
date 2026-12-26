@@ -1,0 +1,141 @@
+"""
+Turns speech into text, for OpenWebRX. It answers the same requests as the
+servers of OpenAI and whisper.cpp do:
+
+    curl -F file=@recording.mp3 http://localhost:8080/v1/audio/transcriptions
+
+The model is NVIDIA's Parakeet TDT 0.6B v2. It only knows English, but unlike
+Whisper it does not make up text when all it gets is noise.
+"""
+
+from email.parser import BytesParser
+from email.policy import HTTP
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
+
+import json
+import os
+import threading
+import time
+
+import numpy
+import onnx_asr
+import onnxruntime
+import soundfile
+
+RATE = 16000
+# Seconds of sound to look at in one go, more takes more memory
+PART = 25
+# Seconds at the end of each part in which to look for a pause to cut at
+CUT = 6
+# Seconds without a word that begin a new line
+PAUSE = 1.2
+# Seconds that a line should have at least, short sentences share one
+LINE = 5
+MAX_BYTES = 64 * 1024 * 1024
+
+options = onnxruntime.SessionOptions()
+options.intra_op_num_threads = int(os.environ.get("THREADS", 1))
+# Do not hold on to the memory between requests
+options.enable_cpu_mem_arena = False
+model = onnx_asr.load_model(
+    "nemo-parakeet-tdt-0.6b-v2", quantization="int8", sess_options=options, providers=["CPUExecutionProvider"]
+).with_timestamps()
+# One at a time
+lock = threading.Lock()
+
+
+def read(data: bytes) -> numpy.ndarray:
+    sound, rate = soundfile.read(BytesIO(data), dtype="float32", always_2d=True)
+    sound = sound.mean(axis=1)
+    if rate != RATE:
+        times = numpy.arange(int(len(sound) * RATE / rate)) * rate / RATE
+        sound = numpy.interp(times, numpy.arange(len(sound)), sound).astype("float32")
+    return sound
+
+
+def split(sound):
+    """Parts of the sound with the position of each, cut where it is quiet."""
+    start = 0
+    while start < len(sound):
+        end = min(len(sound), start + PART * RATE)
+        if end < len(sound):
+            block = RATE // 10
+            tail = numpy.abs(sound[end - CUT * RATE:end]).reshape(-1, block).mean(axis=1)
+            end += -CUT * RATE + int(tail.argmin()) * block + block // 2
+        # There is nothing to recognize in the last few milliseconds
+        if end - start > RATE // 5:
+            yield start / RATE, sound[start:end]
+        start = end
+
+
+def transcribe(sound) -> list:
+    segments = []
+    for offset, part in split(sound):
+        result = model.recognize(part, sample_rate=RATE)
+        text, start, last = "", 0, 0
+        for token, t in zip(result.tokens, result.timestamps):
+            done = (text.rstrip().endswith((".", "?", "!")) and t - start >= LINE) or t - last > PAUSE
+            # Tokens that continue a word have no space in front
+            if text and done and token.startswith(" "):
+                segments.append((offset + start, offset + last, text))
+                text = ""
+            if not text:
+                start = t
+            text += token
+            last = t
+        if text:
+            segments.append((offset + start, offset + last, text))
+    return [
+        {"id": i, "start": round(float(start), 1), "end": round(float(end), 1), "text": text.strip()}
+        for i, (start, end, text) in enumerate(segments)
+    ]
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.reply(200, {"status": "ok"})
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length", 0))
+        if not 0 < length <= MAX_BYTES:
+            self.reply(413, {"error": "file is missing or too large"})
+            return
+        body = self.rfile.read(length)
+        head = "Content-Type: {0}\r\n\r\n".format(self.headers.get("Content-Type", "")).encode()
+        form = BytesParser(policy=HTTP).parsebytes(head + body)
+        file = next((p for p in form.iter_parts() if p.get_param("name", header="content-disposition") == "file"), None)
+        if file is None:
+            self.reply(400, {"error": "no file in the request"})
+            return
+        try:
+            sound = read(file.get_payload(decode=True))
+        except soundfile.LibsndfileError as e:
+            self.reply(400, {"error": str(e)})
+            return
+        began = time.time()
+        with lock:
+            segments = transcribe(sound)
+        seconds = len(sound) / RATE
+        print("%.0f seconds of sound took %.0f seconds" % (seconds, time.time() - began))
+        self.reply(200, {
+            "text": " ".join(s["text"] for s in segments),
+            "duration": round(seconds, 1),
+            "segments": segments,
+        })
+
+    def reply(self, code: int, content: dict):
+        data = json.dumps(content).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *args):
+        pass
+
+
+if __name__ == "__main__":
+    print("Ready")
+    ThreadingHTTPServer(("", 8080), Handler).serve_forever()

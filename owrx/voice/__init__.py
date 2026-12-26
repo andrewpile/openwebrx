@@ -16,6 +16,7 @@ from owrx.sdr import SdrService
 from owrx.source import SdrSourceEventClient, SdrSourceState, SdrClientClass
 from owrx.voice.detector import ROWS_PER_SEC, createDetector, segmentsWithin
 from owrx.voice.recorder import VoiceRecorder
+from owrx.voice.transcriber import Transcriber
 from array import array
 from collections import deque
 
@@ -220,15 +221,20 @@ class VoiceMonitor(SdrSourceEventClient):
 
 class VoiceService(object):
     monitors = {}
+    transcriber = None
 
     @staticmethod
     def start() -> None:
         Config.get().wireProperty("voice_enabled", VoiceService._setEnabled)
         SdrService.getActiveSources().wire(VoiceService._sourcesChanged)
+        VoiceService.transcriber = Transcriber()
+        VoiceService.transcriber.start()
 
     @staticmethod
     def stop() -> None:
         VoiceService._setEnabled(False)
+        if VoiceService.transcriber is not None:
+            VoiceService.transcriber.stop()
 
     @staticmethod
     def _setEnabled(enabled: bool) -> None:

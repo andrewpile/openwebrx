@@ -142,8 +142,9 @@ class DecodingSettingsController(SettingsFormController):
                 "Speech to text transcription",
                 TextInput(
                     "speech_url",
-                    "Whisper transcription server",
-                    infotext="Server URL used to send audio for transcription into text",
+                    "Transcription server",
+                    infotext="Server URL used to send audio for transcription into text. "
+                    + "Recorded conversations get transcribed too",
                     validator=UrlValidator(),
                 ),
                 NumberInput(

@@ -39,3 +39,11 @@ _Avoid_: Transmission, session
 **Recording**:
 The saved audio of one conversation, without the pauses.
 _Avoid_: Clip, file
+
+**Transcript**:
+What was said in a recording, written down by a computer. Parts of it are wrong.
+_Avoid_: Captions, log
+
+**Call sign**:
+The name of a licensed station. It is sure if it was heard twice, or was spelled clearly and is rare enough not to match by chance.
+_Avoid_: Callsign, handle
