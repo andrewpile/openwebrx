@@ -55,13 +55,16 @@ class Stations(object):
     def list(self) -> list:
         with self.lock:
             rows = self.db.execute(
-                "SELECT callsign, recording, started, frequency, modulation, sure FROM heard ORDER BY started DESC"
+                "SELECT callsign, recording, started, frequency, modulation, times, sure FROM heard ORDER BY started DESC"
             ).fetchall()
         stations = {}
-        for callsign, recording, started, frequency, modulation, sure in rows:
-            station = stations.setdefault(callsign, {"callsign": callsign, "sure": False, "heard": []})
-            # Mistakes rarely repeat on another day or frequency
-            station["sure"] = station["sure"] or bool(sure) or len(station["heard"]) > 0
+        for callsign, recording, started, frequency, modulation, times, sure in rows:
+            station = stations.setdefault(callsign, {"callsign": callsign, "confidence": "low", "heard": []})
+            # Mistakes rarely repeat
+            if times > 1 or station["heard"]:
+                station["confidence"] = "high"
+            elif sure:
+                station["confidence"] = "medium"
             station["heard"].append(
                 {"name": recording, "started": started, "frequency": frequency, "modulation": modulation}
             )

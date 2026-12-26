@@ -8,8 +8,6 @@ StationMap.stations = [];
 StationMap.receiver = null;
 StationMap.lookup = '';
 StationMap.selected = null;
-// Also show call signs that may be mistakes
-StationMap.doubtful = false;
 StationMap.markers = {};
 // Recordings of the selected station, by name
 StationMap.recordings = null;
@@ -26,11 +24,6 @@ StationMap.init = function() {
         Recordings.showTranscript(Recordings.open === name? null : name);
     }).on('click', '.heard .transcript button', function() {
         me.play($(this).closest('.talk').data('name'), parseFloat(this.value));
-    });
-    $('#doubtful').on('click', function() {
-        me.doubtful = !me.doubtful;
-        me.render();
-        me.fit();
     });
     window.addEventListener('hashchange', () => this.show());
     setInterval(() => { if (this.isShown() && !document.hidden) this.refresh(); }, 60000);
@@ -98,8 +91,11 @@ StationMap.create = function(world) {
     }).observe($('#map')[0]);
 };
 
-StationMap.shown = function() {
-    return this.stations.filter((s) => s.sure || this.doubtful);
+// How likely it is that a call sign was heard right
+StationMap.confidence = {
+    high: ['High', 'Heard more than once'],
+    medium: ['Medium', 'Heard once, clearly'],
+    low: ['Low', 'Heard once, may be a mistake']
 };
 
 StationMap.find = function(callsign) {
@@ -122,27 +118,25 @@ StationMap.printDistance = function(s) {
 //
 
 StationMap.render = function() {
-    var shown = this.shown(), rest = this.stations.length - this.stations.filter((s) => s.sure).length;
-    if (this.selected && !shown.some((s) => s.callsign === this.selected)) this.selected = null;
+    var count = this.stations.length;
+    if (this.selected && !this.find(this.selected)) this.selected = null;
 
-    Recordings.update('#stations ul', shown.map((s) => this.renderStation(s)));
-    $('#stations-count').text(shown.length + (shown.length === 1? ' station' : ' stations'));
-    $('#doubtful').prop('hidden', !rest).attr('aria-pressed', this.doubtful)
-        .text(this.doubtful? 'Hide doubtful' : 'Show ' + rest + ' doubtful');
-    $('#stations-message').prop('hidden', shown.length > 0)
+    Recordings.update('#stations ul', this.stations.map((s) => this.renderStation(s)));
+    $('#stations-count').text(count + (count === 1? ' station' : ' stations'));
+    $('#stations-message').prop('hidden', count > 0)
         .text('Nobody yet. Stations show up here once their call sign is heard in a recording.');
     Recordings.markLine();
     this.draw();
 };
 
 StationMap.renderStation = function(s) {
-    var open = s.callsign === this.selected;
-    var $station = $('<li class="station"></li>').attr('data-callsign', s.callsign).toggleClass('unsure', !s.sure)
+    var open = s.callsign === this.selected, [confidence, reason] = this.confidence[s.confidence];
+    var $station = $('<li class="station"></li>').attr('data-callsign', s.callsign)
         .toggleClass('open', open).append($('<button type="button"></button>').attr('aria-expanded', open).append(
             $('<span class="who"></span>').append(
                 $('<b></b>').text(s.callsign),
                 s.heard.length > 1? $('<small></small>').text(s.heard.length + '\u00d7') : null,
-                s.sure? null : $('<small>maybe</small>')
+                $('<small></small>').text(confidence + ' confidence').attr('title', reason)
             ),
             $('<span class="place"></span>').text(s.place || 'Unknown place'),
             $('<span class="distance"></span>').text(this.printDistance(s)),
@@ -227,7 +221,7 @@ StationMap.draw = function() {
         L.circleMarker(home, { radius: 5, className: 'home' }).bindTooltip('Your receiver').addTo(this.layer);
     }
     // Last heard on top, and the selected one above all
-    this.shown().filter((s) => this.isLocated(s)).reverse()
+    this.stations.filter((s) => this.isLocated(s)).reverse()
         .sort((a, b) => (a === selected) - (b === selected))
         .forEach((s) => {
             var on = s === selected;
@@ -235,7 +229,7 @@ StationMap.draw = function() {
             var hit = L.circleMarker([s.lat, s.lon], { radius: 18, className: 'hit' });
             var dot = L.circleMarker([s.lat, s.lon], {
                 radius: Math.min(11, 5 + s.heard.length) + (on? 3 : 0), interactive: false,
-                className: 'dot' + (s.sure? '' : ' unsure') + (s.exact? '' : ' rough') + (on? ' on' : '')
+                className: 'dot' + (on? ' on' : '')
             });
             hit.bindTooltip(s.callsign, { permanent: on, direction: 'top', offset: [0, -10] });
             hit.on('click', (e) => {
@@ -252,7 +246,7 @@ StationMap.draw = function() {
 // side of the world would make the rest too small to tell apart.
 StationMap.fit = function() {
     if (!this.map || !this.receiver) return;
-    var stations = this.shown().filter((s) => this.isLocated(s));
+    var stations = this.stations.filter((s) => this.isLocated(s));
     stations.sort((a, b) => Utils.distanceKm(a, this.receiver) - Utils.distanceKm(b, this.receiver));
     var points = stations.slice(0, Math.ceil(stations.length * 0.95)).map((s) => [s.lat, s.lon]);
     points.push([this.receiver.lat, this.receiver.lon]);
