@@ -137,129 +137,24 @@ var mapExtraLayers = [
     },
     {
         name: 'Maidenhead-QTH',
-        createLayer: async function () {
-            await $.when($.getScript('https://ha8tks.github.io/Leaflet.Maidenhead/src/L.Maidenhead.js'));
+        createLayer: function () {
             return L.maidenhead({ color: 'rgba(100, 100, 100, 0.6)' });
         }
     },
 ];
 
-// Reasonable defaults, will be overriden by server
-var retention_time = 2 * 60 * 60 * 1000;
-var call_retention_time = 15 * 60;
-var max_calls = 5;
-
-// Our Leaflet Map and layerControl
-var map = null;
+// Layer selector, holding the legend
 var layerControl;
 
-// Receiver location marker
-var receiverMarker = null;
-
-// Information bubble window
-var infoWindow = null;
-
-// Updates are queued here
-var updateQueue = [];
-
-// Web socket connection management, message processing
-var mapManager = new MapManager();
-
-var query = window.location.search.replace(/^\?/, '').split('&').map(function(v){
-    var s = v.split('=');
-    var r = {};
-    r[s[0]] = s.slice(1).join('=');
-    return r;
-}).reduce(function(a, b){
-    return a.assign(b);
-});
-
-var expectedCallsign = query.callsign? decodeURIComponent(query.callsign) : null;
-var expectedLocator  = query.locator? query.locator : null;
-
-// https://stackoverflow.com/a/46981806/420585
-function fetchStyleSheet(url, media = 'screen') {
-    let $dfd = $.Deferred(),
-        finish = () => $dfd.resolve(),
-        $link = $(document.createElement('link')).attr({
-            media,
-            type: 'text/css',
-            rel: 'stylesheet'
-        })
-        .on('load', 'error', finish)
-        .appendTo('head'),
-        $img = $(document.createElement('img'))
-            .on('error', finish); // Support browsers that don't fire events on link elements
-    $link[0].href = $img[0].src = url;
-    return $dfd.promise();
-}
-
-// Get information bubble window
-function getInfoWindow(name = null) {
-    // If no bubble...
-    if (!infoWindow || (infoWindow.name !== name)) {
-        if (infoWindow) delete infoWindow;
-        infoWindow = L.popup();
-        infoWindow.on('remove', function() { infoWindow.name = null; });
-        infoWindow.name = name;
-    }
-    return infoWindow;
-};
-
-// Show information bubble for a locator
-function showLocatorInfoWindow(locator, rectangle) {
-    // Bind information bubble to the rectangle
-    infoWindow = getInfoWindow(locator);
-    rectangle._rect.unbindPopup().bindPopup(infoWindow).openPopup();
-
-    // Update information inside the bubble
-    var p = new posObj(rectangle.center);
-    infoWindow.setContent(
-        mapManager.lman.getInfoHTML(locator, p, receiverMarker)
-    );
-};
-
-// Show information bubble for a marker
-function showMarkerInfoWindow(name) {
-    var marker = mapManager.mman.find(name);
-    if (!marker) return;
-
-    // Bind information bubble to the marker
-    infoWindow = getInfoWindow(name);
-    marker._marker.unbindPopup().bindPopup(infoWindow).openPopup();
-
-    // Update information inside the bubble
-    infoWindow.setContent(marker.getInfoHTML(name, receiverMarker));
-};
-
 //
-// Leaflet-SPECIFIC MAP MANAGER METHODS
+// Leaflet adapter for the MapManager
 //
 
-MapManager.prototype.setReceiverName = function(name) {
-    if (receiverMarker) receiverMarker.setTitle(name);
-}
+var LeafletMap = {
+    // Receiver location marker
+    receiver: null,
 
-MapManager.prototype.removeReceiver = function() {
-    if (receiverMarker) receiverMarker.setMap();
-}
-
-MapManager.prototype.initializeMap = async function(receiver_gps, api_key, weather_key) {
-    if (map) {
-        receiverMarker.setLatLng(receiver_gps.lat, receiver_gps.lon);
-        receiverMarker.setMarkerOptions(this.config);
-        receiverMarker.setMap(map);
-    } else {
-        var self = this;
-
-        // load Leaflet CSS first
-        await fetchStyleSheet('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css');
-        // now load Leaflet JS
-        await $.getScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js');
-        // load geodesic and textpath plugins
-        await $.getScript('https://cdn.jsdelivr.net/npm/leaflet.geodesic');
-        await $.getScript('https://cdn.jsdelivr.net/npm/leaflet-textpath@1.2.3/leaflet.textpath.min.js');
-
+    start: async function(receiver_gps, api_key, weather_key) {
         // create map
         map = L.map('openwebrx-map', { zoomControl: false, worldCopyJump: true }).setView([receiver_gps.lat, receiver_gps.lon], 5);
 
@@ -267,56 +162,32 @@ MapManager.prototype.initializeMap = async function(receiver_gps, api_key, weath
         new L.Control.Zoom({ position: 'bottomright' }).addTo(map);
 
         // add night overlay
-        $.getScript('https://unpkg.com/@joergdietrich/leaflet.terminator@1.1.0/L.Terminator.js').done(function () {
-            var pane = map.createPane('nite');
-            pane.style.zIndex = 201;
-            pane.style.pointerEvents = 'none !important';
-            pane.style.cursor = 'grab !important';
-            var t = L.terminator({ fillOpacity: 0.2, interactive: false, pane });
-            t.addTo(map);
-            setInterval(function () { t.setTime(); }, 60000); // refresh every 60 secs
-            map.addEventListener('zoomstart movestart popupopen', function (e) { t.setTime(); }); // refresh on zoom and move
-        });
+        var pane = map.createPane('nite');
+        pane.style.zIndex = 201;
+        pane.style.pointerEvents = 'none !important';
+        pane.style.cursor = 'grab !important';
+        var t = L.terminator({ fillOpacity: 0.2, interactive: false, pane });
+        t.addTo(map);
+        setInterval(function () { t.setTime(); }, 60000); // refresh every 60 secs
+        map.addEventListener('zoomstart movestart popupopen', function (e) { t.setTime(); }); // refresh on zoom and move
 
         // create layerControl and add more maps
-        if (!layerControl) {
-            // used to open or collapse the layerControl by default
-            // function isMobile () {
-            //     try { document.createEvent("TouchEvent"); return true; }
-            //     catch (e) { return false; }
-            // }
+        // used to open or collapse the layerControl by default
+        // function isMobile () {
+        //     try { document.createEvent("TouchEvent"); return true; }
+        //     catch (e) { return false; }
+        // }
 
-            layerControl = L.control.layers({}, null, {
-                collapsed: false, //isMobile(), // we have collapsing already made in the utc clock
-                hideSingleBase: true,
-                position: 'bottomleft'
-            }).addTo(map);
+        layerControl = L.control.layers({}, null, {
+            collapsed: false, //isMobile(), // we have collapsing already made in the utc clock
+            hideSingleBase: true,
+            position: 'bottomleft'
+        }).addTo(map);
 
-            // move legend div to our layerControl
-            layerControl.legend = $('.openwebrx-map-legend')
-                .css({'padding': '0', 'margin': '0'})
-                .insertAfter(layerControl._overlaysList);
-        } // layerControl
-
-        // Load and initialize OWRX-specific map item managers
-        $.getScript('static/lib/Leaflet.js').done(function() {
-            // Process any accumulated updates
-            self.processUpdates(updateQueue);
-            updateQueue = [];
-
-            if (!receiverMarker) {
-                receiverMarker = new LSimpleMarker();
-                receiverMarker.setMarkerPosition(self.config['receiver_name'], receiver_gps.lat, receiver_gps.lon);
-                receiverMarker.addListener('click', function () {
-                    L.popup(receiverMarker.getPos(), {
-                        content: '<h3>' + self.config['receiver_name'] + '</h3>' +
-                            '<div>Receiver location</div>'
-                    }).openOn(map);
-                });
-                receiverMarker.setMarkerOptions(this.config);
-                receiverMarker.setMap(map);
-            }
-        });
+        // move legend div to our layerControl
+        layerControl.legend = $('.openwebrx-map-legend')
+            .css({'padding': '0', 'margin': '0'})
+            .insertAfter(layerControl._overlaysList);
 
         var map_idx = LS.loadInt('leaflet_map_idx'); // should return 0 if not found
         $.each(mapSources, function (idx, ms) {
@@ -417,124 +288,48 @@ MapManager.prototype.initializeMap = async function(receiver_gps, api_key, weath
                 })
             );
         });
+    },
 
-        // Create map legend selectors
-        self.setupLegendFilters(layerControl.legend);
+    placeReceiver: function(receiver_gps, name, onClick) {
+        if (!this.receiver) {
+            this.receiver = new LSimpleMarker();
+            this.receiver.addListener('click', onClick);
+        }
+
+        this.receiver.setMarkerPosition(name, receiver_gps.lat, receiver_gps.lon);
+        this.receiver.setMap(map);
+    },
+
+    createMarker: function(kind) {
+        switch (kind) {
+            case 'aircraft': return new LAircraftMarker();
+            case 'aprs':     return new LAprsMarker();
+            case 'feature':  return new LFeatureMarker();
+            default:         return new LSimpleMarker();
+        }
+    },
+
+    createLocator: function() {
+        return new LLocator();
+    },
+
+    createCall: function() {
+        return new LCall();
+    },
+
+    panTo: function(position) {
+        // The bubble opening next would stop an animation
+        map.setView([position.lat(), position.lng()], undefined, { animate: false });
+    },
+
+    showInfo: function(item, html) {
+        var layer = item._marker || item._rect;
+        var popup = layer.getPopup() || L.popup().on('remove', () => this.onInfoClosed());
+
+        // Bind again, as a click on an open bubble would close it otherwise
+        layer.unbindPopup().bindPopup(popup.setContent(html)).openPopup();
     }
 };
 
-MapManager.prototype.processUpdates = function(updates) {
-    var self = this;
-
-    if (typeof(LMarker) === 'undefined') {
-        updateQueue = updateQueue.concat(updates);
-        return;
-    }
-
-    updates.forEach(function(update) {
-        // Process caller-callee updates
-        if ('caller' in update) {
-            var call = new LCall();
-            call.create(update, map);
-            self.cman.add(call);
-            return;
-        }
-
-        // Process position updates
-        switch (update.location.type) {
-            case 'latlon':
-                var marker = self.mman.find(update.callsign);
-
-                // If new item, create a new marker for it
-                if (!marker) {
-                    switch(update.mode) {
-                        case 'HFDL': case 'VDL2': case 'ADSB':
-                        case 'ACARS': case 'UAT':
-                            marker = new LAircraftMarker();
-                            break;
-                        case 'APRS': case 'AIS': case 'HDR': case 'SONDE': case 'Meshtastic':
-                            marker = new LAprsMarker();
-                            break;
-                        case 'KiwiSDR': case 'WebSDR': case 'OpenWebRX':
-                        case 'Stations': case 'Repeaters':
-                            marker = new LFeatureMarker();
-                            // If no symbol or color supplied, use defaults by type
-                            if (!update.location.symbol) update.location.symbol = self.mman.getSymbol(update.mode);
-                            if (!update.location.color)  update.location.color  = self.mman.getColor(update.mode);
-                            break;
-                        default:
-                            marker = new LAprsMarker();
-                            break;
-                    }
-
-                    self.mman.add(update.callsign, marker);
-                    marker.addListener('click', function() {
-                        showMarkerInfoWindow(update.callsign);
-                    });
-
-                    // If displaying a symbol, create it
-                    if (update.location.symbol) marker.onAdd();
-                }
-
-                // Keep track of new marker types as they may change
-                self.mman.addType(update.mode);
-
-                // Update marker attributes and age
-                marker.update(update);
-
-                // Assign marker to map
-                marker.setMap(self.mman.isEnabled(update.mode)? map : null);
-
-                // Apply marker options
-                if (marker instanceof LFeatureMarker) {
-                    marker.setMarkerOptions({
-                        symbol : update.location.symbol,
-                        color  : update.location.color
-                    });
-                } else if (update.location.symbol) {
-                    marker.setMarkerOptions({
-                        symbol : update.location.symbol,
-                        course : update.location.course,
-                        speed  : update.location.speed
-                    });
-                }
-
-                if (expectedCallsign && expectedCallsign === update.callsign) {
-                    map.setView(marker.getPos());
-                    showMarkerInfoWindow(update.callsign);
-                    expectedCallsign = false;
-                }
-
-                if (infoWindow && infoWindow.name && infoWindow.name === update.callsign) {
-                    showMarkerInfoWindow(update.callsign);
-                }
-            break;
-
-            case 'locator':
-                var rectangle = self.lman.find(update.callsign);
-
-                // If new item, create a new locator for it
-                if (!rectangle) {
-                    rectangle = new LLocator();
-                    self.lman.add(update.location.locator, rectangle);
-                    rectangle.addListener('click', function() {
-                        showLocatorInfoWindow(update.location.locator, rectangle);
-                    });
-                }
-
-                // Update locator attributes, center, age
-                self.lman.update(update.location.locator, update, map);
-
-                if (expectedLocator && expectedLocator === update.location.locator) {
-                    map.setView(rectangle.center);
-                    showLocatorInfoWindow(update.location.locator, rectangle);
-                    expectedLocator = false;
-                }
-
-                if (infoWindow && infoWindow.name && infoWindow.name === rectangle.locator) {
-                    showMarkerInfoWindow(update.location.locator, rectangle);
-                }
-            break;
-        }
-    });
-};
+// Web socket connection management, message processing
+var mapManager = new MapManager(LeafletMap);
