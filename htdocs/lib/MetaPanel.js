@@ -3,30 +3,63 @@ function MetaPanel(el) {
     this.modes = [];
 }
 
+// Show data while there is a voice transmission.
 MetaPanel.prototype.update = function(data) {
+    if (!this.isSupported(data)) return;
+
+    if (data['sync'] && data['sync'] === 'voice') {
+        this.el.find(".openwebrx-meta-slot").addClass("active");
+        this.show(data);
+    } else {
+        this.clear();
+    }
 };
 
 MetaPanel.prototype.isSupported = function(data) {
-    return this.modes.includes(data.protocol);
+    return this.modes.includes(data.protocol || data.mode);
+};
+
+// Show given data. Missing values clear their elements.
+MetaPanel.prototype.show = function(data) {
 };
 
 MetaPanel.prototype.clear = function() {
     this.el.find(".openwebrx-meta-slot").removeClass("active").removeClass("sync");
+    this.show({});
+};
+
+// Set text of an element, leaving it alone if there is no change.
+MetaPanel.prototype.setText = function(selector, text) {
+    var $el = this.el.find(selector);
+    text = String(text || '');
+    if ($el.text() !== text) $el.text(text);
+};
+
+// Link an element to the map, leaving it alone if there is no change,
+// since that would prevent the user from clicking it.
+MetaPanel.prototype.setLocation = function(selector, lat, lon, callsign) {
+    var $el = this.el.find(selector);
+    var url = lat && lon && callsign? 'map?callsign=' + encodeURIComponent(callsign) : undefined;
+    if ($el.find('a').attr('href') === url) return;
+    $el.html(!url? '' : '<a class="openwebrx-maps-pin" href="' + url + '" target="_blank"><svg viewBox="0 0 20 35"><use xlink:href="static/gfx/svg-defs.svg#maps-pin"></use></svg></a>');
+};
+
+// Mark an element with the call type, if it is one of the given types.
+MetaPanel.prototype.setType = function($el, types, type) {
+    types.forEach(function(t) { $el.toggleClass(t, t === type); });
 };
 
 function DmrMetaSlot(el) {
-    this.el = $(el);
+    MetaPanel.call(this, $(el));
     this.clear();
 }
+
+DmrMetaSlot.prototype = new MetaPanel();
 
 DmrMetaSlot.prototype.update = function(data) {
     this.el[data['sync'] ? "addClass" : "removeClass"]("sync");
     if (data['sync'] && data['sync'] === "voice") {
-        this.setId(data['additional'] && data['additional']['callsign'] || data['talkeralias'] || data['source']);
-        this.setName(data['additional'] && data['additional']['fname']);
-        this.setMode(['group', 'direct'].includes(data['type']) ? data['type'] : undefined);
-        this.setTarget(data['target']);
-        this.setLocation(data['lat'], data['lon'], this.getCallsign(data));
+        this.show(data);
         this.el.addClass("active");
     } else {
         this.clear();
@@ -43,50 +76,16 @@ DmrMetaSlot.prototype.getCallsign = function(data) {
     }
 };
 
-DmrMetaSlot.prototype.setId = function(id) {
-    if (this.id === id) return;
-    this.id = id;
-    this.el.find('.openwebrx-dmr-id .dmr-id').text(id || '');
-}
-
-DmrMetaSlot.prototype.setName = function(name) {
-    if (this.name === name) return;
-    this.name = name;
-    this.el.find('.openwebrx-dmr-name').text(name || '');
+DmrMetaSlot.prototype.show = function(data) {
+    this.setText('.openwebrx-dmr-id .dmr-id', data['additional'] && data['additional']['callsign'] || data['talkeralias'] || data['source']);
+    this.setText('.openwebrx-dmr-name', data['additional'] && data['additional']['fname']);
+    this.setType(this.el, ['group', 'direct'], data['type']);
+    this.setText('.openwebrx-dmr-target', data['target']);
+    this.setLocation('.openwebrx-dmr-id .location', data['lat'], data['lon'], this.getCallsign(data));
 };
 
-DmrMetaSlot.prototype.setMode = function(mode) {
-    if (this.mode === mode) return;
-    this.mode = mode;
-    var classes = ['group', 'direct'].filter(function(c){
-        return c !== mode;
-    });
-    this.el.removeClass(classes.join(' ')).addClass(mode);
-}
-
-DmrMetaSlot.prototype.setTarget = function(target) {
-    if (this.target === target) return;
-    this.target = target;
-    this.el.find('.openwebrx-dmr-target').text(target || '');
-}
-
-DmrMetaSlot.prototype.setLocation = function(lat, lon, callsign) {
-    var hasLocation = lat && lon && callsign && callsign != '';
-    if (hasLocation === this.hasLocation && this.callsign === callsign) return;
-    this.hasLocation = hasLocation; this.callsign = callsign;
-    var html = '';
-    if (hasLocation) {
-        html = '<a class="openwebrx-maps-pin" href="map?callsign=' + encodeURIComponent(callsign) + '" target="_blank"><svg viewBox="0 0 20 35"><use xlink:href="static/gfx/svg-defs.svg#maps-pin"></use></svg></a>';
-    }
-    this.el.find('.openwebrx-dmr-id .location').html(html);
-}
-
 DmrMetaSlot.prototype.clear = function() {
-    this.setId();
-    this.setName();
-    this.setMode();
-    this.setTarget();
-    this.setLocation();
+    this.show({});
     this.el.removeClass("active");
 };
 
@@ -128,13 +127,9 @@ YsfMetaPanel.prototype = new MetaPanel();
 
 YsfMetaPanel.prototype.update = function(data) {
     if (!this.isSupported(data)) return;
-    this.setMode(data['mode']);
 
-    if (data['mode'] && data['mode'] !== "") {
-        this.setSource(data['source']);
-        this.setLocation(data['lat'], data['lon'], data['source']);
-        this.setUp(data['up']);
-        this.setDown(data['down']);
+    if (data['mode']) {
+        this.show(data);
         if (data['mode'].indexOf('data') < 0) {
             this.el.find(".openwebrx-meta-slot").addClass("active");
         }
@@ -143,49 +138,13 @@ YsfMetaPanel.prototype.update = function(data) {
     }
 };
 
-YsfMetaPanel.prototype.clear = function() {
-    MetaPanel.prototype.clear.call(this);
-    this.setMode();
-    this.setSource();
-    this.setLocation();
-    this.setUp();
-    this.setDown();
+YsfMetaPanel.prototype.show = function(data) {
+    this.setText('.openwebrx-ysf-mode', data['mode']);
+    this.setText('.openwebrx-ysf-source .callsign', data['source']);
+    this.setLocation('.openwebrx-ysf-source .location', data['lat'], data['lon'], data['source']);
+    this.setText('.openwebrx-ysf-up', data['up']);
+    this.setText('.openwebrx-ysf-down', data['down']);
 };
-
-YsfMetaPanel.prototype.setMode = function(mode) {
-    if (this.mode === mode) return;
-    this.mode = mode;
-    this.el.find('.openwebrx-ysf-mode').text(mode || '');
-};
-
-YsfMetaPanel.prototype.setSource = function(source) {
-    if (this.source === source) return;
-    this.source = source;
-    this.el.find('.openwebrx-ysf-source .callsign').text(source || '');
-};
-
-YsfMetaPanel.prototype.setLocation = function(lat, lon, callsign) {
-    var hasLocation = lat && lon && callsign && callsign != '';
-    if (hasLocation === this.hasLocation && this.callsign === callsign) return;
-    this.hasLocation = hasLocation; this.callsign = callsign;
-    var html = '';
-    if (hasLocation) {
-        html = '<a class="openwebrx-maps-pin" href="map?callsign=' + encodeURIComponent(callsign) + '" target="_blank"><svg viewBox="0 0 20 35"><use xlink:href="static/gfx/svg-defs.svg#maps-pin"></use></svg></a>';
-    }
-    this.el.find('.openwebrx-ysf-source .location').html(html);
-};
-
-YsfMetaPanel.prototype.setUp = function(up) {
-    if (this.up === up) return;
-    this.up = up;
-    this.el.find('.openwebrx-ysf-up').text(up || '');
-};
-
-YsfMetaPanel.prototype.setDown = function(down) {
-    if (this.down === down) return;
-    this.down = down;
-    this.el.find('.openwebrx-ysf-down').text(down || '');
-}
 
 function DStarMetaPanel(el) {
     MetaPanel.call(this, el);
@@ -195,71 +154,13 @@ function DStarMetaPanel(el) {
 
 DStarMetaPanel.prototype = new MetaPanel();
 
-DStarMetaPanel.prototype.update = function(data) {
-    if (!this.isSupported(data)) return;
-
-    if (data['sync'] && data['sync'] == 'voice') {
-        this.el.find(".openwebrx-meta-slot").addClass("active");
-        this.setOurCall(data['ourcall']);
-        this.setYourCall(data['yourcall']);
-        this.setDeparture(data['departure']);
-        this.setDestination(data['destination']);
-        this.setMessage(data['message']);
-        this.setLocation(data['lat'], data['lon'], data['ourcall']);
-    } else {
-        this.clear();
-    }
-};
-
-DStarMetaPanel.prototype.setOurCall = function(ourcall) {
-    if (this.ourcall === ourcall) return;
-    this.ourcall = ourcall;
-    this.el.find('.openwebrx-dstar-ourcall .callsign').text(ourcall || '');
-};
-
-DStarMetaPanel.prototype.setYourCall = function(yourcall) {
-    if (this.yourcall === yourcall) return;
-    this.yourcall = yourcall;
-    this.el.find('.openwebrx-dstar-yourcall').text(yourcall || '');
-};
-
-DStarMetaPanel.prototype.setDeparture = function(departure) {
-    if (this.departure === departure) return;
-    this.departure = departure;
-    this.el.find('.openwebrx-dstar-departure').text(departure || '');
-};
-
-DStarMetaPanel.prototype.setDestination = function(destination) {
-    if (this.destination === destination) return;
-    this.destination = destination;
-    this.el.find('.openwebrx-dstar-destination').text(destination || '');
-};
-
-DStarMetaPanel.prototype.setMessage = function(message) {
-    if (this.message === message) return;
-    this.message = message;
-    this.el.find('.openwebrx-dstar-message').text(message || '');
-}
-
-DStarMetaPanel.prototype.clear = function() {
-    MetaPanel.prototype.clear.call(this);
-    this.setOurCall();
-    this.setYourCall();
-    this.setDeparture();
-    this.setDestination();
-    this.setMessage();
-    this.setLocation();
-};
-
-DStarMetaPanel.prototype.setLocation = function(lat, lon, callsign) {
-    var hasLocation = lat && lon && callsign && callsign != '';
-    if (hasLocation === this.hasLocation && this.callsign === callsign) return;
-    this.hasLocation = hasLocation; this.callsign = callsign;
-    var html = '';
-    if (hasLocation) {
-        html = '<a class="openwebrx-maps-pin" href="map?callsign=' + encodeURIComponent(callsign) + '" target="_blank"><svg viewBox="0 0 20 35"><use xlink:href="static/gfx/svg-defs.svg#maps-pin"></use></svg></a>';
-    }
-    this.el.find('.openwebrx-dstar-ourcall .location').html(html);
+DStarMetaPanel.prototype.show = function(data) {
+    this.setText('.openwebrx-dstar-ourcall .callsign', data['ourcall']);
+    this.setText('.openwebrx-dstar-yourcall', data['yourcall']);
+    this.setText('.openwebrx-dstar-departure', data['departure']);
+    this.setText('.openwebrx-dstar-destination', data['destination']);
+    this.setText('.openwebrx-dstar-message', data['message']);
+    this.setLocation('.openwebrx-dstar-ourcall .location', data['lat'], data['lon'], data['ourcall']);
 };
 
 function NxdnMetaPanel(el) {
@@ -270,55 +171,11 @@ function NxdnMetaPanel(el) {
 
 NxdnMetaPanel.prototype = new MetaPanel();
 
-NxdnMetaPanel.prototype.update = function(data) {
-    if (!this.isSupported(data)) return;
-
-    if (data['sync'] && data['sync'] === 'voice') {
-        this.el.find(".openwebrx-meta-slot").addClass("active");
-        this.setSource(data['additional'] && data['additional']['callsign'] || data['source']);
-        this.setName(data['additional'] && data['additional']['fname']);
-        this.setDestination(data['destination']);
-        this.setMode(['conference', 'individual'].includes(data['type']) ? data['type'] : undefined);
-    } else {
-        this.clear();
-    }
-};
-
-NxdnMetaPanel.prototype.setSource = function(source) {
-    if (this.source === source) return;
-    this.source = source;
-    this.el.find('.openwebrx-nxdn-source').text(source || '');
-};
-
-NxdnMetaPanel.prototype.setName = function(name) {
-    if (this.name === name) return;
-    this.name = name;
-    this.el.find('.openwebrx-nxdn-name').text(name || '');
-};
-
-NxdnMetaPanel.prototype.setDestination = function(destination) {
-    if (this.destination === destination) return;
-    this.destination = destination;
-    this.el.find('.openwebrx-nxdn-destination').text(destination || '');
-};
-
-NxdnMetaPanel.prototype.setMode = function(mode) {
-    if (this.mode === mode) return;
-    this.mode = mode;
-
-    var modes = ['individual', 'conference'];
-    var classes = modes.filter(function(c){
-        return c !== mode;
-    });
-    this.el.find('.openwebrx-meta-slot').removeClass(classes.join(' ')).addClass(mode);
-};
-
-NxdnMetaPanel.prototype.clear = function() {
-    MetaPanel.prototype.clear.call(this);
-    this.setMode();
-    this.setSource();
-    this.setName();
-    this.setDestination();
+NxdnMetaPanel.prototype.show = function(data) {
+    this.setText('.openwebrx-nxdn-source', data['additional'] && data['additional']['callsign'] || data['source']);
+    this.setText('.openwebrx-nxdn-name', data['additional'] && data['additional']['fname']);
+    this.setText('.openwebrx-nxdn-destination', data['destination']);
+    this.setType(this.el.find('.openwebrx-meta-slot'), ['conference', 'individual'], data['type']);
 };
 
 function M17MetaPanel(el) {
@@ -329,34 +186,9 @@ function M17MetaPanel(el) {
 
 M17MetaPanel.prototype = new MetaPanel();
 
-M17MetaPanel.prototype.update = function(data) {
-    if (!this.isSupported(data)) return;
-
-    if (data['sync'] && data['sync'] === 'voice') {
-        this.el.find(".openwebrx-meta-slot").addClass("active");
-        this.setSource(data['source']);
-        this.setDestination(data['destination']);
-    } else {
-        this.clear();
-    }
-};
-
-M17MetaPanel.prototype.setSource = function(source) {
-    if (this.source === source) return;
-    this.source = source;
-    this.el.find('.openwebrx-m17-source').text(source || '');
-};
-
-M17MetaPanel.prototype.setDestination = function(destination) {
-    if (this.destination === destination) return;
-    this.destination = destination;
-    this.el.find('.openwebrx-m17-destination').text(destination || '');
-};
-
-M17MetaPanel.prototype.clear = function() {
-    MetaPanel.prototype.clear.call(this);
-    this.setSource();
-    this.setDestination();
+M17MetaPanel.prototype.show = function(data) {
+    this.setText('.openwebrx-m17-source', data['source']);
+    this.setText('.openwebrx-m17-destination', data['destination']);
 };
 
 function RdsMetaPanel(el) {
@@ -495,24 +327,23 @@ RdsMetaPanel.prototype.update = function(data) {
             var url = this.radiotext_plus.homepage;
             // prefix with a protcol if not present. we'll assume https, should be generally available these days.
             if (url.indexOf('://') < 0) url = 'https://' + url;
+            url = Utils.webUrl(url);
             // avoid updating the link if not necessary since that would prevent the user from clicking it
-            if ($el.find('.rds-rtplus-homepage a').attr('href') !== url) {
-                var link = $('<a href="' + url + '" target="_blank"></a>').text(this.radiotext_plus.homepage);
+            if (!url) {
+                $el.find('.rds-rtplus-homepage').text(this.radiotext_plus.homepage);
+            } else if ($el.find('.rds-rtplus-homepage a').attr('href') !== url) {
+                var link = $('<a target="_blank" rel="noopener"></a>').attr('href', url).text(this.radiotext_plus.homepage);
                 $el.find('.rds-rtplus-homepage').html(link);
             }
         }
     } else {
-        $el.find('.rds-radiotext-plus .autoclear').empty();
+        $el.find('.rds-radiotext-plus .rds-autoclear').empty();
         $el.find('.rds-radiotext').text(this.radiotext || '');
     }
 
     $el.find('.rds-stationname').text(this.long_stationname || this.ps);
     $el.find('.rds-callsign').text(this.short_stationname || this.callsign);
     $el.find('.rds-identifier').text('PI:' + this.pi);
-};
-
-RdsMetaPanel.prototype.isSupported = function(data) {
-    return this.modes.includes(data.mode);
 };
 
 RdsMetaPanel.prototype.setEnabled = function(enabled) {
@@ -541,7 +372,7 @@ RdsMetaPanel.prototype.setEnabled = function(enabled) {
             '</div>'
         );
     } else {
-        $(this.el).addClass('disabled').emtpy()
+        $(this.el).addClass('disabled').empty();
     }
 };
 
@@ -612,7 +443,7 @@ HdrMetaPanel.prototype.update = function(data) {
     // If there is an image, display it and do not parse further
     if ('image' in data && 'data' in data) {
         $('#hdr-logo').html(
-            '<img src="data:image/png;base64,' + data.data + '">'
+            String(Utils.html`<img src="data:image/png;base64,${data.data}">`)
         );
         return;
     }
@@ -640,18 +471,13 @@ HdrMetaPanel.prototype.update = function(data) {
     if (data.audio_services && data.audio_services.length) {
         $select.html(data.audio_services.map(function(pgm) {
             var selected = data.program == pgm.id? ' selected' : '';
-            return '<option value="' + pgm.id + '"' + selected + '>P' +
-                (pgm.id + 1) + ' - ' + pgm.name + '</option>';
-        }).join());
+            return Utils.html`<option value="${pgm.id}"${selected}>P${pgm.id + 1} - ${pgm.name}</option>`;
+        }).join(''));
         $select.show();
     } else {
         $select.html('');
         $select.hide();
     }
-};
-
-HdrMetaPanel.prototype.isSupported = function(data) {
-    return this.modes.includes(data.mode);
 };
 
 function DabMetaPanel(el) {
@@ -680,10 +506,6 @@ function DabMetaPanel(el) {
 
 DabMetaPanel.prototype = new MetaPanel();
 
-DabMetaPanel.prototype.isSupported = function(data) {
-    return this.modes.includes(data.mode);
-};
-
 DabMetaPanel.prototype.update = function(data) {
     if (!this.isSupported(data)) return;
 
@@ -702,7 +524,7 @@ DabMetaPanel.prototype.update = function(data) {
 
     if ('programmes' in data) {
         var options = Object.entries(data.programmes).map(function(e) {
-            return '<option value="' + e[0] + '">' + e[1] + '</option>';
+            return Utils.html`<option value="${e[0]}">${e[1]}</option>`;
         });
         this.$select.html(
             options.join('') +
@@ -807,39 +629,38 @@ DrmMetaPanel.prototype.update = function(data) {
     this.setIndicator('audio', data.services && data.services.audio > 0? 1:0);
     this.setIndicator('data', data.services && data.services.data > 0? 1:0);
 
-    this.setText('if', '' + data.signal.if_level_db + ' dB');
-    this.setText('snr', '' + data.signal.snr_db + ' dB');
+    this.setText('.drm-if', '' + data.signal.if_level_db + ' dB');
+    this.setText('.drm-snr', '' + data.signal.snr_db + ' dB');
 
     if (data.drm_mode) {
         var mode = ['A', 'B', 'C', 'D'][data.drm_mode.robustness] || '?';
         var bw = ['4.5 kHz', '5 kHz', '9 kHz', '10 kHz', '18 kHz', '20 kHz'][data.drm_mode.bandwidth] || '?';
         var ilv = ['Short', 'Long'][data.drm_mode.interleaver] || '?';
-        this.setText('mode', mode);
-        this.setText('bandwidth', bw);
-        this.setText('interleave', ilv);
+        this.setText('.drm-mode', mode);
+        this.setText('.drm-bandwidth', bw);
+        this.setText('.drm-interleave', ilv);
     } else {
-        this.setText('mode', '-');
-        this.setText('bandwidth', '-');
-        this.setText('interleave', '-');
+        this.setText('.drm-mode', '-');
+        this.setText('.drm-bandwidth', '-');
+        this.setText('.drm-interleave', '-');
     }
 
     if (data.coding) {
-        this.setQam('sdc-qam', data.coding.sdc_qam);
-        this.setQam('msc-qam', data.coding.msc_qam);
+        this.setQam('.drm-sdc-qam', data.coding.sdc_qam);
+        this.setQam('.drm-msc-qam', data.coding.msc_qam);
     } else {
-        this.setText('sdc-qam', '-');
-        this.setText('msc-qam', '-');
+        this.setText('.drm-sdc-qam', '-');
+        this.setText('.drm-msc-qam', '-');
     }
 
 //    if (data.received_time > 0) {
-//        this.setText('clock', Utils.HHMMSS(data.received_time));
+//        this.setText('.drm-clock', Utils.HHMMSS(data.received_time));
 //    } else {
-//        this.setText('clock', '');
+//        this.setText('.drm-clock', '');
 //    }
 
     var programs = '';
     if (data.service_list) {
-        programs += '';
         for (var j = 0 ; j < data.service_list.length ; j++) {
             var entry = data.service_list[j];
             var codec = ['AAC', 'OPUS', 'RESERVED', 'xHE-AAC'][entry.audio_coding] || '?';
@@ -848,66 +669,32 @@ DrmMetaPanel.prototype.update = function(data) {
                      : entry.is_audio? entry.audio_mode
                      : 'Data';
 
+            var details = [['Type', type]];
+            if (entry.is_audio) details.push(['Codec', codec]);
+            if (entry.bitrate_kbps) details.push(['Bitrate', entry.bitrate_kbps + ' kbps']);
+            if (entry.protection_mode) details.push(['Protection', entry.protection_mode]);
+            if (entry.country && entry.country.name) details.push(['Country', entry.country.name]);
+            if (entry.language && entry.language.name) details.push(['Language', entry.language.name]);
+            details = details.map(function([name, value]) {
+                return Utils.html`<span class="drm-label">${name}:&nbsp;</span><span class="drm-value">${value}</span>`;
+            }).join(' | ');
+
+            var text = entry.text? Utils.html`<div style="color:cyan;" class="drm-label">${entry.text}</div>` : '';
+
             programs +=
                 '<div class="drm-program">' +
-                    '<div style="color:yellow;"><b>' + entry.label + '</b> (ID: ' + id + ')</div>';
-
-            if (entry.text) {
-                programs += '<div style="color:cyan;" class="drm-label">' + entry.text + '</div>';
-            }
-
-            programs +=
-                '<div>' +
-                    '<span class="drm-label">Type:&nbsp;</span>' +
-                    '<span class="drm-value">' + type + '</span>';
-
-            if (entry.is_audio) {
-                programs +=
-                    ' | <span class="drm-label">Codec:&nbsp;</span>' +
-                    '<span class="drm-value">' + codec + '</span>';
-            }
-
-            if (entry.bitrate_kbps) {
-                programs +=
-                    ' | <span class="drm-label">Bitrate:&nbsp;</span>' +
-                    '<span class="drm-value">' + entry.bitrate_kbps + ' kbps</span>';
-            }
-
-            if (entry.protection_mode) {
-                programs +=
-                    ' | <span class="drm-label">Protection:&nbsp;</span>' +
-                    '<span class="drm-value">' + entry.protection_mode + '</span>';
-            }
-
-            if (entry.country && entry.country.name) {
-                programs +=
-                    ' | <span class="drm-label">Country:&nbsp;</span>' +
-                    '<span class="drm-value">' + entry.country.name + '</span>';
-            }
-
-            if (entry.language && entry.language.name) {
-                programs +=
-                    ' | <span class="drm-label">Language:&nbsp;</span>' +
-                    '<span class="drm-value">' + entry.language.name + '</span>';
-            }
-
-            programs += '</div></div>';
+                    Utils.html`<div style="color:yellow;"><b>${entry.label}</b> (ID: ${id})</div>` +
+                    text +
+                    '<div>' + details + '</div>' +
+                '</div>';
         }
     }
 
     $(this.el).find('.drm-programs').html(programs);
 };
 
-DrmMetaPanel.prototype.isSupported = function(data) {
-    return this.modes.includes(data.mode);
-};
-
-DrmMetaPanel.prototype.setQam = function(name, n) {
-    this.setText(name, ['4-QAM', '16-QAM', '64-QAM'][n] || '?');
-};
-
-DrmMetaPanel.prototype.setText = function(name, text) {
-    $(this.el).find('.drm-' + name).text(text);
+DrmMetaPanel.prototype.setQam = function(selector, n) {
+    this.setText(selector, ['4-QAM', '16-QAM', '64-QAM'][n] || '?');
 };
 
 DrmMetaPanel.prototype.setIndicator = function(name, value, text = null) {
@@ -933,22 +720,14 @@ DrmMetaPanel.prototype.setIndicator = function(name, value, text = null) {
 
 function TetraMetaPanel(el) {
     MetaPanel.call(this, el);
+    this.modes = ['TETRA'];
     this.clear();
 }
 
 TetraMetaPanel.prototype = new MetaPanel();
 
-TetraMetaPanel.prototype.isSupported = function(data) {
-    // TetraParser emits data.mode = 'TETRA'
-    return data.mode === 'TETRA';
-};
-
 TetraMetaPanel.prototype.row = function(name, value) {
-    return(
-        '<tr><td align="right">' + name +
-        '&nbsp;</td><td align="left">' + value +
-        '</td></tr>'
-    );
+    return Utils.html`<tr><td align="right">${name}&nbsp;</td><td align="left">${value}</td></tr>`;
 };
 
 TetraMetaPanel.prototype.update = function(data) {
@@ -997,69 +776,19 @@ TetraMetaPanel.prototype.clear = function() {
 
 function P25MetaPanel(el) {
     MetaPanel.call(this, el);
+    this.modes = ['P25'];
     this.clear();
 }
 
 P25MetaPanel.prototype = new MetaPanel();
 
-P25MetaPanel.prototype.isSupported = function(data) {
-    return data.protocol === 'P25';
-};
-
-P25MetaPanel.prototype.setSource = function(source) {
-    if (this.source === source) return;
-    this.source = source;
-    this.el.find('.openwebrx-p25-source').text(source || '');
-};
-
-P25MetaPanel.prototype.setDestination = function(destination) {
-    if (this.destination === destination) return;
-    this.destination = destination;
-    this.el.find('.openwebrx-p25-destination').text(destination || '');
-};
-
-P25MetaPanel.prototype.setEncryption = function(encryption) {
-    if (this.encryption === encryption) return;
-    this.encryption = encryption;
-    this.el.find('.openwebrx-p25-encryption').text(encryption || '');
-};
-
-P25MetaPanel.prototype.setMode = function(mode) {
-    if (this.mode === mode) return;
-    this.mode = mode;
-    var classes = ['group', 'direct'].filter(function(c){
-        return c !== mode;
-    });
-    this.el.find('.openwebrx-meta-slot').removeClass(classes.join(' ')).addClass(mode);
-}
-
-P25MetaPanel.prototype.update = function(data) {
-    if (!this.isSupported(data)) return;
-
-    if (data.sync === 'voice') {
-        this.el.find('.openwebrx-meta-slot').addClass('active');
-
-        this.setSource(data.source);
-        this.setDestination(data.destination);
-        this.setMode(['group', 'direct'].includes(data.type) ? data.type : undefined);
-
-        if ((data.encryption === 'encrypted') && data.algid) {
-            var encryption = data.algorithm || ('ALGID=0x' + parseInt(data.algid).toString(16).toUpperCase());
-            this.setEncryption(encryption);
-        } else {
-            this.setEncryption();
-        }
-    } else {
-        this.clear();
-    }
-};
-
-P25MetaPanel.prototype.clear = function() {
-    MetaPanel.prototype.clear.call(this);
-    this.setMode();
-    this.setSource();
-    this.setDestination();
-    this.setEncryption();
+P25MetaPanel.prototype.show = function(data) {
+    var encryption = data.encryption === 'encrypted' && data.algid?
+        data.algorithm || ('ALGID=0x' + parseInt(data.algid).toString(16).toUpperCase()) : '';
+    this.setText('.openwebrx-p25-source', data.source);
+    this.setText('.openwebrx-p25-destination', data.destination);
+    this.setText('.openwebrx-p25-encryption', encryption);
+    this.setType(this.el.find('.openwebrx-meta-slot'), ['group', 'direct'], data.type);
 };
 
 MetaPanel.types = {
