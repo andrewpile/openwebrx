@@ -112,7 +112,7 @@ class Storage(object):
         
         # Adds storage path
         if not inFile.startswith('/'):
-            inFile = self.getFilePath(inFile)
+            inFile = Storage.getSharedInstance().getFilePath(inFile)
         # Only converting BMP files for now
         outFile = re.sub(r'\.bmp$', '.png', inFile)
         if outFile==inFile:
@@ -123,7 +123,7 @@ class Storage(object):
 
             # Apply quantization if enabled
             if quantize:
-                params.extend(["-colors", quantize_colors])
+                params.extend(["-colors", str(quantize_colors)])
 
             # Apply compression options if enabled
             if compress:

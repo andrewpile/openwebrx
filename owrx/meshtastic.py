@@ -2,9 +2,9 @@ from owrx.toolbox import TextParser
 from owrx.color import ColorCache
 from owrx.reporting import ReportingEngine
 from owrx.map import Map, LatLngLocation
-from owrx.bands import Bandplan, Band
+from owrx.bands import Bandplan
 from owrx.storage import Storage
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from owrx.config import Config
 
 import threading
@@ -265,14 +265,10 @@ class MeshtasticParser(TextParser):
         if self.isDuplicatePacket(src, packet_id):
             return None
 
-        # Parse rest of header
+        # Parse rest of header. Flags also say if an answer is wanted (0x08) and
+        # if it came by MQTT (0x10), then come channel hash, next hop, and relay.
         hop_limit    = flags & 0x07
         hop_start    = (flags >> 5) & 0x07
-        want_ack     = bool(flags & 0x08)
-        via_mqtt     = bool(flags & 0x10)
-        channel_hash = data[13]
-        next_hop     = data[14]
-        relay_node   = data[15]
 
         # Place header data into the output
         out = {

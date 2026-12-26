@@ -28,7 +28,6 @@ from owrx.controllers.settings.bookmarks import BookmarksController
 from owrx.controllers.session import SessionController
 from owrx.controllers.profile import ProfileController
 from owrx.controllers.imageupload import ImageUploadController
-from owrx.controllers.robots import RobotsController
 from owrx.storage import Storage
 from owrx.voice.library import VoiceLibrary
 from owrx.config import Config
@@ -37,7 +36,6 @@ from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 from abc import ABC, abstractmethod
 from http.cookies import SimpleCookie
-from datetime import datetime
 from typing import Union
 
 import ipaddress

@@ -1,0 +1,35 @@
+name: Checks
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    # The last one with Python 3.9
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s test -t . -v
+      - run: python -m compileall -q owrx csdr
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx run ruff==0.14.8 check .
+      - name: JavaScript syntax
+        run: git ls-files 'htdocs/*.js' | grep -v '\.min\.' | xargs -n1 node --check
+      - name: Band plans and bookmarks
+        run: git ls-files 'bands*.json' 'bookmarks.d/*.json' | xargs -n1 jq empty

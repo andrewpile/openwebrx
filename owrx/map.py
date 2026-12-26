@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from owrx.config import Config
 from owrx.bands import Band
-from abc import abstractmethod, ABC, ABCMeta
+from abc import abstractmethod, ABCMeta
 import threading
 import time
 import sys
@@ -105,7 +105,7 @@ class Map(object):
         # if we get an external timestamp, make sure it's not already expired
         if timestamp is None:
             timestamp = datetime.now(timezone.utc)
-        elif datetime.now(timezone.utc) - loc.getTTL() > timestamp:
+        elif datetime.now(timezone.utc) - timedelta(seconds=Config.get()["map_position_retention_time"]) > timestamp:
             return
 
         max_calls = Config.get()["map_max_calls"]
@@ -137,12 +137,15 @@ class Map(object):
         if broadcast is not None:
             self.broadcast([broadcast])
 
-    def updateLocation(self, key, loc: Location, mode: str, band: Band = None, hops: list[str] = [], timestamp: datetime = None):
+    def updateLocation(self, key, loc: Location, mode: str, band: Band = None, hops: list[str] = None, timestamp: datetime = None):
         # if we get an external timestamp, make sure it's not already expired
         if timestamp is None:
             timestamp = datetime.now(timezone.utc)
         elif datetime.now(timezone.utc) - loc.getTTL() > timestamp:
             return
+
+        if hops is None:
+            hops = []
 
         pm = Config.get()
         ignoreIndirect = pm["map_ignore_indirect_reports"]

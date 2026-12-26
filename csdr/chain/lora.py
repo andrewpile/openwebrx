@@ -1,6 +1,5 @@
 from csdr.chain.demodulator import ServiceDemodulator, DialFrequencyReceiver
 from csdr.module.lora import LoraModule
-from pycsdr.types import Format
 from owrx.lora import LoraParser
 from owrx.meshtastic import MeshtasticParser
 from owrx.config import Config
@@ -11,7 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 class LoraDemodulator(ServiceDemodulator, DialFrequencyReceiver):
-    def __init__(self, sampleRate: int = 1000000, options = [], parser = None):
+    def __init__(self, sampleRate: int = 1000000, options = (), parser = None):
         self.sampleRate = sampleRate
         self.parser = parser
         workers = [
