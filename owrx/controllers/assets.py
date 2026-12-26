@@ -22,7 +22,7 @@ class GzipMixin(object):
     ):
         if content and self.zipable(content_type):
             headers = dict(headers or {}, Vary="Accept-Encoding")
-            if type(content) == str:
+            if isinstance(content, str):
                 content = content.encode()
             if self.acceptsGzip():
                 content = compressed or self.gzip(content)
