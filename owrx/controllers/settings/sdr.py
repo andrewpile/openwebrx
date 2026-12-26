@@ -13,6 +13,7 @@ from owrx.form.input.validator import RequiredValidator
 from owrx.property import PropertyLayer
 from owrx.breadcrumb import BreadcrumbMixin, Breadcrumb, BreadcrumbItem
 from owrx.log import HistoryHandler
+from owrx.markup import Markup, join, render
 from abc import ABCMeta, abstractmethod
 from uuid import uuid4
 
@@ -51,12 +52,12 @@ class SdrDeviceListController(AuthorizationMixin, BreadcrumbMixin, WebpageContro
                 clients = {c: len(source.getClients(c)) for c in SdrClientClass}
                 clients = {c: v for c, v in clients.items() if v}
                 connections = len([c for c in source.getClients() if isinstance(c, OpenWebRxReceiverClient)])
-                additional_info = """
+                additional_info = render("""
                     <div>{num_profiles} profile(s)</div>
                     <div>Current profile: {current_profile}</div>
                     <div>Clients: {clients}</div>
                     <div>Connections: {connections}</div>
-                """.format(
+                """,
                     num_profiles=len(config["profiles"]),
                     current_profile=currentProfile["name"],
                     clients=", ".join("{cls}: {count}".format(cls=c.name, count=v) for c, v in clients.items()),
@@ -73,7 +74,7 @@ class SdrDeviceListController(AuthorizationMixin, BreadcrumbMixin, WebpageContro
                     if s is not None
                 )
 
-            return """
+            return render("""
                 <li class="list-group-item">
                     <div class="row">
                         <div class="col-6">
@@ -87,22 +88,22 @@ class SdrDeviceListController(AuthorizationMixin, BreadcrumbMixin, WebpageContro
                         </div>
                     </div>
                 </li>
-            """.format(
+            """,
                 device_name=config["name"] if config["name"] else "[Unnamed device]",
                 device_link="{}settings/sdr/{}".format(self.get_document_root(), quote(device_id)),
                 state=state_info,
                 additional_info=additional_info,
             )
 
-        return """
+        return render("""
             <ul class="list-group list-group-flush sdr-device-list">
                 {devices}
             </ul>
             <div class="buttons container">
                 <a class="btn btn-success" href="newsdr">Add new device...</a>
             </div>
-        """.format(
-            devices="".join(render_device(key, value) for key, value in Config.get()["sdrs"].items())
+        """,
+            devices=join(render_device(key, value) for key, value in Config.get()["sdrs"].items())
         )
 
     def indexAction(self):
@@ -118,18 +119,18 @@ class SdrFormController(SettingsFormController, metaclass=ABCMeta):
         return self.device["name"]
 
     def render_sections(self):
-        return """
+        return render("""
             {tabs}
             <div class="tab-body">
                 {sections}
             </div>
-        """.format(
+        """,
             tabs=self.render_tabs(),
             sections=super().render_sections(),
         )
 
     def render_tabs(self):
-        return """
+        return render("""
             <ul class="nav nav-tabs">
                 <li class="nav-item">
                     <a class="nav-link {device_active}" href="{device_link}">{device_name}</a>
@@ -139,18 +140,18 @@ class SdrFormController(SettingsFormController, metaclass=ABCMeta):
                     <a href="{new_profile_link}" class="nav-link {new_profile_active}">New profile</a>
                 </li>
             </ul>
-        """.format(
+        """,
             device_link="{}settings/sdr/{}".format(self.get_document_root(), quote(self.device_id)),
             device_name=self.device["name"] if self.device["name"] else "[Unnamed device]",
             device_active="active" if self.isDeviceActive() else "",
             new_profile_active="active" if self.isNewProfileActive() else "",
             new_profile_link="{}settings/sdr/{}/newprofile".format(self.get_document_root(), quote(self.device_id)),
-            profile_tabs="".join(
-                """
+            profile_tabs=join(
+                render("""
                     <li class="nav-item">
                         <a class="nav-link {profile_active}" href="{profile_link}">{profile_name}</a>
                     </li>
-                """.format(
+                """,
                     profile_link="{}settings/sdr/{}/profile/{}".format(
                         self.get_document_root(), quote(self.device_id), quote(profile_id)
                     ),
@@ -194,7 +195,7 @@ class SdrFormControllerWithModal(SdrFormController, metaclass=ABCMeta):
         return self.render_remove_button() + super().render_buttons()
 
     def buildModal(self):
-        return """
+        return render("""
             <div class="modal" id="deleteModal" tabindex="-1" role="dialog">
                 <div class="modal-dialog" role="document">
                     <div class="modal-content">
@@ -216,7 +217,7 @@ class SdrFormControllerWithModal(SdrFormController, metaclass=ABCMeta):
                     </div>
                 </div>
             </div>
-        """.format(
+        """,
             object_type=self.getModalObjectType(),
             confirm_url=self.getModalConfirmUrl(),
         )
@@ -248,9 +249,9 @@ class SdrDeviceController(SdrFormControllerWithModal):
             return []
 
     def render_remove_button(self):
-        return """
+        return Markup("""
             <button type="button" class="btn btn-danger" data-toggle="modal" data-target="#deleteModal">Remove device...</button>
-        """
+        """)
 
     def isDeviceActive(self) -> bool:
         return True
@@ -286,7 +287,7 @@ class SdrDeviceController(SdrFormControllerWithModal):
 
     def render_sections(self):
         handler = HistoryHandler.getHandler("owrx.source.{id}".format(id=self.device_id))
-        return """
+        return render("""
             {sections}
             <div class="card mt-2">
                 <div class="card-header">Recent device log messages</div>
@@ -294,7 +295,7 @@ class SdrDeviceController(SdrFormControllerWithModal):
                     <pre class="card-text device-log-messages">{messages}</pre>
                 </div>
             </div>
-        """.format(
+        """,
             sections=super().render_sections(),
             messages=handler.getFormattedHistory(),
         )
@@ -403,16 +404,16 @@ class SdrProfileController(SdrFormControllerWithModal):
         return self.render_move_buttons() + super().render_buttons()
 
     def render_move_buttons(self):
-        return """
+        return Markup("""
             <button type="button" class="btn btn-success move-up">Move up</button>
             <button type="button" class="btn btn-success move-down">Move down</button>
             <button type="button" class="btn btn-success clone">Clone</button>
-        """
+        """)
 
     def render_remove_button(self):
-        return """
+        return Markup("""
             <button type="button" class="btn btn-danger" data-toggle="modal" data-target="#deleteModal">Remove profile...</button>
-        """
+        """)
 
     def getModalObjectType(self):
         return "profile"
