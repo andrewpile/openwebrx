@@ -630,11 +630,12 @@ function Interpolator(factor) {
 
 Interpolator.prototype.process = function(data) {
     return data.map((x, j) => {
-        var output = new Float32Array(x.length * this.factor);
+        var input = new Float32Array(x.length);
         for (var i = 0; i < x.length; i++) {
-            output[i * this.factor] = (x[i] + 0.5) / 32768;
+            input[i] = (x[i] + 0.5) / 32768;
         }
-        return this.lowpass[j].process(output);
+        // Without interpolation, the filter would only delay the sound
+        return this.factor === 1? input : this.lowpass[j].process(input);
     });
 };
 
@@ -647,11 +648,8 @@ function Lowpass(interpolation) {
     var cutoff = 1 / interpolation;
     this.coefficients = this.getCoefficients(cutoff / 2);
 
-    this.delay = new Float32Array(this.numtaps);
-    for (var i = 0; i < this.numtaps; i++){
-        this.delay[i] = 0;
-    }
-    this.delayIndex = 0;
+    // Last samples of the previous block
+    this.history = new Float32Array(this.numtaps - 1);
 }
 
 Lowpass.prototype.getCoefficients = function(cutoffRate) {
@@ -678,23 +676,29 @@ Lowpass.prototype.normalizeCoefficients = function(input) {
     for (var i = 0; i < input.length; i++) {
         output[i] = input[i] / sum;
     }
-    return output;
+    return new Float64Array(output);
 };
 
+// Interpolating means putting zeros between the input samples. Skip all taps
+// that would only get multiplied with these.
 Lowpass.prototype.process = function(input) {
-    for (var oi = 0; oi < input.length; oi++) {
-        this.delay[this.delayIndex] = input[oi];
-        this.delayIndex = (this.delayIndex + 1) % this.numtaps;
+    var factor = this.interpolation;
+    var taps = this.coefficients;
+    var past = this.history.length;
+    var samples = new Float32Array(past + input.length);
+    samples.set(this.history);
+    samples.set(input, past);
+    this.history = samples.slice(input.length);
 
+    var output = new Float32Array(input.length * factor);
+    for (var oi = 0; oi < output.length; oi++) {
+        var phase = oi % factor;
         var acc = 0;
-        var index = this.delayIndex;
-        for (var i = 0; i < this.numtaps; ++i) {
-            var index = index != 0 ? index - 1 : this.numtaps - 1;
-            acc += this.delay[index] * this.coefficients[i];
-            if (isNaN(acc)) debugger;
+        for (var i = phase, j = past + (oi - phase) / factor; i < taps.length; i += factor, j--) {
+            acc += samples[j] * taps[i];
         }
         // gain by interpolation
-        input[oi] = this.interpolation * acc;
+        output[oi] = factor * acc;
     }
-    return input;
+    return output;
 };
