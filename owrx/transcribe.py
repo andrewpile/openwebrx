@@ -3,9 +3,9 @@ from pycsdr.types import Format
 from owrx.reporting import ReportingEngine
 from owrx.storage import DataRecorder
 from owrx.config import Config
+from owrx.speech import postSound
 from datetime import datetime
 
-import urllib.request
 import urllib.error
 import threading
 import json
@@ -16,6 +16,9 @@ logger = logging.getLogger(__name__)
 
 
 class WhisperTranscriber(ThreadModule, DataRecorder):
+    # Seconds until giving up on the server
+    TIMEOUT = 120
+
     def __init__(self, sampleRate: int = 12000, service: bool = False, chunkSeconds: int = 20, maxBytes: int = 1024 * 1024):
         self.sampleRate = sampleRate
         self.service    = service
@@ -120,40 +123,26 @@ class WhisperTranscriber(ThreadModule, DataRecorder):
         t = len(data) / self.sampleRate / 2
         # Must have server
         if not url:
-            return "[no server for {t:.2f} sec]\n"
-        # Create request body
-        boundary = "----WhisperFormBoundary7MA4YWxkTrZu0gW"
-        payload = b"\r\n".join([
-            f"--{boundary}".encode("utf-8"),
-            'Content-Disposition: form-data; name="file"; filename="file"'.encode("utf-8"),
-            "Content-Type: application/octet-stream\r\n".encode("utf-8"),
-            self.getWavHeader(len(data)),
-            data,
-            f"\r\n--{boundary}--\r\n".encode("utf-8")
-        ])
-        # Build the request
-        req = urllib.request.Request(url, data=payload, method="POST")
-        req.add_header("Content-Type", f"multipart/form-data; boundary={boundary}")
-        req.add_header("Content-Length", str(len(payload)))
+            return f"[no server for {t:.2f} sec]\n"
         # Send the request
         try:
-            with urllib.request.urlopen(req) as response:
-                responseData = response.read().decode("utf-8")
-                try:
-                    result = json.loads(responseData)
-                    if "text" in result:
-                        # Report transcribed text
-                        if tstamp and self.frequency:
-                            ReportingEngine.getSharedInstance().spot({
-                                "mode": "SPEECH",
-                                "text": result["text"],
-                                "freq": self.frequency,
-                                "timestamp": round(tstamp * 1000)
-                            })
-                        # Return transcribed text
-                        return result["text"]
-                except json.JSONDecodeError:
-                    logger.error(f"JSON Error: {responseData}")
+            sound = self.getWavHeader(len(data)) + data
+            responseData = postSound(url, "file", "application/octet-stream", sound, {}, self.TIMEOUT).decode("utf-8")
+            try:
+                result = json.loads(responseData)
+                if "text" in result:
+                    # Report transcribed text
+                    if tstamp and self.frequency:
+                        ReportingEngine.getSharedInstance().spot({
+                            "mode": "SPEECH",
+                            "text": result["text"],
+                            "freq": self.frequency,
+                            "timestamp": round(tstamp * 1000)
+                        })
+                    # Return transcribed text
+                    return result["text"]
+            except json.JSONDecodeError:
+                logger.error(f"JSON Error: {responseData}")
         except urllib.error.HTTPError as e:
             logger.error(f"HTTP Error {e.code}: {e.read().decode('utf-8')}")
             return f"[http error {e.code} for {t:.2f} sec]\n"
@@ -163,7 +152,7 @@ class WhisperTranscriber(ThreadModule, DataRecorder):
         except Exception as e:
             logger.error(f"Error: {e}")
         # Something bad happened
-        return "[failed for {t:.2f} sec]\n"
+        return f"[failed for {t:.2f} sec]\n"
 
     # Create a .WAV file header for given amount of data
     def getWavHeader(self, byteCount):

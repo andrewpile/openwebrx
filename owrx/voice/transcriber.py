@@ -6,6 +6,7 @@ server that answers like the ones of OpenAI and whisper.cpp do.
 """
 
 from owrx.config import Config
+from owrx.speech import postSound
 from owrx.voice import licenses
 from owrx.voice.callsigns import findCallsigns
 from owrx.voice.library import VoiceLibrary
@@ -17,8 +18,6 @@ import sys
 import threading
 import time
 import urllib.error
-import urllib.request
-import uuid
 
 import logging
 
@@ -41,6 +40,7 @@ class Transcriber(threading.Thread):
         self.library = VoiceLibrary.getSharedInstance()
         self.licenses = licenses.Licenses(self.library.getPath("licenses.db"))
         self.nextDownload = 0
+        self.failures = {}
         self.stopped = threading.Event()
         super().__init__(name="voice-transcriber", daemon=True)
 
@@ -64,7 +64,10 @@ class Transcriber(threading.Thread):
                 self._updateLicenses()
                 recording = self._findWork()
                 if recording is not None:
+                    name = recording["name"]
+                    self.failures[name] = self.failures.get(name, 0) + 1
                     self._work(recording, url)
+                    del self.failures[name]
                     wait = 0
             except (OSError, ValueError) as e:
                 logger.warning("Can not transcribe, trying again later: %s", e)
@@ -73,13 +76,12 @@ class Transcriber(threading.Thread):
                 logger.exception("Error transcribing")
                 wait = self.RETRY
 
-    # Newest first, as that is what people look at
+    # Newest first, as that is what people look at. One that fails has to
+    # wait for all others, as it may well fail again.
     def _findWork(self):
         licensed = self.licenses.getAge() is not None
-        for r in self.library.list():
-            if "transcript" not in r or (licensed and "callsigns" not in r):
-                return r
-        return None
+        work = [r for r in self.library.list() if "transcript" not in r or (licensed and "callsigns" not in r)]
+        return min(work, key=lambda r: self.failures.get(r["name"], 0), default=None)
 
     def _work(self, recording: dict, url: str) -> None:
         name = recording["name"]
@@ -104,22 +106,9 @@ class Transcriber(threading.Thread):
         except FileNotFoundError:
             # Deleted to make room
             return []
-        boundary = uuid.uuid4().hex
         fields = {"response_format": "verbose_json", "temperature": "0"}
-        body = b"".join(
-            '--{0}\r\nContent-Disposition: form-data; name="{1}"\r\n\r\n{2}\r\n'.format(boundary, k, v).encode()
-            for k, v in fields.items()
-        )
-        body += (
-            '--{0}\r\nContent-Disposition: form-data; name="file"; filename="{1}.mp3"\r\n'
-            "Content-Type: audio/mpeg\r\n\r\n"
-        ).format(boundary, name).encode() + sound + "\r\n--{0}--\r\n".format(boundary).encode()
-        request = urllib.request.Request(
-            url, data=body, headers={"Content-Type": "multipart/form-data; boundary=" + boundary}
-        )
         try:
-            with urllib.request.urlopen(request, timeout=self.TIMEOUT) as response:
-                result = json.load(response)
+            result = json.loads(postSound(url, name + ".mp3", "audio/mpeg", sound, fields, self.TIMEOUT))
         except urllib.error.HTTPError as e:
             if e.code != 400:
                 raise
