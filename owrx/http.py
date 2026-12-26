@@ -28,9 +28,11 @@ from owrx.controllers.settings.bookmarks import BookmarksController
 from owrx.controllers.session import SessionController
 from owrx.controllers.profile import ProfileController
 from owrx.controllers.imageupload import ImageUploadController
+from owrx.address import clientIp
 from owrx.storage import Storage
 from owrx.voice.library import VoiceLibrary
 from owrx.config import Config
+from owrx.config.core import CoreConfig
 
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
@@ -48,14 +50,6 @@ logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
 
-# strip IPv6 header and parse remaining IPv4 address
-def parseIp(ip):
-    try:
-        return ipaddress.ip_address(re.sub("^::ffff:", "", ip))
-    except ValueError:
-        return None
-
-
 class Request(object):
     def __init__(self, url, method, headers, ip):
         parsed_url = urlparse(url)
@@ -65,7 +59,7 @@ class Request(object):
         self.method = method
         self.headers = headers
         self.cookies = SimpleCookie()
-        self.ip = ip;
+        self.ip = ip
         if "Cookie" in headers:
             self.cookies.load(headers["Cookie"])
 
@@ -155,7 +149,12 @@ class Router(object):
             RegexRoute(
                 "^/settings/sdr/([^/]+)$", SdrDeviceController, method="POST", options={"action": "processFormData"}
             ),
-            RegexRoute("^/settings/deletesdr/([^/]+)$", SdrDeviceController, options={"action": "deleteDevice"}),
+            RegexRoute(
+                "^/settings/deletesdr/([^/]+)$",
+                SdrDeviceController,
+                method="POST",
+                options={"action": "deleteDevice"},
+            ),
             RegexRoute("^/settings/sdr/([^/]+)/newprofile$", NewProfileController),
             RegexRoute("^/settings/sdr/([^/]+)/newprofile/([^/]+)$", NewProfileController),
             RegexRoute(
@@ -174,16 +173,19 @@ class Router(object):
             RegexRoute(
                 "^/settings/sdr/([^/]+)/deleteprofile/([^/]+)$",
                 SdrProfileController,
+                method="POST",
                 options={"action": "deleteProfile"},
             ),
             RegexRoute(
                 "^/settings/sdr/([^/]+)/moveprofileup/([^/]+)$",
                 SdrProfileController,
+                method="POST",
                 options={"action": "moveProfileUp"},
             ),
             RegexRoute(
                 "^/settings/sdr/([^/]+)/moveprofiledown/([^/]+)$",
                 SdrProfileController,
+                method="POST",
                 options={"action": "moveProfileDown"},
             ),
             StaticRoute("/settings/bookmarks", BookmarksController),
@@ -269,28 +271,15 @@ class Router(object):
             return self.bannedAgents.search(request.headers["User-Agent"])
 
     def _networkBanned(self, request):
-        if not self.bannedNets:
-            return False
-        else:
-            # check origin of forwarded request
-            if "x-forwarded-for" in request.headers:
-                ip = parseIp(request.headers['x-forwarded-for'].split(',')[0])
-                if ip and not ip.is_private and any(ip in net for net in self.bannedNets):
-                    return True
-            # check actual request IP, always allow local IPs
-            ip = request.ip
-            return ip and not ip.is_private and any(ip in net for net in self.bannedNets)
+        # always allow local IPs
+        ip = request.ip
+        return self.bannedNets and ip and not ip.is_private and any(ip in net for net in self.bannedNets)
 
     def _setBannedAgents(self, banned: Union[str, None]):
-        # clean comma-separated list of banned agent strings
-        # and convert it to a regular expression
-        if not banned:
-            self.bannedAgents = None
-        else:
-            self.bannedAgents = re.compile("|".join(
-                re.sub(r"[^a-zA-Z0-9@_\-]", "", x).strip()
-                for x in banned.split(",")
-            ))
+        # convert comma-separated list of banned agent strings to a regular expression
+        # leaving out empty ones, as these would match every agent
+        agents = [re.escape(x.strip()) for x in (banned or "").split(",") if x.strip()]
+        self.bannedAgents = re.compile("|".join(agents)) if agents else None
 
     def _setBannedNets(self, banned: Union[str, None]):
         # clean comma-separated list of banned IP patterns
@@ -332,4 +321,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         Router.getSharedInstance().route(self, self._build_request("DELETE"))
 
     def _build_request(self, method):
-        return Request(self.path, method, self.headers, parseIp(self.address_string()))
+        ip = clientIp(
+            self.client_address[0], self.headers.get("X-Forwarded-For"), CoreConfig().get_web_trusted_proxies()
+        )
+        return Request(self.path, method, self.headers, ip)

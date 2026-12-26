@@ -462,16 +462,15 @@ class GeneralSettingsController(SettingsFormController):
         for img in ["receiver_avatar", "receiver_top_photo"]:
             self.handle_image(data, img)
         # Handle changing admin password
-        if len(data["admin_pass_1"]) > 0 or len(data["admin_pass_2"]) > 0:
-            if not self.user.password.is_valid(data["admin_pass_0"]):
+        current, new, repeated = [data.pop("admin_pass_{}".format(i), "") for i in range(3)]
+        if new or repeated:
+            if not self.user.password.is_valid(current):
                 raise Exception("Cannot change password. The current password is incorrect.")
-            if data["admin_pass_1"] != data["admin_pass_2"]:
+            if new != repeated:
                 raise Exception("Cannot change password. The new passwords do not match.")
-            self.user.setPassword(DefaultPasswordClass(data["admin_pass_1"]))
+            self.user.setPassword(DefaultPasswordClass(new))
             UserList.getSharedInstance().store()
-        del data["admin_pass_0"]
-        del data["admin_pass_1"]
-        del data["admin_pass_2"]
+            self.authentication.keepSession(self.request, self.user)
         # special handling for waterfall colors: custom colors only stay in config if custom color scheme is selected
         if "waterfall_scheme" in data:
             scheme = WaterfallOptions(data["waterfall_scheme"])
