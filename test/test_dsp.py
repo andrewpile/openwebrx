@@ -1,3 +1,4 @@
+import time
 from csdr.chain.demodulator import DemodulatorError
 from owrx import demodulators
 from owrx.source import SdrSourceState
@@ -18,14 +19,19 @@ class DspManagerTest(LifecycleTestCase):
         self.dsp = DspManager(self.handler, self.source)
         self.addCleanup(self.dsp.stop)
 
+    def change(self, prop, value):
+        self.dsp.setProperty(prop, value)
+        # pycsdr can hang when a module is stopped in the same instant as it was started
+        time.sleep(0.01)
+
     def testUnknownDemodulatorKeepsCurrentOnes(self):
-        self.dsp.setProperty("secondary_mod", "bpsk31")
+        self.change("secondary_mod", "bpsk31")
         current, secondary = self.dsp.chain.demodulator, self.dsp.chain.secondaryDemodulator
         self.assertIsNotNone(secondary)
         for prop, value in [("mod", "nonsense"), ("mod", "bpsk31"), ("secondary_mod", "nonsense"), ("secondary_mod", "audio")]:
             with self.subTest(prop=prop, value=value):
                 self.handler.reset_mock()
-                self.dsp.setProperty(prop, value)
+                self.change(prop, value)
                 self.handler.write_demodulator_error.assert_called_once()
                 self.assertIs(self.dsp.chain.demodulator, current)
                 self.assertIs(self.dsp.chain.secondaryDemodulator, secondary)
@@ -33,10 +39,10 @@ class DspManagerTest(LifecycleTestCase):
     def testFailingDemodulatorKeepsCurrentOne(self):
         current = self.dsp.chain.demodulator
         with patch.object(demodulators, "_find", side_effect=DemodulatorError("no codec")):
-            self.dsp.setProperty("mod", "dmr")
+            self.change("mod", "dmr")
         self.handler.write_demodulator_error.assert_called_once_with("no codec")
         self.assertIs(self.dsp.chain.demodulator, current)
-        self.dsp.setProperty("mod", "am")
+        self.change("mod", "am")
         self.assertIsNot(self.dsp.chain.demodulator, current)
 
     def testOnlyCodecIsHandedOver(self):
@@ -59,22 +65,22 @@ class DspManagerTest(LifecycleTestCase):
                 super().stop()
 
         with patch.object(demodulators, "_find", side_effect=lambda p: OnlyChannel if "digiham" in p else find(p)):
-            self.dsp.setProperty("mod", "dmr")
+            self.change("mod", "dmr")
             first = self.dsp.chain.demodulator
             self.assertIsInstance(first, OnlyChannel)
-            self.dsp.setProperty("mod", "ysf")
+            self.change("mod", "ysf")
             self.assertIsInstance(self.dsp.chain.demodulator, OnlyChannel)
             self.assertIsNot(self.dsp.chain.demodulator, first)
-            self.dsp.setProperty("mod", "am")
+            self.change("mod", "am")
         self.handler.write_demodulator_error.assert_not_called()
         self.assertEqual(channels, [])
 
     def testSecondaryCanBeTurnedOff(self):
-        self.dsp.setProperty("secondary_mod", "bpsk31")
-        self.dsp.setProperty("secondary_mod", False)
+        self.change("secondary_mod", "bpsk31")
+        self.change("secondary_mod", False)
         self.assertIsNone(self.dsp.chain.secondaryDemodulator)
-        self.dsp.setProperty("secondary_mod", "bpsk31")
-        self.dsp.setProperty("secondary_mod", None)
+        self.change("secondary_mod", "bpsk31")
+        self.change("secondary_mod", None)
         self.assertIsNone(self.dsp.chain.secondaryDemodulator)
         self.handler.write_demodulator_error.assert_not_called()
 

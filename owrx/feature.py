@@ -932,5 +932,4 @@ class FeatureDetector(object):
         tool to transcribe and translate speech transmissions. Configure your
         Whisper server URL in the Settings.
         """
-        url = Config.get()["speech_url"]
-        return url is not None and url
+        return bool(Config.get()["speech_url"])
