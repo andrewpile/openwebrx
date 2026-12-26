@@ -43,7 +43,7 @@ class IcaoRegistration(object):
     def ja_reg(icao: int):
         result = "JA"
         offset = icao - 0x840000
-        if icao < 0 or icao >= 229840:
+        if offset < 0 or offset >= 229840:
             return None
 
         # First is a digit

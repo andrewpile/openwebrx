@@ -1,21 +1,17 @@
 import gzip
 import json
 import logging
-import threading
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from email.utils import formatdate
-from queue import Empty, Full, Queue
 from urllib import error, request
 
 from owrx.config import Config
 from owrx.metrics import CounterMetric, Metrics
-from owrx.reporting.reporter import FilteredReporter
+from owrx.reporting.reporter import FilteredReporter, QueueWorker
 from owrx.version import openwebrx_version
 
 logger = logging.getLogger(__name__)
-
-PoisonPill = object()
 
 SOFTWARE_NAME = "OpenWebRX"
 SELF_SPOT_SECONDS = 3600 * 6
@@ -29,17 +25,17 @@ MANUFACTURERS = {
 }
 
 
-class Worker(threading.Thread):
+class Worker(QueueWorker):
     telemetryEndpoint = "https://api.v2.sondehub.org/sondes/telemetry"
     listenerEndpoint = "https://api.v2.sondehub.org/listeners"
     standardUploadIntervalSeconds = 15.0
     dfmUploadIntervalSeconds = 30.0
     dfmMinPackets = 10
     uploadRetries = 5
+    # Seconds without new spots until looking if there is something to upload
+    idleSeconds = 5
 
-    def __init__(self, queue: Queue, uploadCounter: CounterMetric, errorCounter: CounterMetric, selfUploadCounter: CounterMetric, selfErrorCounter: CounterMetric):
-        self.doRun = True
-        self.queue = queue
+    def __init__(self, uploadCounter: CounterMetric, errorCounter: CounterMetric, selfUploadCounter: CounterMetric, selfErrorCounter: CounterMetric):
         self.uploadCounter = uploadCounter
         self.errorCounter = errorCounter
         self.selfUploadCounter = selfUploadCounter
@@ -50,61 +46,44 @@ class Worker(threading.Thread):
         self.dfmSeen = set()
         self.nextStandardFlush = time.monotonic() + self.standardUploadIntervalSeconds
         self.nextDfmFlush = time.monotonic() + self.dfmUploadIntervalSeconds
-        super().__init__(daemon=True, name="sondehub-uploader")
+        super().__init__("sondehub-uploader", 500, self.process, self.idleSeconds)
 
-    def run(self):
-        logger.info("Sondehub telemetry reporting started")
-        while self.doRun:
-            try:
-                # Get next queued spot
-                spot = self.queue.get()
+    def process(self, spot):
+        if spot is not None and "type" not in spot:
+            # Upload own position report
+            self.uploadSelfSpot(spot)
+            return
 
-                # Terminate if stopping
-                if spot is PoisonPill:
-                    self.doRun = False
-                    self.queue.task_done()
-                    break
+        if spot is not None:
+            # Determine where to buffer spot
+            if spot["type"] == "DFM":
+                buffer = self.dfmBuffer
+                seen = self.dfmSeen
+            else:
+                buffer = self.standardBuffer
+                seen = self.standardSeen
 
-                # Detect and upload own position reports
-                if "type" not in spot:
-                    self.uploadSelfSpot(spot)
-                    continue
-
-                # Determine where to buffer spot
-                if spot["type"] == "DFM":
-                    buffer = self.dfmBuffer
-                    seen = self.dfmSeen
-                else:
-                    buffer = self.standardBuffer
-                    seen = self.standardSeen
-
-                # Deduplicate frames if possible
-                if "serial" not in spot or "frame" not in spot:
+            # Deduplicate frames if possible
+            if "serial" not in spot or "frame" not in spot:
+                buffer.append(spot)
+            else:
+                key = (spot["serial"], spot["frame"])
+                if key not in seen:
                     buffer.append(spot)
-                else:
-                    key = (spot["serial"], spot["frame"])
-                    if key not in seen:
-                        buffer.append(spot)
-                        seen.add(key)
+                    seen.add(key)
 
-                # Flush accumulated spots periodically
-                now = time.monotonic()
-                if now >= self.nextStandardFlush and len(self.standardBuffer) > 0:
-                    self.uploadBatch(self.standardBuffer, "standard")
-                    self.nextStandardFlush = now + self.standardUploadIntervalSeconds
-                    self.standardBuffer.clear()
-                    self.standardSeen.clear()
-                if now >= self.nextDfmFlush and len(self.dfmBuffer) >= self.dfmMinPackets:
-                    self.uploadBatch(self.dfmBuffer, "dfm")
-                    self.nextDfmFlush = now + self.dfmUploadIntervalSeconds
-                    self.dfmBuffer.clear()
-                    self.dfmSeen.clear()
-
-            except Empty:
-                pass
-
-        # Done with the worker thread
-        logger.info("Sondehub telemetry reporting stopped")
+        # Flush accumulated spots periodically
+        now = time.monotonic()
+        if now >= self.nextStandardFlush and len(self.standardBuffer) > 0:
+            self.uploadBatch(self.standardBuffer, "standard")
+            self.nextStandardFlush = now + self.standardUploadIntervalSeconds
+            self.standardBuffer.clear()
+            self.standardSeen.clear()
+        if now >= self.nextDfmFlush and len(self.dfmBuffer) >= self.dfmMinPackets:
+            self.uploadBatch(self.dfmBuffer, "dfm")
+            self.nextDfmFlush = now + self.dfmUploadIntervalSeconds
+            self.dfmBuffer.clear()
+            self.dfmSeen.clear()
 
     def uploadBatch(self, batch, batchType):
         # Prepare request body and headers
@@ -181,10 +160,9 @@ class Worker(threading.Thread):
 
 class SondehubReporter(FilteredReporter):
     def __init__(self):
-        self.queue = Queue(500)
         self.worker = None
         self.callsign = None
-        self.lastSelfSpot = 0
+        self.lastSelfSpot = None
         # Create reporting metrics
         metrics = Metrics.getSharedInstance()
         self.spotCounter = CounterMetric()
@@ -216,25 +194,20 @@ class SondehubReporter(FilteredReporter):
         # Queue up the spot
         data = self.parseSpot(spot)
         if data is not None:
-            try:
-                self.queue.put(data, block=False)
+            if self.worker.put(data):
                 self.spotCounter.inc()
-            except Full:
-                logger.warning("Sondehub queue overflow, one telemetry frame lost")
+            else:
                 self.errorCounter.inc()
         # Periodically report our own position
         now = time.monotonic()
-        if now - self.lastSelfSpot < SELF_SPOT_SECONDS:
+        if self.lastSelfSpot is not None and now - self.lastSelfSpot < SELF_SPOT_SECONDS:
             return
         # Queue up self-spot
         data = self.selfSpot()
         if data is not None:
-            try:
-                self.queue.put(data, block=False)
-                self.selfSpotCounter.inc()
+            if self.worker.put(data):
                 self.lastSelfSpot = now
-            except Full:
-                logger.warning("Sondehub queue overflow, one self reporting frame lost")
+            else:
                 self.selfErrorCounter.inc()
 
     # Check field value for validity
@@ -304,7 +277,7 @@ class SondehubReporter(FilteredReporter):
             "software_name"     : SOFTWARE_NAME,
             "software_version"  : openwebrx_version.lstrip("v"),
             "uploader_callsign" : self.callsign,
-            "time_received"     : datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+            "time_received"     : datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
             "manufacturer"      : MANUFACTURERS.get(family, "Unknown"),
             "serial"            : serial,
             "frequency"         : spot.get("freq", 403000000) / 1000000,
@@ -355,10 +328,9 @@ class SondehubReporter(FilteredReporter):
                 self.callsign = None
         # Start/stop workers when enabled/disabled
         if self.callsign is not None and self.worker is None:
-            self.queue = Queue(500)
-            self.worker = Worker(self.queue, self.uploadCounter, self.errorCounter, self.selfUploadCounter, self.selfErrorCounter)
+            self.worker = Worker(self.uploadCounter, self.errorCounter, self.selfUploadCounter, self.selfErrorCounter)
             self.worker.start()
-        elif self.worker is not None:
+        elif self.callsign is None and self.worker is not None:
             self._stopWorker()
 
     def stop(self):
@@ -369,12 +341,6 @@ class SondehubReporter(FilteredReporter):
             self._stopWorker()
 
     def _stopWorker(self):
-        while not self.queue.empty():
-            try:
-                self.queue.get(timeout=1)
-                self.queue.task_done()
-            except Exception:
-                break
-        self.queue.put(PoisonPill)
+        self.worker.stop()
         self.worker.join(timeout=5)
         self.worker = None

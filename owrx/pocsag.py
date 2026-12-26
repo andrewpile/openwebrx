@@ -1,6 +1,6 @@
 from csdr.module import PickleModule
 from owrx.bands import Bandplan
-from owrx.metrics import Metrics, CounterMetric
+from owrx.metrics import Metrics
 import logging
 
 logger = logging.getLogger(__name__)
@@ -29,9 +29,4 @@ class PocsagParser(PickleModule):
         if self.band is not None:
             band = self.band.getName()
         name = "digiham.decodes.{band}.pocsag".format(band=band)
-        metrics = Metrics.getSharedInstance()
-        metric = metrics.getMetric(name)
-        if metric is None:
-            metric = CounterMetric()
-            metrics.addMetric(name, metric)
-        metric.inc()
+        Metrics.getSharedInstance().getCounter(name).inc()

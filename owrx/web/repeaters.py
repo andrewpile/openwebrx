@@ -3,11 +3,9 @@ from owrx.bookmarks import Bookmark
 from owrx.web import WebAgent
 from owrx.version import openwebrx_version
 
-import urllib
 import threading
 import logging
 import json
-import math
 import os
 import re
 
@@ -36,23 +34,6 @@ class Repeaters(WebAgent):
     @staticmethod
     def stop():
         Repeaters.getSharedInstance().stopThread()
-
-    # Compute distance, in kilometers, between two latlons.
-    @staticmethod
-    def distKm(p1, p2):
-        # Earth radius in km
-        earthR = 6371
-        # Convert degrees to radians
-        rlat1 = p1[0] * (math.pi/180)
-        rlat2 = p2[0] * (math.pi/180)
-        # Compute difference in radians
-        difflat = rlat2 - rlat1
-        difflon = (p2[1] - p1[1]) * (math.pi/180)
-        # Compute distance
-        return round(2 * earthR * math.asin(math.sqrt(
-            math.sin(difflat/2) * math.sin(difflat/2) +
-            math.cos(rlat1) * math.cos(rlat2) * math.sin(difflon/2) * math.sin(difflon/2)
-        )))
 
     # Guess main operating mode, prefer free modes
     @staticmethod
@@ -161,8 +142,7 @@ class Repeaters(WebAgent):
             # Try scripts in order...
             for s in scps:
                 url1 = url.format(script = s, lat = lat, lon = lon, range = rangeKm)
-                req  = urllib.request.Request(url1, headers = hdrs)
-                data = urllib.request.urlopen(req).read().decode("utf-8")
+                data = self._download(url1, hdrs).decode("utf-8")
                 logger.info("Trying {0} ... got {1} bytes".format(url1, len(data)))
                 data = json.loads(data)
                 # ...until we get the result
@@ -173,16 +153,19 @@ class Repeaters(WebAgent):
                 return None
             # For every entry in the response...
             for entry in data["results"]:
-                result += [{
-                    "name"    : entry["Callsign"],
-                    "lat"     : float(entry["Lat"]),
-                    "lon"     : float(entry["Long"]),
-                    "freq"    : int(float(entry["Frequency"]) * 1000000),
-                    "mode"    : self.getModulation(entry),
-                    "status"  : entry["Operational Status"],
-                    "updated" : entry["Last Update"],
-                    "comment" : entry["Notes"]
-                }]
+                try:
+                    result += [{
+                        "name"    : entry["Callsign"],
+                        "lat"     : float(entry["Lat"]),
+                        "lon"     : float(entry["Long"]),
+                        "freq"    : int(float(entry["Frequency"]) * 1000000),
+                        "mode"    : self.getModulation(entry),
+                        "status"  : entry["Operational Status"],
+                        "updated" : entry["Last Update"],
+                        "comment" : entry["Notes"]
+                    }]
+                except Exception as e:
+                    logger.error("loadFromRepeaterBook() parsing exception: {0!r}".format(e))
 
         except Exception as e:
             logger.error("loadFromRepeaterBook() exception: {0}".format(e))
@@ -209,7 +192,7 @@ class Repeaters(WebAgent):
 
         # Download the list
         try:
-            data = json.loads(self._openUrl(url).read().decode('utf-8'))
+            data = json.loads(self._download(url).decode('utf-8'))
         except Exception as e:
             logger.error("loadFromARD() loading exception: {0}".format(e))
             return None

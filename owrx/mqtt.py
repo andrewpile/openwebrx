@@ -18,21 +18,11 @@ class MqttSubscriber(object):
         if pm["mqtt_chat"]:
             mqttReporter.addWatch("CLIENT", self._handleChat)
         if pm["mqtt_wsjt"]:
-            mqttReporter.addWatch("JT9", self._handleWSJT)
-            mqttReporter.addWatch("Q65", self._handleWSJT)
-            mqttReporter.addWatch("FT8", self._handleWSJT)
-            mqttReporter.addWatch("FT4", self._handleWSJT)
-            mqttReporter.addWatch("FST4", self._handleWSJT)
-            mqttReporter.addWatch("WSPR", self._handleWSJT)
-            mqttReporter.addWatch("JT65", self._handleWSJT)
-            mqttReporter.addWatch("FST4W", self._handleWSJT)
-            mqttReporter.addWatch("MSK144", self._handleWSJT)
+            for mode in ["JT9", "Q65", "FT8", "FT4", "FST4", "WSPR", "JT65", "FST4W", "MSK144"]:
+                mqttReporter.addWatch(mode, self._handleWSJT)
         if pm["mqtt_aircraft"]:
-            mqttReporter.addWatch("ACARS", self._handleAircraft)
-            mqttReporter.addWatch("ADSB", self._handleAircraft)
-            mqttReporter.addWatch("HFDL", self._handleAircraft)
-            mqttReporter.addWatch("VDL2", self._handleAircraft)
-            mqttReporter.addWatch("UAT", self._handleAircraft)
+            for mode in ["ACARS", "ADSB", "HFDL", "VDL2", "UAT"]:
+                mqttReporter.addWatch(mode, self._handleAircraft)
         if pm["mqtt_aprs"]:
             mqttReporter.addWatch("APRS", self._handleAPRS)
         if pm["mqtt_ais"]:
@@ -41,6 +31,16 @@ class MqttSubscriber(object):
             mqttReporter.addWatch("SONDE", self._handleSONDE)
         if pm["mqtt_meshtastic"]:
             mqttReporter.addWatch("Meshtastic", self._handleMeshtastic)
+
+    # Get band and timestamp of a message, if available
+    def _getBandAndTime(self, data):
+        band = None
+        ts   = None
+        if "freq" in data:
+            band = Bandplan.getSharedInstance().findBand(data["freq"])
+        if "timestamp" in data:
+            ts = datetime.fromtimestamp(data["timestamp"] / 1000, timezone.utc)
+        return band, ts
 
     def _handleChat(self, source, data):
         # Relay received chat messages to all connected users
@@ -57,14 +57,7 @@ class MqttSubscriber(object):
         AircraftManager.getSharedInstance().update(data)
 
     def _handleWSJT(self, source, data):
-        band = None
-        ts   = None
-        # Determine band by frequency
-        if "freq" in data:
-            band = Bandplan.getSharedInstance().findBand(data["freq"])
-        # Get timestamp, if available
-        if "timestamp" in data:
-            ts = datetime.fromtimestamp(data["timestamp"] / 1000, timezone.utc)
+        band, ts = self._getBandAndTime(data)
         # Put callsigns with locators on the map
         if "callsign" in data and "locator" in data:
             Map.getSharedInstance().updateLocation(
@@ -79,37 +72,16 @@ class MqttSubscriber(object):
             )
 
     def _handleAPRS(self, source, data):
-        band = None
-        ts   = None
-        # Determine band by frequency
-        if "freq" in data:
-            band = Bandplan.getSharedInstance().findBand(data["freq"])
-        # Get timestamp, if available
-        if "timestamp" in data:
-            ts = datetime.fromtimestamp(data["timestamp"] / 1000, timezone.utc)
+        band, ts = self._getBandAndTime(data)
         # Put APRS/AIS marker on the map
         AprsParser.updateMap(data, band, ts)
 
     def _handleSONDE(self, source, data):
-        band = None
-        ts   = None
-        # Determine band by frequency
-        if "freq" in data:
-            band = Bandplan.getSharedInstance().findBand(data["freq"])
-        # Get timestamp, if available
-        if "timestamp" in data:
-            ts = datetime.fromtimestamp(data["timestamp"] / 1000, timezone.utc)
+        band, ts = self._getBandAndTime(data)
         # Put radiosonde marker on the map
         SondeParser.updateMap(data, band, ts)
 
     def _handleMeshtastic(self, source, data):
-        band = None
-        ts   = None
-        # Determine band by frequency
-        if "freq" in data:
-            band = Bandplan.getSharedInstance().findBand(data["freq"])
-        # Get timestamp, if available
-        if "timestamp" in data:
-            ts = datetime.fromtimestamp(data["timestamp"] / 1000, timezone.utc)
+        band, ts = self._getBandAndTime(data)
         # Put Meshtastic marker on the map
         MeshtasticParser.updateMap(data, band, ts)

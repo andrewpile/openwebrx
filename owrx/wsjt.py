@@ -1,7 +1,7 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import List
 from owrx.map import Map, LocatorLocation
-from owrx.metrics import Metrics, CounterMetric
+from owrx.metrics import Metrics
 from owrx.reporting import ReportingEngine
 from owrx.audio import AudioChopperProfile, StaticProfileSource, ConfigWiredProfileSource
 from owrx.audio.chopper import AudioChopperParser
@@ -313,7 +313,6 @@ class WsjtParser(AudioChopperParser):
             logger.exception("Exception while parsing wsjt message")
 
     def pushDecode(self, mode, band):
-        metrics = Metrics.getSharedInstance()
         bandName = "unknown"
         if band is not None:
             bandName = band.getName()
@@ -322,12 +321,7 @@ class WsjtParser(AudioChopperParser):
             mode = "unknown"
 
         name = "wsjt.decodes.{band}.{mode}".format(band=bandName, mode=mode)
-        metric = metrics.getMetric(name)
-        if metric is None:
-            metric = CounterMetric()
-            metrics.addMetric(name, metric)
-
-        metric.inc()
+        Metrics.getSharedInstance().getCounter(name).inc()
 
 
 class Decoder(ABC):
@@ -340,9 +334,12 @@ class Decoder(ABC):
         remain = instring[len(dateformat) + 1:]
         try:
             ts = datetime.strptime(instring[0: len(dateformat)], dateformat)
-            return remain, int(
-                datetime.combine(datetime.utcnow().date(), ts.time()).replace(tzinfo=timezone.utc).timestamp() * 1000
-            )
+            now = datetime.now(timezone.utc)
+            ts = datetime.combine(now.date(), ts.time(), tzinfo=timezone.utc)
+            # received before midnight, but decoded after it
+            if ts - now > timedelta(hours=12):
+                ts -= timedelta(days=1)
+            return remain, int(ts.timestamp() * 1000)
         except ValueError:
             return remain, None
 

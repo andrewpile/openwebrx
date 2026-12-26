@@ -20,22 +20,17 @@
 #
 
 
-import argparse
-import calendar
-import datetime
-import logging
 import string
-import subprocess
-import sys
-import textwrap
+from datetime import datetime, timedelta, timezone
 
 from . import defs
 
-def alert_start(JJJHHMM, format1='%j%H%M'):
-    """Convert EAS date string to datetime format"""
-    utc_dt = datetime.datetime.strptime(JJJHHMM, format1).replace(datetime.datetime.utcnow().year)
-    timestamp = calendar.timegm(utc_dt.timetuple())
-    return datetime.datetime.fromtimestamp(timestamp)
+def alert_start(JJJHHMM):
+    """Convert EAS date string to datetime format, in the closest year as the message does not tell"""
+    now = datetime.now(timezone.utc)
+    day = timedelta(days=int(JJJHHMM[:3]) - 1, hours=int(JJJHHMM[3:5]), minutes=int(JJJHHMM[5:]))
+    years = [datetime(now.year + y, 1, 1, tzinfo=timezone.utc) for y in (-1, 0, 1)]
+    return min((year + day for year in years), key=lambda start: abs(start - now))
 
 
 def fn_dt(dt, format1='%I:%M %p'):
@@ -44,22 +39,6 @@ def fn_dt(dt, format1='%I:%M %p'):
 
 
 # ZCZC-ORG-EEE-PSSCCC-PSSCCC+TTTT-JJJHHMM-LLLLLLLL-
-
-def format_error(info=''):
-    logging.warning(' '.join(['INVALID FORMAT', info]))
-
-
-def time_str(x, type1='hour'):
-    if x == 1:
-        return ''.join([str(x), ' ', type1])
-    elif x >= 2:
-        return ''.join([str(x), ' ', type1, 's'])
-
-
-def get_length(TTTT):
-    hh, mm = TTTT[:2], TTTT[2:]
-    return ' '.join(filter(None, (time_str(int(hh)), time_str(int(mm), type1='minute'))))
-
 
 def county_decode(input1, COUNTRY, LANG):
     """Convert SAME county/geographic code to text list"""
@@ -75,8 +54,8 @@ def county_decode(input1, COUNTRY, LANG):
             else:
                 county = 'TODOS'
         else:
-            county = defs.US_SAME_CODE[SSCCC]
-        return [' '.join(filter(None, (SAME__LOC[P], county))), defs.US_SAME_AREA[SS]]
+            county = defs.US_SAME_CODE.get(SSCCC, input1)
+        return [' '.join(filter(None, (SAME__LOC.get(P), county))), defs.US_SAME_AREA.get(SS, SS)]
     elif COUNTRY == 'MX':
         if SSCCC in defs.SAME_CTYB:
             # noinspection PyUnusedLocal
@@ -98,8 +77,8 @@ def county_decode(input1, COUNTRY, LANG):
             else:
                 county = 'TODOS'
         else:
-            county = defs.CA_SAME_CODE[SSCCC]
-        return [county, defs.CA_SAME_AREA[SS]]
+            county = defs.CA_SAME_CODE.get(SSCCC, input1)
+        return [county, defs.CA_SAME_AREA.get(SS, SS)]
 
 
 def get_division(input1, COUNTRY='US', LANG='EN'):
@@ -133,47 +112,13 @@ def get_division(input1, COUNTRY='US', LANG='EN'):
     return DIVISION
 
 
-def get_event(input1):
-    event = None
-    args = parse_arguments()
-    # noinspection PyBroadException
-    try:
-        if args.lang == 'SP':
-            event = defs.SAME__EEE__SP[input1]
-        else:
-            event = defs.SAME__EEE[input1]
-    except:
-        if input1[2:] in 'WAESTMN':
-            event = ' '.join(['Unknown', defs.SAME_UEEE[input1[2:]]])
-    return event
-
-
-def get_indicator(input1):
-    indicator = None
-    # noinspection PyBroadException
-    try:
-        if input1[2:] in 'WAESTMNR':
-            indicator = input1[2:]
-    except:
-        pass
-    return indicator
-
-
-def printf(output=''):
-    output = output.lstrip(' ')
-    output = ' '.join(output.split())
-    sys.stdout.write(''.join([output, '\n']))
-
-
-def alert_end(JJJHHMM, TTTT):
-    alertstart = alert_start(JJJHHMM)
-    delta = datetime.timedelta(hours=int(TTTT[:2]), minutes=int(TTTT[2:]))
-    return alertstart + delta
+def get_event(input1, LANG):
+    events = defs.SAME__EEE__SP if LANG == 'SP' else defs.SAME__EEE
+    return events.get(input1) or ' '.join(['Unknown', defs.SAME_UEEE.get(input1[2:], input1)])
 
 
 def alert_length(TTTT):
-    delta = datetime.timedelta(hours=int(TTTT[:2]), minutes=int(TTTT[2:]))
-    return delta.seconds
+    return timedelta(hours=int(TTTT[:2]), minutes=int(TTTT[2:]))
 
 
 def get_location(STATION=None, TYPE=None):
@@ -188,71 +133,32 @@ def get_location(STATION=None, TYPE=None):
     return location
 
 
-def check_watch(watch_list, PSSCCC_list, event_list, EEE):
-    if not watch_list:
-        watch_list = PSSCCC_list
-    if not event_list:
-        event_list = [EEE]
-    w, p = [], []
-    w += [item[1:] for item in watch_list]
-    p += [item[1:] for item in PSSCCC_list]
-    if (set(w) & set(p)) and EEE in event_list:
-        return True
-    else:
-        return False
-
-
-def kwdict(**kwargs):
-    return kwargs
-
-
-def format_message(command, ORG='WXR', EEE='RWT', PSSCCC=None, TTTT='0030', JJJHHMM='0010000', STATION=None, TYPE=None,
-                   LLLLLLLL=None, COUNTRY='US', LANG='EN', MESSAGE=None, **kwargs):
-    if PSSCCC is None:
-        PSSCCC = []
-    return command.format(ORG=ORG, EEE=EEE, TTTT=TTTT, JJJHHMM=JJJHHMM, STATION=STATION, TYPE=TYPE, LLLLLLLL=LLLLLLLL,
-                          COUNTRY=COUNTRY, LANG=LANG, event=get_event(EEE), type=get_indicator(EEE),
-                          end=fn_dt(alert_end(JJJHHMM, TTTT)), start=fn_dt(alert_start(JJJHHMM)),
-                          organization=defs.SAME__ORG[LANG][ORG]['NAME'][COUNTRY], PSSCCC='-'.join(PSSCCC),
-                          location=get_location(STATION, TYPE), date=fn_dt(datetime.datetime.now(), '%c'),
-                          length=get_length(TTTT), seconds=alert_length(TTTT), MESSAGE=MESSAGE, **kwargs)
-
-
-def readable_message(ORG='WXR', EEE='RWT', PSSCCC=None, TTTT='0030', JJJHHMM='0010000', STATION=None, TYPE=None,
-                     LLLLLLLL=None, COUNTRY='US', LANG='EN', wraplen=78, noprint=False):
-    if PSSCCC is None:
-        PSSCCC = []
+def readable_message(ORG, EEE, PSSCCC, end, STATION, TYPE, LLLLLLLL, COUNTRY, LANG='EN'):
+    text = defs.MSG__TEXT[LANG]
     location = get_location(STATION, TYPE)
-    MSG = [format_message(defs.MSG__TEXT[LANG]['MSG1'], ORG=ORG, EEE=EEE, TTTT=TTTT, JJJHHMM=JJJHHMM, STATION=STATION,
-                          TYPE=TYPE, COUNTRY=COUNTRY, LANG=LANG,
-                          article=defs.MSG__TEXT[LANG][defs.SAME__ORG[LANG][ORG]['ARTICLE'][COUNTRY]].title(),
-                          has=defs.MSG__TEXT[LANG]['HAS'] if not defs.SAME__ORG[LANG][ORG]['PLURAL'] else
-                          defs.MSG__TEXT[LANG]['HAVE'],
-                          preposition=defs.MSG__TEXT[LANG]['IN'] if location != '' else '')]
+    organization = defs.SAME__ORG[LANG].get(ORG) or {
+        'NAME': {COUNTRY: ' '.join(['Unknown originator', ORG])}, 'PLURAL': False, 'ARTICLE': {COUNTRY: ''}
+    }
+    MSG = [text['MSG1'].format(
+        article=text.get(organization['ARTICLE'][COUNTRY], '').title(),
+        organization=organization['NAME'][COUNTRY],
+        preposition=text['IN'] if location != '' else '',
+        location=location,
+        has=text['HAVE'] if organization['PLURAL'] else text['HAS'],
+        event=get_event(EEE, LANG),
+        end=fn_dt(end.astimezone()))]
     current_state = None
     for idx, item in enumerate(PSSCCC):
         county, state = county_decode(item, COUNTRY, LANG)
         if current_state != state:
             DIVISION = get_division(PSSCCC[idx][1:3], COUNTRY, LANG)
-            output = defs.MSG__TEXT[LANG]['MSG2'].format(conjunction='' if idx == 0 else defs.MSG__TEXT[LANG]['AND'],
-                                                         state=state, division=DIVISION)
-            MSG += [''.join(output)]
+            MSG += [text['MSG2'].format(conjunction='' if idx == 0 else text['AND'], state=state, division=DIVISION)]
             current_state = state
-        MSG += [defs.MSG__TEXT[LANG]['MSG3'].format(
-            county=county if county != state else defs.MSG__TEXT[LANG]['ALL'].upper(),
+        MSG += [text['MSG3'].format(
+            county=county if county != state else text['ALL'].upper(),
             punc=',' if idx != len(PSSCCC) - 1 else '.')]
-    MSG += [defs.MSG__TEXT[LANG]['MSG4']]
+    MSG += [text['MSG4']]
     MSG += [''.join(['(', LLLLLLLL, ')'])]
-    if not noprint:
-        printf()
-        if wraplen > 0:
-            output = textwrap.wrap(''.join(MSG), 78)
-            for item in output:
-                printf(item)
-            printf()
-        else:
-            printf(''.join(MSG))
-
     return ''.join(MSG)
 
 
@@ -274,270 +180,59 @@ def clean_msg(same):
     return same
 
 
-def same_decode_string(same, lang='EN', same_watch=None, event_watch=None, wraplen=0):
+def get_country(PSSCCC_list, LLLLLLLL):
+    """Tell the country by the location codes, and return the codes known there"""
+    tables = {'US': defs.US_SAME_CODE, 'CA': defs.CA_SAME_CODE, 'MX': defs.MX_SAME_CODE}
+    known = {
+        country: [code for code in PSSCCC_list if code[1:] in table] for country, table in tables.items()
+    }
+    # The US and Canada share some codes. Canadian stations call themselves "EC/GC/CA".
+    if LLLLLLLL.endswith('/CA'):
+        order = ['CA', 'US', 'MX']
+    else:
+        order = ['US', 'CA', 'MX']
+    # First one wins if equal
+    country = max(order, key=lambda c: len(known[c]))
+    return country, known[country]
+
+
+def same_decode_string(same, lang='EN'):
     msgs = []
     while len(same):
-        # noinspection PyUnusedLocal
-        tail = same
         # noinspection PyBroadException
         try:
             same = clean_msg(same)
         except:
-            return []
+            return msgs
         msgidx = same.find('ZCZC')
-        endidx = same.find('NNNN')
-        if msgidx != -1 and (endidx == -1 or endidx > msgidx):
-            # New message
-            # noinspection PyUnusedLocal
-            S1, S2 = None, None
-            # noinspection PyBroadException
-            try:
-                S1, S2 = same[msgidx:].split('+', 1)
-            except:
-                return []
-            # noinspection PyBroadException
-            try:
-                ZCZC, ORG, EEE, PSSCCC = S1.split('-', 3)
-            except:
-                return []
-            # noinspection PyBroadException
-            try:
-                PSSCCC_list = PSSCCC.split('-')
-            except:
-                pass
-            # noinspection PyBroadException
-            try:
-                TTTT, JJJHHMM, LLLLLLLL, tail = S2.split('-', 3)
-            except:
-                return []
-            # noinspection PyBroadException
-            try:
-                STATION, TYPE = LLLLLLLL.split('/')
-            except ValueError:
-                # Station doesn't have to have a /
-                STATION = LLLLLLLL
-                TYPE = None
-                pass
-            except:
-                STATION, TYPE = None, None
-            US_bad_list = []
-            CA_bad_list = []
-            MX_bad_list = []
-            for code in PSSCCC_list:
-                if code[1:] not in defs.US_SAME_CODE:
-                    US_bad_list.append(code)
-                if code[1:] not in defs.CA_SAME_CODE:
-                    CA_bad_list.append(code)
-                if code[1:] not in defs.MX_SAME_CODE:
-                    MX_bad_list.append(code)
-            if len(US_bad_list) < len(CA_bad_list) and len(US_bad_list) < len(MX_bad_list):
-                COUNTRY = 'US'
-            if len(US_bad_list) > len(CA_bad_list) and len(CA_bad_list) < len(MX_bad_list):
-                COUNTRY = 'CA'
-            if len(US_bad_list) > len(MX_bad_list) and len(CA_bad_list) > len(MX_bad_list):
-                COUNTRY = 'MX'
-            if len(US_bad_list) == len(MX_bad_list) and len(US_bad_list) == len(CA_bad_list):
-                if type == 'CA':
-                    COUNTRY = 'CA'
-                elif type == 'MX':
-                    COUNTRY = 'MX'
-                else:
-                    COUNTRY = 'US'
-            # noinspection PyUnboundLocalVariable
-            if COUNTRY == 'CA':
-                bad_list = CA_bad_list
-            elif COUNTRY == 'MX':
-                bad_list = MX_bad_list
-            elif COUNTRY == 'US':
-                bad_list = US_bad_list
-            for code in bad_list:
-                PSSCCC_list.remove(code)
-            PSSCCC_list.sort()
-            if check_watch(same_watch, PSSCCC_list, event_watch, EEE):
-                msg = {
-                    'originator': ORG,
-                    'event': EEE,
-                    'country': COUNTRY,
-                    'areas': PSSCCC_list,
-                    'start_time': alert_start(JJJHHMM),
-                    'duration': alert_length(TTTT),
-                    'end_time': alert_end(JJJHHMM, TTTT),
-                    'station': LLLLLLLL,
-                    'msg': readable_message(ORG, EEE, PSSCCC_list, TTTT, JJJHHMM, STATION, TYPE, LLLLLLLL, COUNTRY,
-                                           lang, wraplen, True)
-                }
-                msgs += [msg]
-        else:
-            if endidx == -1:
-                return msgs
-            else:
-                tail = same[msgidx:+len('NNNN')]
+        if msgidx == -1:
+            return msgs
+        # New message
+        try:
+            S1, S2 = same[msgidx:].split('+', 1)
+            ZCZC, ORG, EEE, PSSCCC = S1.split('-', 3)
+            TTTT, JJJHHMM, LLLLLLLL, tail = S2.split('-', 3)
+            start, length = alert_start(JJJHHMM), alert_length(TTTT)
+        except ValueError:
+            return msgs
+        # Station doesn't have to have a /
+        STATION, _, TYPE = LLLLLLLL.partition('/')
+        PSSCCC_list = PSSCCC.split('-')
+        COUNTRY, known = get_country(PSSCCC_list, LLLLLLLL)
+        # An alert for unknown places is still an alert
+        PSSCCC_list = sorted(known or PSSCCC_list)
+        end = start + length
+        msgs += [{
+            'originator': ORG,
+            'event': EEE,
+            'country': COUNTRY,
+            'areas': PSSCCC_list,
+            'start_time': start,
+            'duration': int(length.total_seconds()),
+            'end_time': end,
+            'station': LLLLLLLL,
+            'msg': readable_message(ORG, EEE, PSSCCC_list, end, STATION, TYPE, LLLLLLLL, COUNTRY, lang)
+        }]
         # Move ahead and look for more
         same = tail
     return msgs
-
-def same_decode(same, lang, same_watch=None, event_watch=None, call=None, command=None):
-    args = parse_arguments()
-    while len(same):
-        # noinspection PyUnusedLocal
-        tail = same
-        # noinspection PyBroadException
-        try:
-            same = clean_msg(same)
-        except:
-            return
-        msgidx = same.find('ZCZC')
-        endidx = same.find('NNNN')
-        if msgidx != -1 and (endidx == -1 or endidx > msgidx):
-            # New message
-            logging.debug('-' * 30)
-            logging.debug(' '.join(['    Identifer found >', 'ZCZC']))
-            # noinspection PyUnusedLocal
-            S1, S2 = None, None
-            # noinspection PyBroadException
-            try:
-                S1, S2 = same[msgidx:].split('+', 1)
-            except:
-                format_error()
-                return
-            # noinspection PyBroadException
-            try:
-                ZCZC, ORG, EEE, PSSCCC = S1.split('-', 3)
-            except:
-                format_error()
-                return
-            logging.debug(' '.join(['   Originator found >', ORG]))
-            logging.debug(' '.join(['   Event Code found >', EEE]))
-            # noinspection PyBroadException
-            try:
-                PSSCCC_list = PSSCCC.split('-')
-            except:
-                format_error()
-            # noinspection PyBroadException
-            try:
-                TTTT, JJJHHMM, LLLLLLLL, tail = S2.split('-', 3)
-            except:
-                format_error()
-                return
-            logging.debug(' '.join(['   Purge Time found >', TTTT]))
-            logging.debug(' '.join(['    Date Code found >', JJJHHMM]))
-            logging.debug(' '.join(['Location Code found >', LLLLLLLL]))
-            # noinspection PyBroadException
-            try:
-                STATION, TYPE = LLLLLLLL.split('/')
-            except ValueError:
-                # Station doesn't have to have a /
-                STATION = LLLLLLLL
-                TYPE = None
-                pass
-            except:
-                STATION, TYPE = None, None
-                format_error()
-            # noinspection PyUnboundLocalVariable
-            logging.debug(' '.join(['   SAME Codes found >', str(len(PSSCCC_list))]))
-            US_bad_list = []
-            CA_bad_list = []
-            MX_bad_list = []
-            for code in PSSCCC_list:
-                if code[1:] not in defs.US_SAME_CODE:
-                    US_bad_list.append(code)
-                if code[1:] not in defs.CA_SAME_CODE:
-                    CA_bad_list.append(code)
-                if code[1:] not in defs.MX_SAME_CODE:
-                    MX_bad_list.append(code)
-            if len(US_bad_list) < len(CA_bad_list) and len(US_bad_list) < len(MX_bad_list):
-                COUNTRY = 'US'
-            if len(US_bad_list) > len(CA_bad_list) and len(CA_bad_list) < len(MX_bad_list):
-                COUNTRY = 'CA'
-            if len(US_bad_list) > len(MX_bad_list) and len(CA_bad_list) > len(MX_bad_list):
-                COUNTRY = 'MX'
-            if len(US_bad_list) == len(MX_bad_list) and len(US_bad_list) == len(CA_bad_list):
-                if type == 'CA':
-                    COUNTRY = 'CA'
-                elif type == 'MX':
-                    COUNTRY = 'MX'
-                else:
-                    COUNTRY = 'US'
-            # noinspection PyUnboundLocalVariable
-            if COUNTRY == 'CA':
-                bad_list = CA_bad_list
-            elif COUNTRY == 'MX':
-                bad_list = MX_bad_list
-            elif COUNTRY == 'US':
-                bad_list = US_bad_list
-            # noinspection PyUnboundLocalVariable
-            logging.debug(' '.join(['Invalid Codes found >', str(len(bad_list)), ', '.join(bad_list)]))
-            logging.debug(' '.join(['            Country >', COUNTRY]))
-            logging.debug('-' * 30)
-            for code in bad_list:
-                PSSCCC_list.remove(code)
-            PSSCCC_list.sort()
-            if check_watch(same_watch, PSSCCC_list, event_watch, EEE):
-                MESSAGE = readable_message(ORG, EEE, PSSCCC_list, TTTT, JJJHHMM, STATION, TYPE, LLLLLLLL, COUNTRY,
-                                           lang, args.wrap)
-                if command:
-                    if call:
-                        l_cmd = []
-                        for cmd in command:
-                            l_cmd.append(
-                                format_message(cmd, ORG, EEE, PSSCCC_list, TTTT, JJJHHMM, STATION, TYPE, LLLLLLLL,
-                                               COUNTRY, lang, MESSAGE))
-                        try:
-                            subprocess.call([call] + l_cmd)
-                        except Exception as detail:
-                            logging.error(detail)
-                            return
-                        pass
-                    else:
-                        f_cmd = format_message(' '.join(command), ORG, EEE, PSSCCC_list, TTTT, JJJHHMM, STATION, TYPE,
-                                               LLLLLLLL, COUNTRY, lang, MESSAGE)
-                        printf(f_cmd)
-        else:
-            if endidx == -1:
-                logging.warning('Valid identifer not found.')
-                return
-            else:
-                logging.debug(' '.join(['End of Message found >', 'NNNN', str(msgidx)]))
-                tail = same[msgidx:+len('NNNN')]
-        # Move ahead and look for more
-        same = tail
-
-
-def parse_arguments():
-    parser = argparse.ArgumentParser(description=defs.DESCRIPTION, prog=defs.PROGRAM, fromfile_prefix_chars='@')
-    parser.add_argument('--msg', help='message to decode')
-    parser.add_argument('--same', nargs='*', help='filter by SAME code')
-    parser.add_argument('--event', nargs='*', help='filter by event code')
-    parser.add_argument('--lang', default='EN', help='set language')
-    parser.add_argument('--loglevel', default=40, type=int, choices=[10, 20, 30, 40, 50], help='set log level')
-    parser.add_argument('--version', action='version', version=' '.join([defs.PROGRAM, defs.VERSION]),
-                        help='show version infomation and exit')
-    parser.add_argument('--call', help='call external command')
-    parser.add_argument('--command', nargs='*', help='command message')
-    parser.add_argument('--wrap', type=int, default=78, help='line wrap length')
-    args, unknown = parser.parse_known_args()
-    return args
-
-
-def main():
-    args = parse_arguments()
-    args.lang = args.lang.upper()
-
-    logging.basicConfig(level=args.loglevel, format='%(levelname)s: %(message)s')
-    if args.msg:
-        same_decode(args.msg, args.lang, same_watch=args.same, event_watch=args.event,
-                    call=args.call, command=args.command)
-    else:
-        for line in sys.stdin:
-            logging.debug(line)
-            same_decode(line, args.lang, same_watch=args.same, event_watch=args.event,
-                        call=args.call, command=args.command)
-
-
-if __name__ == "__main__":
-    try:
-        main()
-    except KeyboardInterrupt:
-        pass
-    except Exception as e:
-        sys.stdout.write('Error: ' + str(e) + '\n')

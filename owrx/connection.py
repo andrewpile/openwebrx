@@ -46,7 +46,9 @@ class Client(Handler, metaclass=ABCMeta):
                     else:
                         self.send(data)
                     self.multithreadingQueue.task_done()
-                except (EOFError, OSError, ValueError):
+                except (TypeError, ValueError):
+                    logger.exception("Skipping a message that cannot be sent")
+                except (EOFError, OSError):
                     run = False
                 except Exception:
                     logger.exception("Exception on client multithreading queue")
