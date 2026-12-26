@@ -601,7 +601,7 @@ h2 {
     font-size: 14px;
 }
 
-.heard button {
+.heard .play {
     display: grid;
     grid-template-columns: 28px minmax(0, 1fr) auto;
     align-items: center;
@@ -610,7 +610,7 @@ h2 {
     text-align: left;
 }
 
-.heard button:disabled {
+.heard .play:disabled {
     color: var(--muted);
     cursor: default;
 }
@@ -630,8 +630,18 @@ h2 {
     font-size: 15px;
 }
 
-.heard .current {
+.heard .current .play {
     color: var(--accent);
+}
+
+.heard .said {
+    max-width: 100%;
+    padding-right: 0;
+    padding-left: 28px;
+}
+
+.heard .transcript {
+    padding: 0 0 10px 28px;
 }
 
 .heard p, #stations-message {

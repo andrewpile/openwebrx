@@ -319,7 +319,7 @@ Recordings.renderSaid = function(r) {
 Recordings.renderTranscript = function(r) {
     var data = this.transcripts[r.name];
     var $all = $('<div class="transcript"></div>');
-    if (!data) return $all.append($('<p></p>').text(data === null? 'Can not get the transcript.' : 'Loading\u2026'));
+    if (!data) return $all.append(this.renderLines(r.name));
 
     var link = (c) => $('<a target="_blank" rel="noopener"></a>')
         .attr('href', data.lookup.replace('{}', c.callsign))
@@ -328,22 +328,26 @@ Recordings.renderTranscript = function(r) {
         var calls = data.callsigns.filter((c) => c.sure === sure);
         if (calls.length) $all.append($('<p class="calls"></p>').append($('<span></span>').text(title), calls.map(link)));
     });
-    return $all.append(
-        $('<ol></ol>').append(data.transcript.map((s) => $('<li></li>').append(
-            $('<button type="button"></button>').val(s.start).append(
-                $('<time></time>').text(this.printLength(s.start)),
-                $('<span></span>').text(s.text)
-            )
-        ))),
-        $('<p>Written down by a computer, so expect mistakes.</p>')
-    );
+    return $all.append(this.renderLines(r.name), $('<p>Written down by a computer, so expect mistakes.</p>'));
+};
+
+// What was said, each line with the time to play it from
+Recordings.renderLines = function(name) {
+    var data = this.transcripts[name];
+    if (!data) return $('<p></p>').text(data === null? 'Can not get the transcript.' : 'Loading\u2026');
+    return $('<ol></ol>').append(data.transcript.map((s) => $('<li></li>').append(
+        $('<button type="button"></button>').val(s.start).append(
+            $('<time></time>').text(this.printLength(s.start)),
+            $('<span></span>').text(s.text)
+        )
+    )));
 };
 
 Recordings.showTranscript = function(name) {
     this.open = name;
     this.render();
-    if (!name || this.transcripts[name]) return;
-    this.fetch('recordings/' + name + '.json').then((data) => {
+    if (!name || this.transcripts[name]) return Promise.resolve();
+    return this.fetch('recordings/' + name + '.json').then((data) => {
         if (data.transcript) this.transcripts[name] = data;
     }).catch(() => { this.transcripts[name] = null; }).then(() => this.render());
 };
@@ -351,10 +355,12 @@ Recordings.showTranscript = function(name) {
 // Show which line of the transcript is being said
 Recordings.markLine = function() {
     var time = this.audio.currentTime + 0.05;
-    var $lines = $('.recording.current .transcript button');
-    var now = $lines.toArray().filter((line) => parseFloat(line.value) <= time).pop();
-    $lines.each(function() {
-        $(this).toggleClass('now', this === now).attr('aria-current', this === now? 'true' : null);
+    $('.current .transcript').each(function() {
+        var $lines = $(this).find('button');
+        var now = $lines.toArray().filter((line) => parseFloat(line.value) <= time).pop();
+        $lines.each(function() {
+            $(this).toggleClass('now', this === now).attr('aria-current', this === now? 'true' : null);
+        });
     });
 };
 

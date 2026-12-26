@@ -19,8 +19,13 @@ StationMap.init = function() {
     $('#stations').on('click', '.station > button', function() {
         var callsign = $(this).parent().data('callsign');
         me.select(me.selected === callsign? null : callsign, false);
-    }).on('click', '.heard button', function() {
+    }).on('click', '.heard .play', function() {
         me.play(this.value);
+    }).on('click', '.heard .said', function() {
+        var name = $(this).closest('.talk').data('name');
+        Recordings.showTranscript(Recordings.open === name? null : name);
+    }).on('click', '.heard .transcript button', function() {
+        me.play($(this).closest('.talk').data('name'), parseFloat(this.value));
     });
     $('#doubtful').on('click', function() {
         me.doubtful = !me.doubtful;
@@ -128,6 +133,7 @@ StationMap.render = function() {
         .text(this.doubtful? 'Hide doubtful' : 'Show ' + rest + ' doubtful');
     $('#stations-message').prop('hidden', shown.length > 0)
         .text('Nobody yet. Stations show up here once their call sign is heard in a recording.');
+    Recordings.markLine();
     this.draw();
 };
 
@@ -155,14 +161,15 @@ StationMap.printWhen = function(time) {
     return day + ', ' + Recordings.printTime(time);
 };
 
-// When and where a station was heard, to listen to again
+// When and where a station was heard and what was said, to listen to again
 StationMap.renderHeard = function(s) {
     var current = Recordings.current && Recordings.current.name, playing = !Recordings.audio.paused;
     return $('<div class="heard"></div>').append(
         s.heard.slice(0, 20).map((h) => {
-            var here = h.name === current;
-            return $('<button type="button"></button>').val(h.name).prop('disabled', !h.recorded)
-                .toggleClass('current', here).append(
+            var here = h.name === current, open = h.recorded && h.name === Recordings.open;
+            var r = this.recordings && this.recordings[h.name];
+            var $play = $('<button type="button" class="play"></button>').val(h.name).prop('disabled', !h.recorded)
+                .append(
                     $('<span class="icon"></span>').html(h.recorded? Recordings.icons[here && playing? 'pause' : 'play'] : ''),
                     $('<span></span>').text(this.printWhen(h.started)),
                     $('<span class="freq"></span>').append(
@@ -170,28 +177,39 @@ StationMap.renderHeard = function(s) {
                         $('<small></small>').text(h.recorded? h.modulation.toUpperCase() : 'Deleted')
                     )
                 );
+            return $('<div class="talk"></div>').attr('data-name', h.name).toggleClass('current', here).append(
+                $play,
+                h.recorded && r? Recordings.renderSaid(r) : null,
+                open? $('<div class="transcript"></div>').append(Recordings.renderLines(h.name)) : null
+            );
         }),
-        $('<p></p>').text(!this.isLocated(s)? 'Not on the map, as the place is not known.' : s.exact?
-            'Placed by the ZIP code of the license. They may be somewhere else.' :
-            'Only the country is known, so this is just the middle of it.'
-        ).append(' ', $('<a target="_blank" rel="noopener">Look up</a>').attr('href', this.lookup.replace('{}', s.callsign)))
+        $('<p></p>').text(!this.isLocated(s)? 'Not on the map, as the place is not known. ' : s.exact? '' :
+            'Only the country is known, so this is just the middle of it. '
+        ).append($('<a target="_blank" rel="noopener">Look up</a>').attr('href', this.lookup.replace('{}', s.callsign)))
     );
 };
 
-StationMap.play = function(name) {
+StationMap.loadRecordings = function(callsign) {
+    return Recordings.fetch('recordings.json?' + new URLSearchParams({ q: callsign })).then((data) => {
+        if (this.selected !== callsign) return;
+        this.recordings = Object.fromEntries(data.recordings.map((r) => [r.name, r]));
+        this.render();
+    }).catch(() => {});
+};
+
+// Starts over or stops, unless there is a time to play from
+StationMap.play = function(name, time) {
     var callsign = this.selected;
     var go = () => {
         var r = this.recordings && this.recordings[name];
-        if (!r) return;
+        if (!r || this.selected !== callsign) return;
         // Go on with this station, not with the whole list
         Recordings.queue = this.find(callsign).heard.map((h) => this.recordings[h.name]).filter((x) => x);
-        Recordings.toggle(r);
+        if (time === undefined) Recordings.toggle(r);
+        else Recordings.playFrom(r, time);
     };
     if (this.recordings && this.recordings[name]) return go();
-    Recordings.fetch('recordings.json?' + new URLSearchParams({ q: callsign })).then((data) => {
-        this.recordings = Object.fromEntries(data.recordings.map((r) => [r.name, r]));
-        if (this.selected === callsign) go();
-    }).catch(() => {});
+    this.loadRecordings(callsign).then(go);
 };
 
 //
@@ -244,10 +262,13 @@ StationMap.fit = function() {
     this.map.fitBounds(points, { padding: [32, 32], maxZoom: 7 });
 };
 
-// Bring the selected station into view in the list
-StationMap.reveal = function() {
-    var $station = $('.station.open');
-    if ($station.length) $station[0].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+// Bring the selected station into view in the list. If it does not fit, start
+// at its top when it was just chosen, and leave it where it is otherwise.
+StationMap.reveal = function(chosen) {
+    var station = $('.station.open')[0];
+    if (!station) return;
+    var fits = station.offsetHeight <= $('#stations .list')[0].clientHeight;
+    if (fits || chosen) station.scrollIntoView({ block: fits? 'nearest' : 'start', behavior: 'smooth' });
 };
 
 // Chosen in the list, it comes into view on the map too
@@ -257,7 +278,12 @@ StationMap.select = function(callsign, fromMap) {
     this.recordings = null;
     this.render();
     if (!callsign) return;
-    this.reveal();
+    this.reveal(true);
+    var last = this.find(callsign).heard.find((h) => h.recorded);
+    if (last) {
+        Promise.all([this.loadRecordings(callsign), Recordings.showTranscript(last.name)])
+            .then(() => { if (this.selected === callsign) this.reveal(true); });
+    }
     if (!fromMap && this.markers[callsign]) {
         var points = L.latLngBounds([this.markers[callsign].getLatLng(), [this.receiver.lat, this.receiver.lon]]);
         if (!this.map.getBounds().contains(points)) this.map.fitBounds(points, { padding: [40, 40], maxZoom: 7 });
