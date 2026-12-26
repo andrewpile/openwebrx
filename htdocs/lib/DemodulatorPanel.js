@@ -227,8 +227,11 @@ DemodulatorPanel.prototype._apply = function(params) {
     } else {
         this.setMode(params.mod);
     }
-    this.getDemodulator().set_offset_frequency(params.offset_frequency);
-    this.getDemodulator().setSquelch(params.squelch_level);
+    var demod = this.getDemodulator();
+    if (!demod) return;
+    demod.set_offset_frequency(params.offset_frequency);
+    // Links to a frequency come without a squelch level
+    if (typeof(params.squelch_level) !== 'undefined') demod.setSquelch(params.squelch_level);
     this.updateButtons();
 };
 

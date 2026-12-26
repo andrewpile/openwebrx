@@ -301,6 +301,7 @@ function scale_canvas_mousewheel(evt) {
     for (var i = 0; i < demodulators.length; i++) event_handled |= demodulators[i].envelope.wheel(evt.pageX, dir, adjustWidth);
     // If not handled by demodulators, default to tuning or zooming
     if (!event_handled) canvas_mousewheel(evt);
+    evt.preventDefault();
 }
 
 function scale_px_from_freq(f, range) {
@@ -1374,8 +1375,7 @@ function init_canvas_container() {
     canvas_container.addEventListener("touchend", process_touch, false);
     canvas_container.addEventListener("touchcancel", process_touch, false);
     canvas_container.addEventListener("touchstart", process_touch, false);
-    var frequency_container = $("#openwebrx-frequency-container");
-    frequency_container.on("wheel", canvas_mousewheel, false);
+    $("#openwebrx-bookmarks-container")[0].addEventListener("wheel", canvas_mousewheel, false);
 }
 
 function shift_canvases() {
@@ -1720,6 +1720,9 @@ function secondary_demod_init() {
     message_panels.push($('#openwebrx-panel-js8-message').js8());
 }
 
+// Pieces of text to keep, as decoders may run for days
+var secondary_demod_max_text = 10000;
+
 function secondary_demod_push_data(x) {
     x = Array.from(x).filter(function (y) {
         var c = y.charCodeAt(0);
@@ -1733,7 +1736,8 @@ function secondary_demod_push_data(x) {
         return y;
     }).join("");
 
-    $("#openwebrx-cursor-blink").before(x);
+    var text = $("#openwebrx-cursor-blink").before(x)[0].parentNode;
+    while (text.childNodes.length > secondary_demod_max_text) text.firstChild.remove();
 
     var nano = $('#openwebrx-digimode-content');
     nano.nanoScroller();
