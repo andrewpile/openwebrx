@@ -115,6 +115,13 @@ class AssetsTest(unittest.TestCase):
     def testMissingFile(self):
         self.assertEqual(self.get("missing.js", OwrxAssetsController).code, 404)
 
+    def testFolder(self):
+        (self.root / "lib").mkdir()
+        self.assertEqual(self.get("lib", OwrxAssetsController).code, 404)
+
+    def testBadDate(self):
+        self.assertEqual(self.get("a.js", OwrxAssetsController, **{"If-Modified-Since": "yesterday"}).code, 200)
+
     def testPagesAreCompressed(self):
         self.write("page.html", '<script src="static/a.js"></script> ${name}')
         handler = Handler({})

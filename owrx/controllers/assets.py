@@ -92,9 +92,12 @@ class ModificationAwareController(Controller):
     def wasModified(self, modified):
         if "If-Modified-Since" not in self.handler.headers:
             return True
-        client_modified = datetime.strptime(
-            self.handler.headers["If-Modified-Since"], "%a, %d %b %Y %H:%M:%S %Z"
-        ).replace(tzinfo=timezone.utc)
+        try:
+            client_modified = datetime.strptime(
+                self.handler.headers["If-Modified-Since"], "%a, %d %b %Y %H:%M:%S %Z"
+            ).replace(tzinfo=timezone.utc)
+        except ValueError:
+            return True
         return modified.replace(microsecond=0) > client_modified
 
 
@@ -121,7 +124,7 @@ class AssetsController(GzipMixin, ModificationAwareController, metaclass=ABCMeta
             if content_type is None:
                 (content_type, encoding) = mimetypes.guess_type(self.getFilePath(file))
             self.send_response(data, content_type=content_type, last_modified=modified, max_age=MAX_AGE)
-        except FileNotFoundError:
+        except (FileNotFoundError, IsADirectoryError):
             self.send_response("file not found", code=404)
 
     def indexAction(self):
@@ -158,7 +161,7 @@ class OwrxAssetsController(TextAssetsController, AssetsController):
             return
         try:
             self.serve_text([file], content_type)
-        except FileNotFoundError:
+        except (FileNotFoundError, IsADirectoryError):
             self.send_response("file not found", code=404)
 
     def getFilePath(self, file):
