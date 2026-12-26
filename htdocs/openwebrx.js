@@ -23,8 +23,6 @@
 
 */
 
-is_firefox = navigator.userAgent.indexOf("Firefox") >= 0;
-
 var bandwidth;
 var center_freq;
 var fft_size;
@@ -159,17 +157,6 @@ function setSmeterAbsoluteValue(value) //the value that comes from `csdr squelch
     $('.openwebrx-value-level').text(
         isFinite(logValue)? logValue.toFixed(0).replace('-', '\u2212') + ' dB' : ''
     );
-}
-
-function typeInAnimation(element, timeout, what, onFinish) {
-    if (!what) {
-        onFinish();
-        return;
-    }
-    element.innerHTML += what[0];
-    window.setTimeout(function () {
-        typeInAnimation(element, timeout, what.substring(1), onFinish);
-    }, timeout);
 }
 
 
@@ -1055,7 +1042,7 @@ function on_ws_recv(evt) {
                     case "profiles":
                         var listbox = $("#openwebrx-sdr-profiles-listbox");
                         listbox.html(json['value'].map(function (profile) {
-                            return '<option value="' + profile['id'] + '">' + profile['name'] + "</option>";
+                            return Utils.html`<option value="${profile['id']}">${profile['name']}</option>`;
                         }).join(""));
                         $('#openwebrx-sdr-profiles-listbox').val(currentprofile.toString());
                         CommandMenu.updateBand();
@@ -1245,13 +1232,14 @@ function check_page_version() {
     });
 }
 
+// Log given text, or ready-made markup.
 function divlog(what, is_error) {
     is_error = !!is_error;
     if (is_error) {
-        what = "<span class=\"webrx-error\">" + what + "</span>";
+        what = Utils.html`<span class="webrx-error">${what}</span>`;
         Output.notify('messages'); //show panel if any error is present
     }
-    $('#openwebrx-messages').append('<div>' + what + '</div>').scrollTop(1e9);
+    Utils.appendLine('#openwebrx-messages', Utils.html`<div>${what}</div>`);
 }
 
 var volumeBeforeMute = 100.0;

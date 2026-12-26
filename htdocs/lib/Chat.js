@@ -22,13 +22,10 @@ Chat.setNickname = function(nickname) {
 };
 
 Chat.recvMessage = function(nickname, text, color = 'inherit') {
-    $('#openwebrx-chat-messages').append('<div>'
-      + Utils.HHMMSS(Date.now(), true) + '&nbsp;['
-      + '<span class="chatname" style="color:' + color + ';">'
-      + Utils.htmlEscape(nickname) + '</span>]:&nbsp;'
-      + '<span class="chatmessage">' + Utils.htmlEscape(text)
-      + '</span></div>'
-    ).scrollTop(1e9);
+    Utils.appendLine('#openwebrx-chat-messages',
+        Utils.html`<div>${Utils.HHMMSS(Date.now(), true)}&nbsp;[<span class="chatname" style="color:${color};">${
+            nickname}</span>]:&nbsp;<span class="chatmessage">${text}</span></div>`
+    );
     Output.notify('chat');
 };
 
