@@ -1,8 +1,18 @@
 from datetime import datetime, timezone
+import json
 
 
-class BodySizeError(Exception):
-    pass
+class RequestError(Exception):
+    """The request cannot be answered because of what it says. Gets sent back with this status."""
+
+    def __init__(self, message: str, code: int = 400):
+        super().__init__(message)
+        self.code = code
+
+
+class BodySizeError(RequestError):
+    def __init__(self):
+        super().__init__("HTTP body exceeds maximum allowed size", 413)
 
 
 class Controller(object):
@@ -50,13 +60,22 @@ class Controller(object):
     def set_response_cookies(self, cookies):
         self.responseCookies = cookies
 
-    def get_body(self, max_size=None):
-        if "Content-Length" not in self.handler.headers:
-            return None
-        length = int(self.handler.headers["Content-Length"])
-        if max_size is not None and length > max_size:
-            raise BodySizeError("HTTP body exceeds maximum allowed size")
-        return self.handler.rfile.read(length)
+    def get_body(self, max_size=2 * 1024 * 1024):
+        length = self.handler.headers.get("Content-Length", "")
+        if not length.isdecimal():
+            raise RequestError("length of HTTP body is missing", 411)
+        if int(length) > max_size:
+            raise BodySizeError()
+        return self.handler.rfile.read(int(length))
+
+    def read_json(self):
+        try:
+            return json.loads(self.get_body().decode("utf-8"))
+        except ValueError:
+            raise RequestError("HTTP body is not JSON")
+
+    def send_json(self, content, code=200, **options):
+        self.send_response(json.dumps(content), code=code, content_type="application/json", **options)
 
     def handle_request(self):
         action = "indexAction"

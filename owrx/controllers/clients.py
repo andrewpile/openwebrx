@@ -1,3 +1,4 @@
+from owrx.controllers import RequestError
 from owrx.controllers.admin import AuthorizationMixin
 from owrx.controllers.template import WebpageController
 from owrx.client import ClientRegistry
@@ -6,7 +7,6 @@ from owrx.markup import join, render
 
 from datetime import datetime
 
-import json
 
 import logging
 
@@ -85,36 +85,26 @@ class ClientController(AuthorizationMixin, WebpageController):
         """, action, c["ip"], action)
 
     def ban(self):
+        data = self.read_json()
         try:
-            data = json.loads(self.get_body().decode("utf-8"))
-            mins = int(data["mins"]) if "mins" in data else 0
-            if "ip" in data and mins > 0:
-                logger.info("Banning {0} for {1} minutes".format(data["ip"], mins))
-                ClientRegistry.getSharedInstance().banIp(data["ip"], mins)
-            self.send_response("{}", content_type="application/json", code=200)
-        except Exception as e:
-            logger.debug("ban(): " + str(e))
-            self.send_response("{}", content_type="application/json", code=400)
+            mins = int(data.get("mins", 0))
+        except ValueError:
+            raise RequestError("invalid time")
+        if "ip" in data and mins > 0:
+            logger.info("Banning {0} for {1} minutes".format(data["ip"], mins))
+            ClientRegistry.getSharedInstance().banIp(data["ip"], mins)
+        self.send_json({})
 
     def unban(self):
-        try:
-            data = json.loads(self.get_body().decode("utf-8"))
-            if "ip" in data:
-                logger.info("Unbanning {0}".format(data["ip"]))
-                ClientRegistry.getSharedInstance().unbanIp(data["ip"])
-            self.send_response("{}", content_type="application/json", code=200)
-        except Exception as e:
-            logger.debug("unban(): " + str(e))
-            self.send_response("{}", content_type="application/json", code=400)
+        data = self.read_json()
+        if "ip" in data:
+            logger.info("Unbanning {0}".format(data["ip"]))
+            ClientRegistry.getSharedInstance().unbanIp(data["ip"])
+        self.send_json({})
 
     def broadcast(self):
-        try:
-            data = json.loads(self.get_body().decode("utf-8"))
-            text = data["text"].strip() if "text" in data else ""
-            if len(text) > 0:
-                logger.info("Broadcasting '{0}' to all clients".format(text))
-                ClientRegistry.getSharedInstance().broadcastAdminMessage(text)
-            self.send_response("{}", content_type="application/json", code=200)
-        except Exception as e:
-            logger.debug("broadcast(): " + str(e))
-            self.send_response("{}", content_type="application/json", code=400)
+        text = self.read_json().get("text", "").strip()
+        if len(text) > 0:
+            logger.info("Broadcasting '{0}' to all clients".format(text))
+            ClientRegistry.getSharedInstance().broadcastAdminMessage(text)
+        self.send_json({})

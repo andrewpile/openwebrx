@@ -1,5 +1,6 @@
 from owrx.bands import Bandplan
 from owrx.config import Config
+from owrx.controllers import RequestError
 from owrx.controllers.assets import GzipMixin
 from owrx.controllers.template import WebpageController
 from owrx.sdr import SdrService
@@ -7,7 +8,6 @@ from owrx.voice import Listener, VoiceService
 from owrx.voice.library import VoiceLibrary
 from owrx.voice.stations import Stations
 
-import json
 import os
 import re
 
@@ -30,7 +30,10 @@ class RecordingsController(GzipMixin, WebpageController):
             recordings = [r for r in recordings if self._contains(r, words)]
         total = len(recordings)
         if "before" in self.request.query:
-            before = int(self.request.query["before"][0])
+            try:
+                before = int(self.request.query["before"][0])
+            except ValueError:
+                raise RequestError("invalid time")
             recordings = [r for r in recordings if r["started"] < before]
         content = {
             "active": [self._addBand(r) for r in VoiceService.getActive()],
@@ -40,7 +43,7 @@ class RecordingsController(GzipMixin, WebpageController):
             "tunable": self._getTunable(),
             "transcribing": bool(Config.get()["speech_url"]),
         }
-        self.send_response(json.dumps(content), content_type="application/json", headers={"Cache-Control": "no-store"})
+        self.send_json(content, headers={"Cache-Control": "no-store"})
 
     def _contains(self, recording: dict, words: list) -> bool:
         text = " ".join(
@@ -85,7 +88,7 @@ class StationsController(GzipMixin, WebpageController):
             "receiver": {k: config["receiver_gps"][k] for k in ("lat", "lon")},
             "lookup": config["callsign_url"],
         }
-        self.send_response(json.dumps(content), content_type="application/json", headers={"Cache-Control": "no-store"})
+        self.send_json(content, headers={"Cache-Control": "no-store"})
 
 
 class TranscriptController(WebpageController):
@@ -99,7 +102,7 @@ class TranscriptController(WebpageController):
             "callsigns": recording.get("callsigns", []),
             "lookup": Config.get()["callsign_url"],
         }
-        self.send_response(json.dumps(content), content_type="application/json", headers={"Cache-Control": "no-store"})
+        self.send_json(content, headers={"Cache-Control": "no-store"})
 
 
 class RecordingController(WebpageController):

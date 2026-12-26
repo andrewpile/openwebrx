@@ -14,6 +14,7 @@ from owrx.map import Map
 from owrx.property import PropertyStack, PropertyDeleted
 from owrx.modes import Modes, DigitalMode
 from owrx.config import Config
+from owrx.config.defaults import defaultConfig
 from owrx.waterfall import WaterfallOptions
 from owrx.websocket import Handler
 from queue import Queue, Full, Empty
@@ -325,6 +326,10 @@ class OpenWebRxReceiverClient(OpenWebRxClient, SdrSourceEventClient):
         key   = params["key"] if params and "key" in params else None
         return magic == "" or key == magic
 
+    def _mayTransmit(self, params):
+        # never without a key, or with the one that everybody knows
+        return self.stack["magic_key"] not in ["", defaultConfig["magic_key"]] and self._allowed(params)
+
     def handleTextMessage(self, conn, message):
         try:
             message = json.loads(message)
@@ -361,7 +366,10 @@ class OpenWebRxReceiverClient(OpenWebRxClient, SdrSourceEventClient):
 
                 elif message["type"] == "connectionproperties":
                     if "params" in message:
-                        self.connectionProperties.update(message["params"])
+                        # browsers that cannot play HD audio send no rate for it, or 0
+                        self.connectionProperties = {
+                            k: v for k, v in message["params"].items() if k in ("output_rate", "hd_output_rate") and v
+                        }
                         if self.dsp:
                             self.getDsp().setProperties(self.connectionProperties)
 
@@ -375,7 +383,7 @@ class OpenWebRxReceiverClient(OpenWebRxClient, SdrSourceEventClient):
 
                 elif message["type"] == "txcontrol":
                     if "action" in message and "params" in message:
-                        if self.dsp and self._allowed(message["params"]):
+                        if self.dsp and self._mayTransmit(message["params"]):
                             self.getDsp().setTransmit(message["action"] == "start")
 
             else:
@@ -640,6 +648,8 @@ class HandshakeMessageHandler(Handler):
     This handler receives text messages, but will only respond to the second handshake string.
     As soon as a valid handshake is received, the handler replaces itself with the corresponding handler type.
     """
+    timeout = 30
+
     def handleTextMessage(self, conn, message):
         if message[:16] == "SERVER DE CLIENT":
             meta = message[17:].split(" ")
