@@ -6,18 +6,13 @@ from typing import List
 
 
 class RtlSdrSoapySource(SoapyConnectorSource):
-    def getSoapySettingsMappings(self):
-        mappings = super().getSoapySettingsMappings()
-        mappings.update({"direct_sampling": "direct_samp", "bias_tee": "biastee"})
-        return mappings
-
-    def getDriver(self):
-        return "rtlsdr"
+    driver = "rtlsdr"
+    soapySettings = {"direct_sampling": "direct_samp", "bias_tee": "biastee"}
 
 
 class RtlSdrSoapyDeviceDescription(SoapyConnectorDeviceDescription):
-    def getName(self):
-        return "RTL-SDR device (via SoapySDR)"
+    name = "RTL-SDR device (via SoapySDR)"
+    sampleRateRanges = [Range(250000, 3200000)]
 
     def getInputs(self) -> List[Input]:
         return super().getInputs() + [BiasTeeInput(), DirectSamplingInput()]
@@ -27,6 +22,3 @@ class RtlSdrSoapyDeviceDescription(SoapyConnectorDeviceDescription):
 
     def getProfileOptionalKeys(self):
         return super().getProfileOptionalKeys() + ["bias_tee", "direct_sampling"]
-
-    def getSampleRateRanges(self) -> List[Range]:
-        return [Range(250000, 3200000)]

@@ -18,31 +18,11 @@ SDRPLAY_SETTINGS = {
 
 
 class SdrplayRemoteSource(SoapyRemoteSource):
-    def getSoapySettingsMappings(self):
-        mappings = super().getSoapySettingsMappings()
-        mappings.update(SDRPLAY_SETTINGS)
-        return mappings
+    soapySettings = SDRPLAY_SETTINGS
 
     def buildSoapyDeviceParameters(self, parsed, values):
         # The dedicated source always selects the remote SDRplay driver.
-        # Remove stale selectors before delegating to the generic source.
-        parsed = [v for v in parsed if not isinstance(v, dict)
-                  or not any(k in v for k in ("remote", "remote:driver"))]
-        values = dict(values)
-        values["remote_driver"] = "sdrplay"
-        return super().buildSoapyDeviceParameters(parsed, values)
-
-    def onPropertyChange(self, changes):
-        # Use the same non-None filtering at startup and during profile changes.
-        mappings = self.getSoapySettingsMappings()
-        forward = {k: v for k, v in changes.items()
-                   if k not in mappings and k != "remote_driver"}
-        if any(k in mappings for k in changes):
-            forward["settings"] = ",".join(
-                "{}={}".format(k, v)
-                for k, v in self.buildSoapySettings(self.props).items()
-            )
-        super().onPropertyChange(forward)
+        return super().buildSoapyDeviceParameters(parsed, {**values, "remote_driver": "sdrplay"})
 
 
 class SdrplayRemoteDeviceDescription(SoapyRemoteDeviceDescription):

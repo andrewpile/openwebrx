@@ -5,24 +5,25 @@ from typing import List
 
 
 class SddcSoapySource(SoapyConnectorSource):
-    def getSoapySettingsMappings(self):
-        mappings = super().getSoapySettingsMappings()
-        mappings.update(
-            {
-                "bias_tee_hf": "UpdBiasT_HF",
-                "bias_tee_vhf": "UpdBiasT_VHF",
-                "adc_frequency": "adc_frequency"
-            }
-        )
-        return mappings
-
-    def getDriver(self):
-        return "SDDC"
+    driver = "SDDC"
+    soapySettings = {
+        "bias_tee_hf": "UpdBiasT_HF",
+        "bias_tee_vhf": "UpdBiasT_VHF",
+        "adc_frequency": "adc_frequency"
+    }
 
 
 class SddcSoapyDeviceDescription(SoapyConnectorDeviceDescription):
-    def getName(self):
-        return "BBRF103 / RX666 / RX888 / RX888 mkII (SDDC) device (via SoapySDR)"
+    name = "BBRF103 / RX666 / RX888 / RX888 mkII (SDDC) device (via SoapySDR)"
+    sampleRateRanges = [
+        Range(2000000),
+        Range(4000000),
+        Range(8000000),
+        Range(16000000),
+        Range(32000000),
+        Range(64000000),
+    ]
+    gainStages = ["RF", "IF"]
 
     def getInputs(self) -> List[Input]:
         return super().getInputs() + [
@@ -46,18 +47,5 @@ class SddcSoapyDeviceDescription(SoapyConnectorDeviceDescription):
             "bias_tee_hf", "bias_tee_vhf", "adc_frequency"
         ]
 
-    def getGainStages(self):
-        return ["RF", "IF"]
-
     def hasAgc(self):
         return False
-
-    def getSampleRateRanges(self) -> List[Range]:
-        return [
-            Range(2000000),
-            Range(4000000),
-            Range(8000000),
-            Range(16000000),
-            Range(32000000),
-            Range(64000000),
-        ]
