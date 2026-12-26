@@ -2,8 +2,8 @@
 // Signal tag: receiver controls attached to the tuned signal
 //
 // The tag follows the passband on the waterfall. After a few seconds without
-// mouse movement it shrinks to one line. Its values open popovers. Phones
-// have it docked along the bottom instead, see Mobile.js.
+// mouse movement it shrinks to one line, but not on touch screens. Its
+// values open popovers. Phones have it docked along the bottom instead, see Mobile.js.
 //
 
 function SignalTag() {}
@@ -79,7 +79,8 @@ SignalTag.isResting = function() {
 };
 
 SignalTag.isBusy = function() {
-    return Mobile.on || this.$el.is(':hover') || !!this.$el.find(':popover-open').length
+    // A finger could not reach the dial of a resting tag
+    return Mobile.on || Mobile.touch || this.$el.is(':hover') || !!this.$el.find(':popover-open').length
         || this.$el.find('.input-group').is(':visible') || this.$el[0].contains(document.activeElement);
 };
 

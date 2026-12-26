@@ -33,6 +33,10 @@ class GzipMixin(object):
         return gzip.compress(content)
 
 
+# Browsers may keep files, but have to ask if there is a newer one
+MAX_AGE = 0
+
+
 class ModificationAwareController(Controller, metaclass=ABCMeta):
     @abstractmethod
     def getModified(self, file):
@@ -79,7 +83,7 @@ class AssetsController(GzipMixin, ModificationAwareController, metaclass=ABCMeta
 
             if content_type is None:
                 (content_type, encoding) = mimetypes.guess_type(self.getFilePath(file))
-            self.send_response(data, content_type=content_type, last_modified=modified, max_age=3600)
+            self.send_response(data, content_type=content_type, last_modified=modified, max_age=MAX_AGE)
         except FileNotFoundError:
             self.send_response("file not found", code=404)
 
@@ -218,7 +222,7 @@ class CompiledAssetsController(GzipMixin, ModificationAwareController):
         contents = [self.getContents(f) for f in files]
 
         (content_type, encoding) = mimetypes.guess_type(profileName)
-        self.send_response("\n".join(contents), content_type=content_type, last_modified=modified, max_age=3600)
+        self.send_response("\n".join(contents), content_type=content_type, last_modified=modified, max_age=MAX_AGE)
 
     def getContents(self, file):
         with open(file) as f:

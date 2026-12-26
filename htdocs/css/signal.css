@@ -1013,7 +1013,7 @@ input.openwebrx-slider::-moz-range-thumb,
     inset: 64px auto auto 0;
     box-sizing: border-box;
     width: 580px;
-    max-height: calc(100dvh - 64px - 40px);
+    max-height: calc(100dvh - 64px - max(40px, var(--keyboard, 0px)));
     margin: 0;
     padding: 0;
     border: 0;
@@ -1164,6 +1164,49 @@ input.openwebrx-slider::-moz-range-thumb,
 .openwebrx-command-empty {
     padding: 14px 20px;
     color: var(--muted);
+}
+
+/* Fingers need larger rows, so the whole menu goes in two columns */
+body.touch:not(.mobile) #openwebrx-command-menu {
+    width: min(100vw, 720px);
+}
+
+body.touch:not(.mobile) #openwebrx-command-list [role=option] {
+    height: 44px;
+}
+
+body.touch:not(.mobile) #openwebrx-command-menu:not([data-scope], .searching) #openwebrx-command-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+}
+
+body.touch:not(.mobile) #openwebrx-command-menu:not([data-scope], .searching) [role=group] {
+    min-width: 0;
+}
+
+body.touch:not(.mobile) #openwebrx-command-menu:not([data-scope], .searching) [role=group]:nth-child(3) {
+    grid-area: 1 / 2 / span 2;
+}
+
+body.touch:not(.mobile) #openwebrx-command-menu:not([data-scope], .searching) [role=group]:nth-child(3) .openwebrx-command-heading {
+    padding-top: 8px;
+}
+
+body.touch:not(.mobile) #openwebrx-command-menu:not([data-scope], .searching) .name {
+    flex: 0 1 auto;
+}
+
+body.touch:not(.mobile) #openwebrx-command-menu:not([data-scope], .searching) .hint {
+    text-align: right;
+}
+
+body.touch #openwebrx-command-list .key {
+    display: none;
+}
+
+body.touch #openwebrx-command-list .current .key {
+    display: inline;
 }
 
 /*

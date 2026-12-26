@@ -217,6 +217,7 @@ function scale_setup() {
     scale_canvas.addEventListener("wheel", scale_canvas_mousewheel, false);
     scale_canvas.addEventListener("touchmove", process_touch, false);
     scale_canvas.addEventListener("touchend", process_touch, false);
+    scale_canvas.addEventListener("touchcancel", process_touch, false);
     scale_canvas.addEventListener("touchstart", process_touch, false);
     resize_scale();
 }
@@ -486,6 +487,7 @@ var canvas_drag_last_x;
 var canvas_drag_last_y;
 var canvas_drag_start_x;
 var canvas_drag_start_y;
+var canvas_drag_hz;
 
 var touch_id1 = -1;
 var touch_id2 = -1;
@@ -504,6 +506,17 @@ function touch_middle(t1, t2) {
 function process_touch(evt) {
     var t0 = null;
     var type = "";
+
+    // Forget fingers that are gone. Phones may take a touch over, or not tell
+    // when it ends, and no other finger would do anything after that.
+    var lost = (id) => id >= 0 && !Array.from(evt.touches).some((t) => t.identifier === id);
+    if (evt.type === "touchcancel" || (evt.type === "touchstart" && (lost(touch_id1) || lost(touch_id2)))) {
+        touch_id1 = touch_id2 = -1;
+        canvas_end_drag();
+        canvas_drag = false;
+        scale_canvas_drag_params.mouse_down = scale_canvas_drag_params.drag = false;
+        getDemodulators().forEach((d) => d.envelope.drag_end());
+    }
 
     switch(evt.type)
     {
@@ -628,6 +641,7 @@ function process_touch(evt) {
             t0.clientX, t0.clientY, false, false, false,
             false, 0/*left*/, null);
 
+        mouseEvt.touch = true;
         t0.target.dispatchEvent(mouseEvt);
         evt.preventDefault();
     }
@@ -653,8 +667,20 @@ function canvas_mousemove(evt) {
         if (!canvas_drag && Math.abs(evt.pageX - canvas_drag_start_x) > canvas_drag_min_delta) {
             canvas_drag = true;
             canvas_container.style.cursor = "move";
+            canvas_drag_hz = 0;
+            if (evt.touch) UI.toggleScanner(false);
         }
-        if (canvas_drag) {
+        if (canvas_drag && evt.touch) {
+            // One finger moves the tuned signal along, two move the waterfall
+            canvas_drag_hz += (evt.pageX - canvas_drag_last_x) * range.hps;
+            canvas_drag_last_x = evt.pageX;
+            var steps = Math.trunc(canvas_drag_hz / tuning_step);
+            if (steps) {
+                canvas_drag_hz -= steps * tuning_step;
+                tuneBySteps(steps);
+                zoom_follow();
+            }
+        } else if (canvas_drag) {
             var deltaX = canvas_drag_last_x - evt.pageX;
             var dpx = range.hps * deltaX;
 
@@ -1201,6 +1227,22 @@ function on_ws_opened() {
             "hd_output_rate": audioEngine.getHdOutputRate()
         }
     }));
+    check_page_version();
+}
+
+// Pages can stay open for days. Load the current one once the receiver has
+// been updated, but only when the sound was interrupted or nobody was looking.
+var page_version = null;
+
+function check_page_version() {
+    fetch('status.json', { cache: 'no-store' }).then((r) => r.json()).then(function(status) {
+        if (page_version && status.page && status.page !== page_version && !audioEngine.recording) {
+            window.location.reload();
+        }
+        page_version = page_version || status.page;
+    }).catch(function(e) {
+        console.error('Cannot check for a newer page', e);
+    });
 }
 
 function divlog(what, is_error) {
@@ -1325,6 +1367,7 @@ function init_canvas_container() {
     canvas_container.addEventListener("wheel", canvas_mousewheel, false);
     canvas_container.addEventListener("touchmove", process_touch, false);
     canvas_container.addEventListener("touchend", process_touch, false);
+    canvas_container.addEventListener("touchcancel", process_touch, false);
     canvas_container.addEventListener("touchstart", process_touch, false);
     var frequency_container = $("#openwebrx-frequency-container");
     frequency_container.on("wheel", canvas_mousewheel, false);
@@ -1533,7 +1576,9 @@ function startAudio() {
         document.addEventListener(e, resume, true);
     });
     document.addEventListener('visibilitychange', function() {
-        if (!document.hidden) resume();
+        if (document.hidden) return;
+        resume();
+        check_page_version();
     });
 
     update();
@@ -1573,6 +1618,7 @@ function initSpectrum() {
     canvas.addEventListener("wheel", canvas_mousewheel, false);
     canvas.addEventListener("touchmove", process_touch, false);
     canvas.addEventListener("touchend", process_touch, false);
+    canvas.addEventListener("touchcancel", process_touch, false);
     canvas.addEventListener("touchstart", process_touch, false);
 
     // The squelch line lies over the spectrum

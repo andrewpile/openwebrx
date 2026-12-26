@@ -38,8 +38,8 @@ CommandMenu.init = function() {
             return;
         }
         me.$input.val('');
-        // Phones would cover the list with a keyboard
-        me.$input.prop('autofocus', !Mobile.on);
+        // Would cover the list with an on-screen keyboard
+        me.$input.prop('autofocus', !Mobile.on && !Mobile.touch);
         me.render();
     });
     this.el.addEventListener('toggle', function(e) {
@@ -78,7 +78,7 @@ CommandMenu.close = function() {
 CommandMenu.enter = function(scope) {
     this.scope = scope;
     this.$input.val('');
-    if (!Mobile.on) this.$input.focus();
+    if (!Mobile.on && !Mobile.touch) this.$input.focus();
     this.render();
 };
 
@@ -320,11 +320,12 @@ CommandMenu.homeItems = function() {
           hidden: Output.isOpen() || !Output.decoderPanels().length, run: () => Output.show('decoder') },
         { name: 'Messages and chat', hint: Output.isOpen()? 'Showing' : 'Hidden', key: 'L', search: 'log',
           run: () => Output.toggle('messages') },
-        { name: 'Keyboard shortcuts', key: '?', hidden: Mobile.on, search: 'help', run: () => Shortcuts.toggle() }
+        { name: 'Keyboard shortcuts', key: '?', hidden: Mobile.on || Mobile.touch, search: 'help', run: () => Shortcuts.toggle() }
     ].filter((item) => !item.hidden);
     act.forEach((item) => { item.group = 'Do'; });
 
-    return Mobile.on? browse.concat(go, act) : go.concat(act, browse);
+    // With a finger, all of it shows at once: two groups beside the third
+    return Mobile.on? browse.concat(go, act) : Mobile.touch? go.concat(browse, act) : go.concat(act, browse);
 };
 
 CommandMenu.scopeItems = function(scope) {

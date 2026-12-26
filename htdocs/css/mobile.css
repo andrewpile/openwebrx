@@ -17,9 +17,9 @@ body.mobile .openwebrx-waterfall-container:has(.openwebrx-bandplan-container.exp
 }
 
 /* The page handles these gestures itself */
-body.mobile #openwebrx-scale-canvas,
-body.mobile #openwebrx-spectrum-canvas,
-body.mobile #webrx-canvas-container {
+body:is(.mobile, .touch) #openwebrx-scale-canvas,
+body:is(.mobile, .touch) #openwebrx-spectrum-canvas,
+body:is(.mobile, .touch) #webrx-canvas-container {
     touch-action: none;
 }
 
@@ -230,7 +230,7 @@ body.mobile #openwebrx-volume {
 body.mobile #openwebrx-command-menu {
     inset: 0;
     width: 100%;
-    height: 100dvh;
+    height: calc(100dvh - var(--keyboard, 0px));
     max-height: none;
     border: 0;
     background: var(--ground);
@@ -272,19 +272,19 @@ body.mobile #openwebrx-command-list .key {
 }
 
 /* Nothing is chosen before it is touched */
-body.mobile #openwebrx-command-list [aria-selected=true]:not(:active) {
+body:is(.mobile, .touch) #openwebrx-command-list [aria-selected=true]:not(:active) {
     background: none;
 }
 
-body.mobile #openwebrx-command-list [aria-selected=true]:not(:active) .name {
+body:is(.mobile, .touch) #openwebrx-command-list [aria-selected=true]:not(:active) .name {
     color: var(--text);
 }
 
-body.mobile #openwebrx-command-list [aria-selected=true]:not(:active) .hint {
+body:is(.mobile, .touch) #openwebrx-command-list [aria-selected=true]:not(:active) .hint {
     color: var(--muted);
 }
 
-body.mobile #openwebrx-command-list .current[aria-selected]:not(:active) .name {
+body:is(.mobile, .touch) #openwebrx-command-list .current[aria-selected]:not(:active) .name {
     color: var(--accent);
 }
 
