@@ -52,6 +52,9 @@ class Metrics(object):
             return None
         return self.metrics[name]
 
+    def getCounter(self, name):
+        return self.metrics.setdefault(name, CounterMetric())
+
     def getFlatMetrics(self):
         return self.metrics
 

@@ -4,7 +4,7 @@ import re
 from js8py import Js8
 from js8py.frames import Js8FrameHeartbeat, Js8FrameCompound
 from owrx.map import Map, LocatorLocation
-from owrx.metrics import Metrics, CounterMetric
+from owrx.metrics import Metrics
 from owrx.config import Config
 from abc import ABCMeta, abstractmethod
 from owrx.reporting import ReportingEngine
@@ -134,15 +134,9 @@ class Js8Parser(AudioChopperParser):
             logger.exception("error while parsing js8 message")
 
     def pushDecode(self, band):
-        metrics = Metrics.getSharedInstance()
         bandName = "unknown"
         if band is not None:
             bandName = band.getName()
 
         name = "js8call.decodes.{band}.JS8".format(band=bandName)
-        metric = metrics.getMetric(name)
-        if metric is None:
-            metric = CounterMetric()
-            metrics.addMetric(name, metric)
-
-        metric.inc()
+        Metrics.getSharedInstance().getCounter(name).inc()

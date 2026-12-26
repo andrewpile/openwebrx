@@ -142,12 +142,15 @@ class IsmParser(TextParser):
         ReportingEngine.getSharedInstance().spot(out)
         # In interactive mode, color messages based on sender IDs
         if not self.service:
-            out["color"] = self.colors.getColor(out["id"])
+            out["color"] = self.colors.getColor(out.get("id", out.get("model")))
         # Always return JSON data
         return out
 
 
 class PageParser(TextParser):
+    # The end of a fragmented message may never come
+    MAX_FLEX_LENGTH = 4096
+
     def __init__(self, service: bool = False):
         # When true, try filtering out unreadable messages
         pm = Config.get()
@@ -268,10 +271,7 @@ class PageParser(TextParser):
                 if len(self.flexBuf)>1024:
                     self.flexBuf = {}
                 # Accumulate messages in flexBuf, index by capcode
-                if capcode in self.flexBuf:
-                    self.flexBuf[capcode] += msg
-                else:
-                    self.flexBuf[capcode] = msg
+                self.flexBuf[capcode] = (self.flexBuf.get(capcode, "") + msg)[:self.MAX_FLEX_LENGTH]
                 # Output message once it completes
                 if frag == "C":
                     msg = self.flexBuf[capcode]
