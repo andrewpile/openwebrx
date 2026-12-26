@@ -33,6 +33,9 @@ PAUSE = 1.2
 # Seconds that a line should have at least, short sentences share one
 LINE = 5
 MAX_BYTES = 64 * 1024 * 1024
+MAX_SECONDS = 60 * 60
+# Requests to take at a time, the others are asked to come back later
+MAX_REQUESTS = 4
 
 options = onnxruntime.SessionOptions()
 options.intra_op_num_threads = int(os.environ.get("THREADS", 1))
@@ -43,10 +46,21 @@ model = onnx_asr.load_model(
 ).with_timestamps()
 # One at a time
 lock = threading.Lock()
+places = threading.BoundedSemaphore(MAX_REQUESTS)
+
+
+class TooLong(ValueError):
+    pass
 
 
 def read(data: bytes) -> numpy.ndarray:
-    sound, rate = soundfile.read(BytesIO(data), dtype="float32", always_2d=True)
+    with soundfile.SoundFile(BytesIO(data)) as file:
+        rate = file.samplerate
+        limit = MAX_SECONDS * rate
+        # A small file can hold a lot of sound, do not unpack more than allowed
+        sound = file.read(limit + 1, dtype="float32", always_2d=True)
+    if len(sound) > limit:
+        raise TooLong("sound is longer than {0} seconds".format(MAX_SECONDS))
     sound = sound.mean(axis=1)
     if rate != RATE:
         times = numpy.arange(int(len(sound) * RATE / rate)) * rate / RATE
@@ -93,11 +107,27 @@ def transcribe(sound) -> list:
 
 
 class Handler(BaseHTTPRequestHandler):
+    # Seconds to wait for a client that has gone silent
+    timeout = 60
+
     def do_GET(self):
         self.reply(200, {"status": "ok"})
 
     def do_POST(self):
-        length = int(self.headers.get("Content-Length", 0))
+        if not places.acquire(blocking=False):
+            self.reply(503, {"error": "busy, try again later"})
+            return
+        try:
+            self.transcribe()
+        finally:
+            places.release()
+
+    def transcribe(self):
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            self.reply(400, {"error": "bad Content-Length"})
+            return
         if not 0 < length <= MAX_BYTES:
             self.reply(413, {"error": "file is missing or too large"})
             return
@@ -110,6 +140,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             sound = read(file.get_payload(decode=True))
+        except TooLong as e:
+            self.reply(413, {"error": str(e)})
+            return
         except soundfile.LibsndfileError as e:
             self.reply(400, {"error": str(e)})
             return
