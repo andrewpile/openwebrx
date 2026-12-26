@@ -99,7 +99,21 @@ Recordings.init = function() {
 
     this.refresh();
     setInterval(() => { if (!document.hidden) this.refresh(); }, this.refreshInterval);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.refresh(); });
+    this.checkVersion();
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) return;
+        this.refresh();
+        this.checkVersion();
+    });
+};
+
+// Tabs stay open for days. Start over if the page has changed since, but not
+// while something plays.
+Recordings.checkVersion = function() {
+    this.fetch('status.json').then((status) => {
+        if (this.version && status.page !== this.version && this.audio.paused) window.location.reload();
+        this.version = this.version || status.page;
+    }).catch(() => {});
 };
 
 Recordings.find = function(name) {
