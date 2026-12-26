@@ -106,9 +106,9 @@ MarkerManager.prototype.addType = function(type) {
         // Add visual list item for the type
         $content.append(
             '<li class="square' + (enabled? '':' disabled') +
-            '" data-selector="' + type + '">' +
+            '" data-selector="' + Utils.htmlEscape(type) + '">' +
             '<span class="feature" style="color:' + color + ';">' +
-            symbol + '</span>' + type + '</li>'
+            symbol + '</span>' + Utils.htmlEscape(type) + '</li>'
         );
     }
 };
@@ -258,7 +258,7 @@ FeatureMarker.prototype.getSize = function() {
 };
 
 FeatureMarker.prototype.getInfoHTML = function(name, receiverMarker = null) {
-    var nameString    = this.url? Utils.linkify(name, this.url) : name;
+    var nameString    = Utils.linkify(name, this.url);
     var commentString = this.comment? '<div align="center">' + Utils.htmlEscape(this.comment) + '</div>' : '';
     var detailsString = '';
     var scheduleString = '';
@@ -270,14 +270,12 @@ FeatureMarker.prototype.getInfoHTML = function(name, receiverMarker = null) {
     }
 
     // If there is a logo, add it in
-    if (this.logourl) {
-        nameString = '<p><img height=80 src="' + this.logourl + '"></p>' + nameString;
+    if (this.logourl && Utils.webUrl(this.logourl)) {
+        nameString = Utils.html`<p><img height=80 src="${this.logourl}"></p>${nameString}`;
     }
 
     if (this.device) {
-        detailsString += Utils.makeListItem('Device', this.device.manufacturer?
-            this.device.manufacturer + ' ' + this.device.device : this.device
-        );
+        detailsString += Utils.makeListItem('Device', Utils.deviceName(this.device));
     }
 
     if (this.antenna) {
@@ -297,7 +295,7 @@ FeatureMarker.prototype.getInfoHTML = function(name, receiverMarker = null) {
     // If there is band information...
     if (this.freql || this.freqh) {
         detailsString += Utils.makeListItem('Band',
-            Utils.printFreq(this.freql) + '&nbsp;&hellip;&nbsp;' + Utils.printFreq(this.freqh)
+            Utils.printFreq(this.freql) + '\u00a0…\u00a0' + Utils.printFreq(this.freqh)
         );
     }
 
@@ -312,7 +310,7 @@ FeatureMarker.prototype.getInfoHTML = function(name, receiverMarker = null) {
             if (band.antenna != antenna) antenna = 'Multiple';
             // Show frequency ranges by band
             detailsString += Utils.makeListItem('Band',
-                Utils.printFreq(band.freql) + '&nbsp;&hellip;&nbsp;' + Utils.printFreq(band.freqh)
+                Utils.printFreq(band.freql) + '\u00a0…\u00a0' + Utils.printFreq(band.freqh)
             );
         }
 
@@ -331,8 +329,7 @@ FeatureMarker.prototype.getInfoHTML = function(name, receiverMarker = null) {
     }
 
     if (!this.comment && this.status && this.updated) {
-        commentString = '<div align="center">' + this.status
-            + ', last updated on ' + this.updated + '</div>';
+        commentString = Utils.html`<div align="center">${this.status}, last updated on ${this.updated}</div>`;
     } else {
         if (this.status) {
             detailsString += Utils.makeListItem('Status', this.status);
@@ -356,11 +353,11 @@ FeatureMarker.prototype.getInfoHTML = function(name, receiverMarker = null) {
             if (hint && x.lang) hint += ' (' + x.lang.replace(/ *[:(].*/, '') + ')';
 
             var row = '<tr '
-                + (hint? 'title="' + hint + '" ' : '')
+                + (hint? Utils.html`title="${hint}" ` : '')
                 + 'style="background-color:' + (odd? '#E0FFE0':'#FFFFFF')
-                + ';"><td>' + ('0000' + x.time1).slice(-4)
-                + '&#8209;' + ('0000' + x.time2).slice(-4)
-                + '</td><td width="100%">' + x.name + '</td>'
+                + ';"><td>' + Utils.htmlEscape(('0000' + x.time1).slice(-4))
+                + '&#8209;' + Utils.htmlEscape(('0000' + x.time2).slice(-4))
+                + '</td><td width="100%">' + Utils.htmlEscape(x.name) + '</td>'
                 + '<td style="text-align:right;">' + Utils.linkifyFreq(x.freq, x.mode? x.mode : 'am') + '</td>'
                 + '</tr>';
 
@@ -539,7 +536,7 @@ AprsMarker.prototype.getInfoHTML = function(name, receiverMarker = null) {
         weatherString += '<div>' + Utils.makeListTitle('Weather');
 
         if (this.weather.temperature) {
-            weatherString += Utils.makeListItem('Temperature', this.weather.temperature.toFixed(1) + '&deg;C');
+            weatherString += Utils.makeListItem('Temperature', this.weather.temperature.toFixed(1) + '°C');
         }
 
         if (this.weather.humidity) {
@@ -582,9 +579,7 @@ AprsMarker.prototype.getInfoHTML = function(name, receiverMarker = null) {
     }
 
     if (this.device) {
-        detailsString += Utils.makeListItem('Device', this.device.manufacturer?
-            this.device.manufacturer + ' ' + this.device.device : this.device
-        );
+        detailsString += Utils.makeListItem('Device', Utils.deviceName(this.device));
     }
 
     if (this.height) {
@@ -624,26 +619,26 @@ AprsMarker.prototype.getInfoHTML = function(name, receiverMarker = null) {
 
     if (this.altitude) {
         var vs = '';
-        if (this.vspeed > 0) vs = '&uarr;' + this.vspeed.toFixed(1) + ' m/s ';
-        if (this.vspeed < 0) vs = '&darr;' + (-this.vspeed).toFixed(1) + ' m/s ';
+        if (this.vspeed > 0) vs = '↑' + this.vspeed.toFixed(1) + ' m/s ';
+        if (this.vspeed < 0) vs = '↓' + (-this.vspeed).toFixed(1) + ' m/s ';
         detailsString += Utils.makeListItem('Altitude', vs + this.altitude.toFixed(0) + ' m');
     }
 
     if (this.country) {
-        detailsString += Utils.makeListItem('Country', Lookup.cdata2country([this.ccode, this.country]));
+        detailsString += Utils.makeListItem('Country', new Html(Lookup.cdata2country([this.ccode, Utils.htmlEscape(this.country)])));
     } else if (this.mode === 'AIS') {
-        detailsString += Utils.makeListItem('Country', Lookup.mmsi2country(name));
+        detailsString += Utils.makeListItem('Country', new Html(Lookup.mmsi2country(name)));
     }
 
     // Meshtastic data
     if (this.longName) {
-        detailsString += Utils.makeListItem('Name', Utils.htmlEscape(this.longName));
+        detailsString += Utils.makeListItem('Name', this.longName);
     }
     if (this.nickName) {
-        detailsString += Utils.makeListItem('Nickname', Utils.htmlEscape(this.nickName));
+        detailsString += Utils.makeListItem('Nickname', this.nickName);
     }
     if (this.role) {
-        detailsString += Utils.makeListItem('Role', Utils.htmlEscape(this.role));
+        detailsString += Utils.makeListItem('Role', this.role);
     }
     if (this.uptime) {
         detailsString += Utils.makeListItem('Uptime', this.uptime + ' s');
@@ -679,7 +674,7 @@ AprsMarker.prototype.getInfoHTML = function(name, receiverMarker = null) {
     // Combine everything into info box contents
     return '<h3>' + title + distance + '</h3>'
         + '<div align="center">' + timeString + ' using '
-        + this.mode + ( this.band ? ' on ' + this.band : '' ) + '</div>'
+        + Utils.htmlEscape(this.mode + ( this.band ? ' on ' + this.band : '' )) + '</div>'
         + commentString + weatherString + detailsString
         + messageString + hopsString;
 };
@@ -832,7 +827,7 @@ AircraftMarker.prototype.getInfoHTML = function(name, receiverMarker = null) {
     }
 
     if (this.country) {
-        detailsString += Utils.makeListItem('Country', Lookup.cdata2country([this.ccode, this.country]));
+        detailsString += Utils.makeListItem('Country', new Html(Lookup.cdata2country([this.ccode, Utils.htmlEscape(this.country)])));
     }
 
     if (this.squawk) {
@@ -865,13 +860,13 @@ AircraftMarker.prototype.getInfoHTML = function(name, receiverMarker = null) {
     // Combine altitude and vertical speed
     if (this.altitude) {
         var alt = this.altitude.toFixed(0) + ' ft';
-        if (this.vspeed > 0) alt = '&uarr;' + this.vspeed + ' ft/m ' + alt;
-        else if (this.vspeed < 0) alt = '&darr;' + (-this.vspeed) + ' ft/m ' + alt;
+        if (this.vspeed > 0) alt = '↑' + this.vspeed + ' ft/m ' + alt;
+        else if (this.vspeed < 0) alt = '↓' + (-this.vspeed) + ' ft/m ' + alt;
         detailsString += Utils.makeListItem('Altitude', alt);
     }
 
     if (this.temperature) {
-        detailsString += Utils.makeListItem('Temperature', this.temperature.toFixed(1) + '&deg;C');
+        detailsString += Utils.makeListItem('Temperature', this.temperature.toFixed(1) + '°C');
     }
 
     if (this.wind) {
@@ -890,11 +885,9 @@ AircraftMarker.prototype.getInfoHTML = function(name, receiverMarker = null) {
     if (this.route && this.route.length > 0) {
         var route = '';
         for (var i = 0 ; i < this.route.length ; i++) {
-            if (this.route[i].name) {
-                route +=
-                  (route.length? '&nbsp;&#9656;&nbsp;':'')
-                + (this.route[i].name || Utils.latLon(this.route[i]) || '???');
-            }
+            route +=
+              (route.length? '\u00a0▸\u00a0':'')
+            + (this.route[i].name || Utils.latLon(this.route[i]) || '???');
         }
         detailsString += Utils.makeListItem('Route', route);
     }
@@ -920,7 +913,7 @@ AircraftMarker.prototype.getInfoHTML = function(name, receiverMarker = null) {
         name = Utils.linkifyIcao(name);
     }
 
-    return '<h3>' + name + distance + '</h3>'
-        + '<div align="center">' + timeString + ' using ' + this.mode + '</div>'
+    return '<h3>' + Utils.htmlEscape(name) + distance + '</h3>'
+        + '<div align="center">' + timeString + ' using ' + Utils.htmlEscape(this.mode) + '</div>'
         + commentString + detailsString + messageString;
 };

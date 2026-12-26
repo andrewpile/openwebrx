@@ -47,9 +47,29 @@ Utils.setIcaoUrl = function(url) {
     this.icao_url = url;
 };
 
-// Escape HTML code
+// Ready-made markup. Any other string is text, to be escaped before use.
+class Html extends String {}
+
+// Escape HTML code, for use in both content and quoted attributes.
+// Ready-made markup is returned as it is.
 Utils.htmlEscape = function(input) {
-    return $('<div/>').text(input).html();
+    if (input instanceof Html) return input;
+    return String(input ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+};
+
+// Make markup from a template literal, escaping the values put into it:
+//     Utils.html`<b>${text}</b>`
+Utils.html = function(strings, ...values) {
+    return new Html(strings.reduce((out, s, i) => out + Utils.htmlEscape(values[i - 1]) + s));
+};
+
+// Return given URL if it leads to a web page or an image, or an empty string.
+Utils.webUrl = function(url) {
+    try {
+        return /^https?:$/.test(new URL(url, document.baseURI).protocol)? url : '';
+    } catch (e) {
+        return '';
+    }
 };
 
 // Print frequency (in Hz) in a nice way
@@ -88,19 +108,21 @@ Utils.offsetFreq = function(freq, mod) {
 }
 
 // Wrap given callsign or other ID into a clickable link.
+// The linkify functions, linkToMap(), and makeList functions return markup.
+// They escape everything they are given, except for the markup (see Html).
 Utils.linkify = function(id, url = null, content = null, tip = null) {
     // If no specific content, use the ID itself
     if (content == null) content = id;
 
     // Compose tooltip
-    var tipText = tip? ' title="' + tip + '"'  : '';
+    var tipText = tip? Utils.html` title="${tip}"` : '';
 
     // Must have valid ID and lookup URL
-    if ((id == '') || (url == null) || (url == '')) {
-        return tipText? '<div' + tipText + '>' + content + '</div>'  : content;
+    if ((id == '') || !url || !Utils.webUrl(url)) {
+        return tipText? Utils.html`<div${tipText}>${content}</div>` : Utils.html`${content}`;
     } else {
-        return '<a target="callsign_info"' + tipText + ' href="' +
-            url.replaceAll('{}', id) + '">' + content + '</a>';
+        return Utils.html`<a target="callsign_info" rel="noopener"${tipText} href="${
+            url.replaceAll('{}', encodeURIComponent(id))}">${content}</a>`;
     }
 };
 
@@ -152,25 +174,24 @@ Utils.linkifyIcao = function(icao, content = null) {
 
 // Create link to tune OWRX to the given frequency and modulation.
 Utils.linkifyFreq = function(freq, mod) {
-    return '<a target="openwebrx-rx" href="/#freq='
-        + freq + ',mod=' + mod + '">' + Utils.printFreq(freq) + '</a>';
+    return Utils.html`<a target="openwebrx-rx" href="/#freq=${
+        encodeURIComponent(freq)},mod=${encodeURIComponent(mod)}">${Utils.printFreq(freq)}</a>`;
 };
 
 // Create link to a map locator
 Utils.linkifyLocator = function(locator) {
-    return '<a target="openwebrx-map" href="map?locator='
-        + encodeURIComponent(locator) + '">' + locator + '</a>';
+    return Utils.html`<a target="openwebrx-map" href="map?locator=${
+        encodeURIComponent(locator)}">${locator}</a>`;
 }
 
 // Linkify given content so that clicking them opens the map with
-// the info bubble.
+// the info bubble. Attributes have to be ready-made markup.
 Utils.linkToMap = function(id, content = null, attrs = "") {
     if (id) {
-        return '<a ' + attrs + ' href="map?callsign='
-            + encodeURIComponent(id) + '" target="openwebrx-map">'
-            + (content != null? content  : id) + '</a>';
+        return Utils.html`<a ${attrs} href="map?callsign=${
+            encodeURIComponent(id)}" target="openwebrx-map">${content ?? id}</a>`;
     } else if (content != null) {
-        return '<div ' + attrs + '>' + content + '</div>';
+        return Utils.html`<div ${attrs}>${content}</div>`;
     } else {
         return '';
     }
@@ -194,9 +215,8 @@ Utils.HHMMSS = function(t, local = false) {
 Utils.latLon = function(latlon) {
     if (!latlon.lat || !latlon.lon) return '';
 
-    return
-      Math.abs(latlon.lat).toFixed(3) + (latlon.lat >= 0.0? '&deg;N, ':'&deg;S, ')
-    + Math.abs(latlon.lon).toFixed(3) + (latlon.lon >= 0.0? '&deg;E':'&deg;W');
+    return Math.abs(latlon.lat).toFixed(3) + (latlon.lat >= 0.0? '°N, ':'°S, ')
+         + Math.abs(latlon.lon).toFixed(3) + (latlon.lon >= 0.0? '°E':'°W');
 };
 
 // Snap given frequency to the nearest step.
@@ -248,7 +268,7 @@ Utils.distanceKm = function(p1, p2) {
 
 // Truncate string to a given number of characters, adding "..." to the end.
 Utils.truncate = function(str, count) {
-    return str.length > count? str.slice(0, count) + '&mldr;'  : str;
+    return str.length > count? str.slice(0, count) + '…'  : str;
 };
 
 // Convert degrees to compass direction.
@@ -267,15 +287,18 @@ Utils.loc2latlng = function(id) {
 
 // Convert given name to an information section title.
 Utils.makeListTitle = function(name) {
-    return '<div style="border-bottom:2px solid;padding-top:1em;"><b>' + name + '</b></div>';
+    return Utils.html`<div style="border-bottom:2px solid;padding-top:1em;"><b>${name}</b></div>`;
 };
 
 // Convert given name/value to an information section item.
 Utils.makeListItem = function(name, value) {
-    return '<div style="display:flex;justify-content:space-between;border-bottom:1px dotted;white-space:nowrap;">'
-        + '<span>' + name + '&nbsp;&nbsp;&nbsp;&nbsp;</span>'
-        + '<span>' + value + '</span>'
-        + '</div>';
+    var style = 'display:flex;justify-content:space-between;border-bottom:1px dotted;white-space:nowrap;';
+    return Utils.html`<div style="${style}"><span>${name}&nbsp;&nbsp;&nbsp;&nbsp;</span><span>${value}</span></div>`;
+};
+
+// Get printable name of a device, which may come with its manufacturer.
+Utils.deviceName = function(device) {
+    return device.manufacturer? device.manufacturer + ' ' + device.device : device;
 };
 
 // Get opacity value in the 0..1 range based on the given age.

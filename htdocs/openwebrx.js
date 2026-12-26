@@ -1232,13 +1232,14 @@ function check_page_version() {
     });
 }
 
+// Log given text, or ready-made markup.
 function divlog(what, is_error) {
     is_error = !!is_error;
     if (is_error) {
-        what = "<span class=\"webrx-error\">" + what + "</span>";
+        what = Utils.html`<span class="webrx-error">${what}</span>`;
         Output.notify('messages'); //show panel if any error is present
     }
-    $('#openwebrx-messages').append('<div>' + what + '</div>').scrollTop(1e9);
+    $('#openwebrx-messages').append(String(Utils.html`<div>${what}</div>`)).scrollTop(1e9);
 }
 
 var volumeBeforeMute = 100.0;
