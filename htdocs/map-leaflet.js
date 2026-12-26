@@ -137,8 +137,7 @@ var mapExtraLayers = [
     },
     {
         name: 'Maidenhead-QTH',
-        createLayer: async function () {
-            await $.when($.getScript('https://ha8tks.github.io/Leaflet.Maidenhead/src/L.Maidenhead.js'));
+        createLayer: function () {
             return L.maidenhead({ color: 'rgba(100, 100, 100, 0.6)' });
         }
     },
@@ -176,23 +175,6 @@ var query = window.location.search.replace(/^\?/, '').split('&').map(function(v)
 
 var expectedCallsign = query.callsign? decodeURIComponent(query.callsign) : null;
 var expectedLocator  = query.locator? query.locator : null;
-
-// https://stackoverflow.com/a/46981806/420585
-function fetchStyleSheet(url, media = 'screen') {
-    let $dfd = $.Deferred(),
-        finish = () => $dfd.resolve(),
-        $link = $(document.createElement('link')).attr({
-            media,
-            type: 'text/css',
-            rel: 'stylesheet'
-        })
-        .on('load', 'error', finish)
-        .appendTo('head'),
-        $img = $(document.createElement('img'))
-            .on('error', finish); // Support browsers that don't fire events on link elements
-    $link[0].href = $img[0].src = url;
-    return $dfd.promise();
-}
 
 // Get information bubble window
 function getInfoWindow(name = null) {
@@ -252,13 +234,8 @@ MapManager.prototype.initializeMap = async function(receiver_gps, api_key, weath
     } else {
         var self = this;
 
-        // load Leaflet CSS first
-        await fetchStyleSheet('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css');
-        // now load Leaflet JS
-        await $.getScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js');
-        // load geodesic and textpath plugins
-        await $.getScript('https://cdn.jsdelivr.net/npm/leaflet.geodesic');
-        await $.getScript('https://cdn.jsdelivr.net/npm/leaflet-textpath@1.2.3/leaflet.textpath.min.js');
+        // the page may not have its map element yet
+        await $.ready;
 
         // create map
         map = L.map('openwebrx-map', { zoomControl: false, worldCopyJump: true }).setView([receiver_gps.lat, receiver_gps.lon], 5);
@@ -267,16 +244,14 @@ MapManager.prototype.initializeMap = async function(receiver_gps, api_key, weath
         new L.Control.Zoom({ position: 'bottomright' }).addTo(map);
 
         // add night overlay
-        $.getScript('https://unpkg.com/@joergdietrich/leaflet.terminator@1.1.0/L.Terminator.js').done(function () {
-            var pane = map.createPane('nite');
-            pane.style.zIndex = 201;
-            pane.style.pointerEvents = 'none !important';
-            pane.style.cursor = 'grab !important';
-            var t = L.terminator({ fillOpacity: 0.2, interactive: false, pane });
-            t.addTo(map);
-            setInterval(function () { t.setTime(); }, 60000); // refresh every 60 secs
-            map.addEventListener('zoomstart movestart popupopen', function (e) { t.setTime(); }); // refresh on zoom and move
-        });
+        var pane = map.createPane('nite');
+        pane.style.zIndex = 201;
+        pane.style.pointerEvents = 'none !important';
+        pane.style.cursor = 'grab !important';
+        var t = L.terminator({ fillOpacity: 0.2, interactive: false, pane });
+        t.addTo(map);
+        setInterval(function () { t.setTime(); }, 60000); // refresh every 60 secs
+        map.addEventListener('zoomstart movestart popupopen', function (e) { t.setTime(); }); // refresh on zoom and move
 
         // create layerControl and add more maps
         if (!layerControl) {
@@ -298,25 +273,19 @@ MapManager.prototype.initializeMap = async function(receiver_gps, api_key, weath
                 .insertAfter(layerControl._overlaysList);
         } // layerControl
 
-        // Load and initialize OWRX-specific map item managers
-        $.getScript('static/lib/Leaflet.js').done(function() {
-            // Process any accumulated updates
-            self.processUpdates(updateQueue);
-            updateQueue = [];
+        // Process any accumulated updates
+        self.processUpdates(updateQueue);
+        updateQueue = [];
 
-            if (!receiverMarker) {
-                receiverMarker = new LSimpleMarker();
-                receiverMarker.setMarkerPosition(self.config['receiver_name'], receiver_gps.lat, receiver_gps.lon);
-                receiverMarker.addListener('click', function () {
-                    L.popup(receiverMarker.getPos(), {
-                        content: '<h3>' + self.config['receiver_name'] + '</h3>' +
-                            '<div>Receiver location</div>'
-                    }).openOn(map);
-                });
-                receiverMarker.setMarkerOptions(this.config);
-                receiverMarker.setMap(map);
-            }
+        receiverMarker = new LSimpleMarker();
+        receiverMarker.setMarkerPosition(self.config['receiver_name'], receiver_gps.lat, receiver_gps.lon);
+        receiverMarker.addListener('click', function () {
+            L.popup(receiverMarker.getPos(), {
+                content: '<h3>' + self.config['receiver_name'] + '</h3>' +
+                    '<div>Receiver location</div>'
+            }).openOn(map);
         });
+        receiverMarker.setMap(map);
 
         var map_idx = LS.loadInt('leaflet_map_idx'); // should return 0 if not found
         $.each(mapSources, function (idx, ms) {
@@ -426,7 +395,7 @@ MapManager.prototype.initializeMap = async function(receiver_gps, api_key, weath
 MapManager.prototype.processUpdates = function(updates) {
     var self = this;
 
-    if (typeof(LMarker) === 'undefined') {
+    if (!map) {
         updateQueue = updateQueue.concat(updates);
         return;
     }

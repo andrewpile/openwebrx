@@ -516,7 +516,7 @@ AprsMarker.prototype.getSize = function() {
 };
 
 AprsMarker.prototype.getInfoHTML = function(name, receiverMarker = null) {
-    var timeString = moment(this.lastseen).fromNow();
+    var timeString = fromNow(this.lastseen);
     var commentString = '';
     var weatherString = '';
     var detailsString = '';
@@ -795,7 +795,7 @@ AircraftMarker.prototype.getSize = function() {
 };
 
 AircraftMarker.prototype.getInfoHTML = function(name, receiverMarker = null) {
-    var timeString = moment(this.lastseen).fromNow();
+    var timeString = fromNow(this.lastseen);
     var commentString = '';
     var detailsString = '';
     var messageString = '';

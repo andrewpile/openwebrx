@@ -1,4 +1,15 @@
 //
+// Print a timestamp as time passed since then, such as "5 minutes ago"
+//
+function fromNow(timestamp) {
+    var seconds = (timestamp - Date.now()) / 1000;
+    var units = { day: 86400, hour: 3600, minute: 60 };
+    var unit = Object.keys(units).find((x) => Math.abs(seconds) >= units[x]);
+    if (!unit) return 'a few seconds ago';
+    return new Intl.RelativeTimeFormat('en').format(Math.trunc(seconds / units[unit]), unit);
+}
+
+//
 // Map Manager handles web socket connection and traffic processing
 //
 
