@@ -226,11 +226,11 @@ class OpenWebRxReceiverClient(OpenWebRxClient, SdrSourceEventClient):
             self.write_config(config)
 
         def sendBookmarks(*args):
-            cf = configProps["center_freq"]
-            srh = configProps["samp_rate"] / 2
             dial_frequencies = []
             bookmarks = []
             if "center_freq" in configProps and "samp_rate" in configProps:
+                cf = configProps["center_freq"]
+                srh = configProps["samp_rate"] / 2
                 frequencyRange = (cf - srh, cf + srh)
                 dial_frequencies = Bandplan.getSharedInstance().collectDialFrequencies(frequencyRange)
                 bookmarks = [b.__dict__() for b in Bookmarks.getSharedInstance().getBookmarks(frequencyRange)]

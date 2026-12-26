@@ -2,6 +2,7 @@ from abc import ABC, abstractmethod
 from owrx.property.validators import Validator
 from owrx.property.filter import Filter, ByPropertyName
 import logging
+import threading
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +40,19 @@ class Subscription(object):
 class PropertyManager(ABC):
     def __init__(self):
         self.subscribers = []
+        self.subscriberLock = threading.RLock()
+
+    def _connect(self):
+        """Called before the first subscriber. Managers that pass on changes of others subscribe to them here."""
+
+    def _disconnect(self):
+        """Called after the last subscriber has left. Subscriptions kept any longer would never end."""
+
+    def _addSubscriber(self, sub):
+        with self.subscriberLock:
+            if not self.subscribers:
+                self._connect()
+            self.subscribers.append(sub)
 
     @abstractmethod
     def __getitem__(self, item):
@@ -83,22 +97,23 @@ class PropertyManager(ABC):
 
     def wire(self, callback):
         sub = Subscription(self, None, callback)
-        self.subscribers.append(sub)
+        self._addSubscriber(sub)
         return sub
 
     def wireProperty(self, name, callback):
         sub = Subscription(self, name, callback)
-        self.subscribers.append(sub)
+        self._addSubscriber(sub)
         if name in self:
             sub.call(self[name])
         return sub
 
     def unwire(self, sub):
-        try:
-            self.subscribers.remove(sub)
-        except ValueError:
-            # happens when already removed before
-            pass
+        with self.subscriberLock:
+            # may already have been removed before
+            if sub in self.subscribers:
+                self.subscribers.remove(sub)
+                if not self.subscribers:
+                    self._disconnect()
         return self
 
     def _fireCallbacks(self, changes):
@@ -160,7 +175,13 @@ class PropertyFilter(PropertyManager):
         super().__init__()
         self.pm = pm
         self._filter = filter
-        self.pm.wire(self.receiveEvent)
+        self.subscription = None
+
+    def _connect(self):
+        self.subscription = self.pm.wire(self.receiveEvent)
+
+    def _disconnect(self):
+        self.subscription.cancel()
 
     def receiveEvent(self, changes):
         changesToForward = {name: value for name, value in changes.items() if self._filter.apply(name)}
@@ -201,9 +222,15 @@ class PropertyFilter(PropertyManager):
 
 class PropertyDelegator(PropertyManager):
     def __init__(self, pm: PropertyManager):
-        self.pm = pm
-        self.subscription = self.pm.wire(self._fireCallbacks)
         super().__init__()
+        self.pm = pm
+        self.subscription = None
+
+    def _connect(self):
+        self.subscription = self.pm.wire(self._fireCallbacks)
+
+    def _disconnect(self):
+        self.subscription.cancel()
 
     def __getitem__(self, item):
         return self.pm.__getitem__(item)
@@ -275,6 +302,18 @@ class PropertyStack(PropertyManager):
         super().__init__()
         self.layers = []
 
+    def _connect(self):
+        for layer in self.layers:
+            self._connectLayer(layer)
+
+    def _disconnect(self):
+        for layer in self.layers:
+            layer["sub"].cancel()
+
+    def _connectLayer(self, layer):
+        pm = layer["props"]
+        layer["sub"] = pm.wire(lambda changes: self.receiveEvent(pm, changes))
+
     def addLayer(self, priority: int, pm: PropertyManager):
         """
         highest priority = 0
@@ -287,12 +326,11 @@ class PropertyStack(PropertyManager):
             if key not in self or self[key] != pm[key]:
                 changes[key] = pm[key]
 
-        def eventClosure(changes):
-            self.receiveEvent(pm, changes)
-
-        sub = pm.wire(eventClosure)
-
-        self.layers.append({"priority": priority, "props": pm, "sub": sub})
+        with self.subscriberLock:
+            layer = {"priority": priority, "props": pm, "sub": None}
+            if self.subscribers:
+                self._connectLayer(layer)
+            self.layers.append(layer)
 
         return changes
 
@@ -307,8 +345,10 @@ class PropertyStack(PropertyManager):
                 self._fireCallbacks(self._removeLayer(layer))
 
     def _removeLayer(self, layer):
-        layer["sub"].cancel()
-        self.layers.remove(layer)
+        with self.subscriberLock:
+            if layer["sub"] is not None:
+                layer["sub"].cancel()
+            self.layers.remove(layer)
         changes = {}
         pm = layer["props"]
         for key in pm.keys():
@@ -361,9 +401,7 @@ class PropertyStack(PropertyManager):
 
     def __contains__(self, item):
         layer = self._getTopLayer(item)
-        if layer:
-            return layer.__contains__(item)
-        return False
+        return layer is not None and layer.__contains__(item)
 
     def __dict__(self):
         return {k: self.__getitem__(k) for k in self.keys()}
@@ -408,9 +446,12 @@ class PropertyCarousel(PropertyDelegator):
 
     def switch(self, key=None):
         before = self.pm
-        self.subscription.cancel()
-        self.pm = self._getDefaultLayer() if key is None else self.layers[key]
-        self.subscription = self.pm.wire(self._fireCallbacks)
+        with self.subscriberLock:
+            if self.subscribers:
+                self._disconnect()
+            self.pm = self._getDefaultLayer() if key is None else self.layers[key]
+            if self.subscribers:
+                self._connect()
         changes = {}
         for key in set(list(before.keys()) + list(self.keys())):
             if key not in self:

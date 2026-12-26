@@ -119,7 +119,7 @@ class Router(object):
     def __init__(self):
         self.bannedAgents = None
         self.bannedNets = None
-        pm = Config().get()
+        pm = Config.get()
         pm.wireProperty("banned_agents", self._setBannedAgents)
         pm.wireProperty("banned_nets", self._setBannedNets)
 

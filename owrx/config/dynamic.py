@@ -1,4 +1,5 @@
 from owrx.config.core import CoreConfig
+from owrx.files import writeSafely
 from owrx.config.migration import Migrator
 from owrx.property import PropertyLayer, PropertyDeleted
 from owrx.jsons import Encoder
@@ -35,10 +36,8 @@ class DynamicConfig(PropertyLayer):
         return "{data_directory}/settings.json".format(data_directory=coreConfig.get_data_directory())
 
     def store(self):
-        # don't write directly to file to avoid corruption on exceptions
-        jsonContent = json.dumps(self.__dict__(), indent=4, cls=Encoder)
-        with open(DynamicConfig._getSettingsFile(), "w") as file:
-            file.write(jsonContent)
+        # has passwords and access keys of other sites
+        writeSafely(DynamicConfig._getSettingsFile(), json.dumps(self.__dict__(), indent=4, cls=Encoder), private=True)
 
     def __delitem__(self, key):
         self.__setitem__(key, PropertyDeleted)

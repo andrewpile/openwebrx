@@ -3,6 +3,7 @@ Keeps the recorded conversations: an MP3 file and a description for each.
 """
 
 from owrx.config.core import CoreConfig
+from owrx.files import writeSafely
 from owrx.config import Config
 
 import json
@@ -71,10 +72,7 @@ class VoiceLibrary(object):
                 self._write(name, dict(self.recordings[name], **details))
 
     def _write(self, name: str, details: dict) -> None:
-        path = self.getPath(name + ".json")
-        with open(path + ".part", "w") as file:
-            json.dump(details, file)
-        os.replace(path + ".part", path)
+        writeSafely(self.getPath(name + ".json"), json.dumps(details))
         self.recordings[name] = details
 
     # None if there is no such recording
