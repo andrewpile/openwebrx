@@ -1,6 +1,7 @@
 from owrx.map import Map, LatLngLocation
 from owrx.color import ColorCache
 from owrx.config import Config
+from owrx.shared import Shared
 from datetime import datetime
 
 import threading
@@ -91,18 +92,7 @@ class AircraftLocation(LatLngLocation):
 # A global object of this class collects information on all
 # currently reporting aircraft.
 #
-class AircraftManager(object):
-    sharedInstance = None
-    creationLock = threading.Lock()
-
-    # Return a global instance of the aircraft manager.
-    @staticmethod
-    def getSharedInstance():
-        with AircraftManager.creationLock:
-            if AircraftManager.sharedInstance is None:
-                AircraftManager.sharedInstance = AircraftManager()
-        return AircraftManager.sharedInstance
-
+class AircraftManager(Shared):
     # Get unique aircraft ID, in flight -> tail -> ICAO ID order.
     @staticmethod
     def getAircraftId(data):

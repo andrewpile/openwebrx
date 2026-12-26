@@ -3,6 +3,7 @@ from owrx.config import Config
 from urllib.parse import parse_qs, urlencode
 from http.cookies import SimpleCookie
 from owrx.users import UserList
+from owrx.shared import Shared
 from datetime import datetime, timedelta, timezone
 
 import re
@@ -52,17 +53,8 @@ class LoginThrottle(object):
             self.failures.pop(ip, None)
 
 
-class SessionStorage(object):
-    sharedInstance = None
-    creationLock = threading.Lock()
+class SessionStorage(Shared):
     sessionLifetime = timedelta(hours=6)
-
-    @staticmethod
-    def getSharedInstance():
-        with SessionStorage.creationLock:
-            if SessionStorage.sharedInstance is None:
-                SessionStorage.sharedInstance = SessionStorage()
-        return SessionStorage.sharedInstance
 
     def __init__(self):
         self.sessions = {}

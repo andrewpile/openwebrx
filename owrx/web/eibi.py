@@ -1,9 +1,9 @@
 from owrx.config import Config
 from owrx.bookmarks import Bookmark
 from owrx.web import WebAgent
+from owrx.shared import Shared
 from datetime import datetime, timedelta, timezone
 
-import threading
 import logging
 import re
 
@@ -15,16 +15,10 @@ logger = logging.getLogger(__name__)
 MAX_DISTANCE = 25000
 
 
-class EIBI(WebAgent):
-    sharedInstance = None
-    creationLock = threading.Lock()
-
-    @staticmethod
-    def getSharedInstance():
-        with EIBI.creationLock:
-            if EIBI.sharedInstance is None:
-                EIBI.sharedInstance = EIBI("eibi.json")
-        return EIBI.sharedInstance
+class EIBI(Shared, WebAgent):
+    @classmethod
+    def createShared(cls):
+        return cls("eibi.json")
 
     @staticmethod
     def start():

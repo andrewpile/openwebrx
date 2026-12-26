@@ -1,5 +1,5 @@
-import threading
 from owrx.client import ClientRegistry
+from owrx.shared import Shared
 
 
 class Metric(object):
@@ -26,17 +26,7 @@ class DirectMetric(Metric):
         return self.getter()
 
 
-class Metrics(object):
-    sharedInstance = None
-    creationLock = threading.Lock()
-
-    @staticmethod
-    def getSharedInstance():
-        with Metrics.creationLock:
-            if Metrics.sharedInstance is None:
-                Metrics.sharedInstance = Metrics()
-        return Metrics.sharedInstance
-
+class Metrics(Shared):
     def __init__(self):
         self.metrics = {}
         self.addMetric("openwebrx.users", DirectMetric(ClientRegistry.getSharedInstance().clientCount))

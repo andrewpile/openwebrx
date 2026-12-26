@@ -2,8 +2,8 @@ from owrx.config import Config
 from owrx.bookmarks import Bookmark
 from owrx.web import WebAgent
 from owrx.version import openwebrx_version
+from owrx.shared import Shared
 
-import threading
 import logging
 import json
 import os
@@ -16,16 +16,10 @@ logger = logging.getLogger(__name__)
 #
 MAX_DISTANCE = 200
 
-class Repeaters(WebAgent):
-    sharedInstance = None
-    creationLock = threading.Lock()
-
-    @staticmethod
-    def getSharedInstance():
-        with Repeaters.creationLock:
-            if Repeaters.sharedInstance is None:
-                Repeaters.sharedInstance = Repeaters("repeaters.json")
-        return Repeaters.sharedInstance
+class Repeaters(Shared, WebAgent):
+    @classmethod
+    def createShared(cls):
+        return cls("repeaters.json")
 
     @staticmethod
     def start():

@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from owrx.config import Config
 from owrx.bands import Band
+from owrx.shared import Shared
 from abc import abstractmethod, ABCMeta
 import threading
 import time
@@ -30,17 +31,7 @@ class Location(object):
         }
 
 
-class Map(object):
-    sharedInstance = None
-    creationLock = threading.Lock()
-
-    @staticmethod
-    def getSharedInstance():
-        with Map.creationLock:
-            if Map.sharedInstance is None:
-                Map.sharedInstance = Map()
-        return Map.sharedInstance
-
+class Map(Shared):
     def __init__(self):
         self.clients = []
         self.positions = {}
