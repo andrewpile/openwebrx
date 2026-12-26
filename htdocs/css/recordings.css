@@ -730,6 +730,30 @@ h2 {
     cursor: default;
 }
 
+.heard .seen {
+    display: grid;
+    grid-template-columns: 80px minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 4px 0;
+    text-align: left;
+}
+
+.heard .seen:disabled {
+    color: var(--muted);
+    cursor: default;
+}
+
+.heard .seen img {
+    display: block;
+    width: 80px;
+    height: 64px;
+    object-fit: contain;
+    background: var(--ground);
+}
+
 .heard .icon {
     color: var(--accent);
 }

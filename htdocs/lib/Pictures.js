@@ -80,7 +80,10 @@ Pictures.render = function() {
                 $('<img loading="lazy" />').attr({ src: 'files/' + p.name, alt: this.describe(p) }),
                 $('<span></span>').append(
                     $('<b></b>').text(Recordings.printTime(p.received)),
-                    p.frequency? $('<span></span>').text(Recordings.printFreq(p.frequency)) : null
+                    $('<span></span>').text(
+                        p.callsigns && p.callsigns.length? p.callsigns.join(' ') :
+                        p.frequency? Recordings.printFreq(p.frequency) : ''
+                    )
                 )
             )
         )))
@@ -95,11 +98,18 @@ Pictures.render = function() {
 
 Pictures.open = function(name) {
     var shown = this.shown(), at = shown.findIndex((p) => p.name === name), p = shown[at];
-    if (!p) return;
+    if (!p) {
+        // Asked for on another page
+        if (!this.isShown()) this.refresh().then(() => { if (this.shown().some((p) => p.name === name)) this.open(name); });
+        return;
+    }
     this.current = name;
     $('#picture img').attr({ src: 'files/' + name, alt: this.describe(p) });
     $('#picture .what b').text(p.frequency? Recordings.printFreq(p.frequency) + ' MHz' : 'Slow-scan TV');
-    $('#picture .what span').text(Recordings.printDay(p.received) + ', ' + Recordings.printTime(p.received));
+    $('#picture .what span').text(
+        [(p.callsigns || []).join(' '), Recordings.printDay(p.received) + ', ' + Recordings.printTime(p.received)]
+            .filter((x) => x).join(', ')
+    );
     $('#picture .save').attr({ href: 'files/' + name, download: name });
     $('#picture .previous').prop('disabled', at === 0);
     $('#picture .next').prop('disabled', at === shown.length - 1);

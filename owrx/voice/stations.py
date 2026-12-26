@@ -1,6 +1,6 @@
 """
-Remembers which stations were heard, and when. Recordings get deleted to make
-room for new ones, this stays.
+Remembers which stations were heard, or seen in a picture, and when. Recordings
+and pictures get deleted to make room for new ones, this stays.
 """
 
 from owrx.config.core import CoreConfig
@@ -40,7 +40,7 @@ class Stations(object):
                 " PRIMARY KEY (callsign, recording)) WITHOUT ROWID"
             )
 
-    # Note down the call signs in a recording, instead of the ones it had
+    # Note down the call signs in a recording or picture, instead of the ones it had
     def add(self, recording: dict) -> None:
         with self.lock, self.db:
             self.db.execute("DELETE FROM heard WHERE recording = ?", (recording["name"],))

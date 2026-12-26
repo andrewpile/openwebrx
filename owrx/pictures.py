@@ -3,10 +3,15 @@ Finds the received pictures that show something.
 
 The SSTV decoder mistakes noise for the start of a picture all the time, and
 then saves a picture of the noise.
+
+The call signs written in the others are read by a server, see docker/reader.
 """
 
+from owrx.config import Config
 from owrx.config.core import CoreConfig
 from owrx.storage import Storage
+from owrx.voice.callsigns import readCallsigns
+from owrx.voice.stations import Stations
 from datetime import datetime, timezone
 
 import json
@@ -15,6 +20,8 @@ import re
 import subprocess
 import threading
 import time
+import urllib.error
+import urllib.request
 
 import logging
 
@@ -81,6 +88,13 @@ class PictureLibrary(object):
                 (dict(p, name=f) for f, p in pictures.items()), key=lambda p: (p["received"], p["name"]), reverse=True
             )
 
+    def update(self, name: str, values: dict) -> None:
+        with self.lock:
+            # May be deleted by now
+            if name in self.pictures:
+                self.pictures[name].update(values)
+                self._save()
+
     def _save(self) -> None:
         try:
             with open(self.file + ".part", "w") as f:
@@ -120,3 +134,73 @@ class PictureLibrary(object):
             "height": int.from_bytes(header[20:24], "big"),
             "clear": getClarity(pixels, self.WIDTH) >= self.CLEAR,
         }
+
+
+class PictureReader(object):
+    """Finds the call signs in the pictures, and notes them down as stations."""
+
+    sharedInstance = None
+    # Seconds until looking for new pictures, or trying again
+    INTERVAL = 15
+    RETRY = 60
+    # It takes most of a minute on a small computer
+    TIMEOUT = 600
+
+    @staticmethod
+    def start() -> None:
+        PictureReader.sharedInstance = PictureReader()
+        threading.Thread(target=PictureReader.sharedInstance._run, name="picture-reader", daemon=True).start()
+
+    @staticmethod
+    def stop() -> None:
+        if PictureReader.sharedInstance is not None:
+            PictureReader.sharedInstance.stopped.set()
+
+    def __init__(self):
+        self.stopped = threading.Event()
+
+    def _run(self) -> None:
+        wait = self.INTERVAL
+        while not self.stopped.wait(wait):
+            wait = self.INTERVAL
+            try:
+                url = Config.get()["reader_url"]
+                # Without the licenses there is no telling what is a call sign
+                if url and Stations.getSharedInstance().licenses.getAge() is not None:
+                    for picture in PictureLibrary.getSharedInstance().list():
+                        if picture["clear"] and "callsigns" not in picture and not self.stopped.is_set():
+                            self._work(picture, url)
+            except (OSError, ValueError) as e:
+                logger.warning("Can not read pictures, trying again later: %s", e)
+                wait = self.RETRY
+            except Exception:
+                logger.exception("Error reading pictures")
+                wait = self.RETRY
+
+    def _work(self, picture: dict, url: str) -> None:
+        stations = Stations.getSharedInstance()
+        callsigns = readCallsigns(self._read(picture["name"], url), stations.licenses)
+        stations.add({
+            "name": picture["name"],
+            "started": picture["received"],
+            "frequency": picture["frequency"],
+            "modulation": "sstv",
+            "callsigns": callsigns,
+        })
+        PictureLibrary.getSharedInstance().update(picture["name"], {"callsigns": [c["callsign"] for c in callsigns]})
+
+    def _read(self, name: str, url: str) -> list:
+        try:
+            with open(Storage.getFilePath(name), "rb") as file:
+                request = urllib.request.Request(url, data=file.read(), headers={"Content-Type": "image/png"})
+        except FileNotFoundError:
+            # Deleted to make room
+            return []
+        try:
+            with urllib.request.urlopen(request, timeout=self.TIMEOUT) as response:
+                return json.load(response)["passes"]
+        except urllib.error.HTTPError as e:
+            if e.code != 400:
+                raise
+            logger.warning("Can not read picture '%s': %s", name, e.read(200))
+            return []

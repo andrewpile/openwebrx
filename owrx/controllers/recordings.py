@@ -4,6 +4,7 @@ from owrx.controllers.assets import GzipMixin
 from owrx.controllers.template import WebpageController
 from owrx.pictures import PictureLibrary
 from owrx.sdr import SdrService
+from owrx.storage import Storage
 from owrx.voice import Listener, VoiceService
 from owrx.voice.library import VoiceLibrary
 from owrx.voice.stations import Stations
@@ -93,7 +94,10 @@ class StationsController(GzipMixin, WebpageController):
         stations = Stations.getSharedInstance().list()
         for station in stations:
             for h in station["heard"]:
-                h["recorded"] = library.get(h["name"]) is not None
+                if h["modulation"] == "sstv":
+                    h["recorded"] = os.path.exists(Storage.getFilePath(h["name"]))
+                else:
+                    h["recorded"] = library.get(h["name"]) is not None
         config = Config.get()
         content = {
             "stations": stations,

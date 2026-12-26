@@ -19,6 +19,8 @@ StationMap.init = function() {
         me.select(me.selected === callsign? null : callsign, false);
     }).on('click', '.heard .play', function() {
         me.play(this.value);
+    }).on('click', '.heard .seen', function() {
+        Pictures.open(this.value);
     }).on('click', '.heard .said', function() {
         var name = $(this).closest('.talk').data('name');
         Recordings.showTranscript(Recordings.open === name? null : name);
@@ -93,9 +95,9 @@ StationMap.create = function(world) {
 
 // How likely it is that a call sign was heard right
 StationMap.confidence = {
-    high: ['High', 'Heard more than once'],
-    medium: ['Medium', 'Heard once, clearly'],
-    low: ['Low', 'Heard once, may be a mistake']
+    high: ['High', 'Came up more than once'],
+    medium: ['Medium', 'Came up once, clearly'],
+    low: ['Low', 'Came up once, may be a mistake']
 };
 
 StationMap.find = function(callsign) {
@@ -124,7 +126,7 @@ StationMap.render = function() {
     Recordings.update('#stations ul', this.stations.map((s) => this.renderStation(s)));
     $('#stations-count').text(count + (count === 1? ' station' : ' stations'));
     $('#stations-message').prop('hidden', count > 0)
-        .text('Nobody yet. Stations show up here once their call sign is heard in a recording.');
+        .text('Nobody yet. Stations show up here once their call sign is heard in a recording or seen in a picture.');
     Recordings.markLine();
     this.draw();
 };
@@ -158,6 +160,7 @@ StationMap.renderHeard = function(s) {
     var current = Recordings.current && Recordings.current.name, playing = !Recordings.audio.paused;
     return $('<div class="heard"></div>').append(
         s.heard.slice(0, 20).map((h) => {
+            if (h.modulation === 'sstv') return this.renderSeen(h);
             var here = h.name === current, open = h.recorded && h.name === Recordings.open;
             var r = this.recordings && this.recordings[h.name];
             var $play = $('<button type="button" class="play"></button>').val(h.name).prop('disabled', !h.recorded)
@@ -178,6 +181,18 @@ StationMap.renderHeard = function(s) {
         $('<p></p>').text(!this.isLocated(s)? 'Not on the map, as the place is not known. ' : s.exact? '' :
             'Only the country is known, so this is just the middle of it. '
         ).append($('<a target="_blank" rel="noopener">Look up</a>').attr('href', this.lookup.replace('{}', s.callsign)))
+    );
+};
+
+// A picture with the call sign in it
+StationMap.renderSeen = function(h) {
+    return $('<button type="button" class="seen"></button>').val(h.name).prop('disabled', !h.recorded).append(
+        h.recorded? $('<img alt="" loading="lazy" />').attr('src', 'files/' + h.name) : $('<span></span>'),
+        $('<span></span>').text(this.printWhen(h.started)),
+        $('<span class="freq"></span>').append(
+            $('<b></b>').text(Recordings.printFreq(h.frequency)),
+            $('<small></small>').text(h.recorded? 'Picture' : 'Deleted')
+        )
     );
 };
 
@@ -271,7 +286,7 @@ StationMap.select = function(callsign, fromMap) {
     this.render();
     if (!callsign) return;
     this.reveal(true);
-    var last = this.find(callsign).heard.find((h) => h.recorded);
+    var last = this.find(callsign).heard.find((h) => h.recorded && h.modulation !== 'sstv');
     if (last) {
         Promise.all([this.loadRecordings(callsign), Recordings.showTranscript(last.name)])
             .then(() => { if (this.selected === callsign) this.reveal(true); });
