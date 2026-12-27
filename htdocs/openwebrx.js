@@ -1135,6 +1135,7 @@ function on_ws_recv(evt) {
         switch (type) {
             case 1:
                 // FFT data
+                last_fft = performance.now();
                 if (fft_compression === "none") {
                     waterfall_f32 = new Float32Array(data);
                 } else if (fft_compression === "adpcm") {
@@ -1464,9 +1465,14 @@ function initProgressBars() {
     })
 }
 
+// When the waterfall last moved
+var last_fft = 0;
+
 function audioReporter(stats) {
     if (typeof(stats.buffersize) !== 'undefined') {
-         $('#openwebrx-bar-audio-buffer').progressbar().setBuffersize(stats.buffersize);
+        // Only the squelch stops the sound but not the waterfall
+        var quiet = stats.quiet && performance.now() - last_fft < 1000;
+        $('#openwebrx-bar-audio-buffer').progressbar().setBuffersize(stats.buffersize, quiet);
     }
 
     if (typeof(stats.audioByteRate) !== 'undefined') {

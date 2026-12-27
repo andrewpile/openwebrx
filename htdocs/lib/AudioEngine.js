@@ -122,7 +122,8 @@ AudioEngine.prototype._start = function() {
                 var json = JSON.parse(m.data);
                 if (typeof(json.buffersize) !== 'undefined') {
                     me.audioReporter({
-                        buffersize: json.buffersize
+                        buffersize: json.buffersize,
+                        quiet: me.isQuiet()
                     });
                 }
                 if (typeof(json.samplesProcessed) !== 'undefined') {
@@ -225,9 +226,16 @@ AudioEngine.prototype.reportStats = function() {
         this.audioNode.port.postMessage(JSON.stringify({cmd:'getStats'}));
     } else {
         this.audioReporter({
-            buffersize: this.getBuffersize()
+            buffersize: this.getBuffersize(),
+            quiet: this.isQuiet()
         });
     }
+};
+
+// Nothing comes in while the squelch is closed. Otherwise there is something
+// about every 60 ms.
+AudioEngine.prototype.isQuiet = function() {
+    return !this.lastAudio || performance.now() - this.lastAudio > 200;
 };
 
 AudioEngine.prototype.initStats = function() {
@@ -311,6 +319,7 @@ AudioEngine.prototype.processAudio = function(data, resampler, recorder, stereo 
 
     // allocate space
     this.audioBytes.add(data.byteLength);
+    this.lastAudio = performance.now();
     var buffer;
 
     if (this.compression === "adpcm") {

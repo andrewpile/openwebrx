@@ -256,6 +256,7 @@ DemodulatorPanel.prototype.getMagicKey = function() {
 };
 
 DemodulatorPanel.prototype.onHashChange = function() {
+    if (CommandMenu.followLink()) return;
     this._apply(this.transformHashParams(this.parseHash()));
 };
 
@@ -367,6 +368,8 @@ DemodulatorPanel.prototype.updateHash = function() {
 };
 
 DemodulatorPanel.prototype.writeHash = function() {
+    // Still on the way to what a link asked for
+    if (window.location.hash.startsWith('#goto=')) return;
     var demod = this.getDemodulator();
     if (!demod) return;
     var self = this;

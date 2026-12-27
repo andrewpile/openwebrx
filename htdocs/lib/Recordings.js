@@ -16,6 +16,8 @@ Recordings.list = [];
 Recordings.active = [];
 Recordings.tunable = [];
 Recordings.total = 0;
+// Bands the receiver can switch to
+Recordings.bands = [];
 Recordings.more = false;
 Recordings.band = '';
 Recordings.current = null;
@@ -122,6 +124,10 @@ Recordings.checkVersion = function() {
     this.fetch('status.json').then((status) => {
         if (this.version && status.page !== this.version && this.audio.paused) window.location.reload();
         this.version = this.version || status.page;
+        this.bands = status.sdrs.flatMap((sdr) => sdr.profiles).map((p) => ({
+            center: p.center_freq, low: p.center_freq - p.sample_rate / 2, high: p.center_freq + p.sample_rate / 2
+        }));
+        MapView.render();
     }).catch(() => {});
 };
 

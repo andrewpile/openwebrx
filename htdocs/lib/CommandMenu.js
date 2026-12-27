@@ -91,6 +91,7 @@ CommandMenu.loadBands = function() {
     fetch('status.json').then((r) => r.json()).then((status) => {
         this.bands = status.sdrs.flatMap((sdr) => sdr.profiles);
         this.updateBand();
+        this.followLink();
     }).catch(function(e) {
         console.error('Cannot get band frequencies', e);
     });
@@ -134,22 +135,14 @@ CommandMenu.inView = function(freq) {
     return Math.abs(freq - center_freq) <= bandwidth / 2;
 };
 
-// Find the band that has given frequency best centered. Failing that, find
-// one close enough for the receiver to move from. It hears nothing between
-// shortwave and VHF, so do not cross over.
 CommandMenu.findBand = function(freq) {
-    var distance = (b) => Math.abs(b.center - freq);
-    var bands = this.getBands().filter((b) => b.center).sort((a, b) => distance(a) - distance(b));
-    var inside = bands.find((b) => freq >= b.low && freq <= b.high);
-    if (inside) return { band: inside, inside: true };
-    var vhf = freq >= 30000000;
-    var near = bands.find((b) => (b.center >= 30000000) === vhf && (!vhf || distance(b) < 10500000));
-    return near && freq >= 10000? { band: near, inside: false } : null;
+    return Utils.findBand(freq, this.getBands());
 };
 
 // Tune to any frequency, changing the band if needed.
 CommandMenu.tune = function(target) {
     UI.toggleScanner(false);
+    this.pending = null;
     if (this.inView(target.frequency)) {
         this.apply(target);
         return;
@@ -166,6 +159,27 @@ CommandMenu.tune = function(target) {
     } else {
         this.arrived();
     }
+};
+
+// Links such as #goto=146520000,mod=nfm lead to any frequency that the radio
+// covers. The usual #freq= only works within the band it is on, as the address
+// keeps that while others change the band. Tuning replaces the address.
+CommandMenu.followLink = function() {
+    var params = new URLSearchParams(window.location.hash.slice(1).replaceAll(',', '&'));
+    var frequency = parseInt(params.get('goto')), modulation = params.get('mod');
+    if (!frequency) return false;
+    // Wait for the frequencies of the bands, their names, and the first sound
+    if (this.bands.length && this.getBands().length && UI.getDemodulatorPanel().getDemodulator()) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        this.tune({
+            frequency: frequency,
+            modulation: Modes.getModes().some((m) => m.modulation === modulation)? modulation : null
+        });
+    } else {
+        clearTimeout(this.linkTimer);
+        this.linkTimer = setTimeout(() => this.followLink(), 250);
+    }
+    return true;
 };
 
 CommandMenu.apply = function(target) {

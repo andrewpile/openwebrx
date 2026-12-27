@@ -12,6 +12,8 @@
 //     items()                Everything there is, in the order to list it
 //     renderDetails(item)    What the list shows for the selected one
 //     select(item)           Optional, one was selected
+//     lookup(item)           Optional, address with more about one, and its title
+//     tune(item)             Optional, frequency and modulation to listen to
 //     lines(matches)         Optional, pairs of places to connect
 //
 // An item has an id, name, place, lat, lon, whether that is exact, tags to
@@ -285,7 +287,25 @@ MapView.renderItem = function(item) {
             $('<span class="distance"></span>').text(this.printDistance(item)),
             $('<span class="last"></span>').text(last? this.printWhen(last) : '')
         ));
-    return open? $item.append(this.source().renderDetails(item)) : $item;
+    return open? $item.append(this.source().renderDetails(item).prepend(this.renderLinks(item))) : $item;
+};
+
+// Tunes to any frequency that the receiver has a band for
+MapView.renderTune = function(target, text) {
+    if (!target || !Utils.findBand(target.frequency, Recordings.bands)) return null;
+    return $('<a class="tune"></a>').text(text)
+        .attr('href', './#goto=' + target.frequency + ',mod=' + target.modulation)
+        .attr('aria-label', 'Tune in to ' + Recordings.printFreq(target.frequency) + ' MHz');
+};
+
+MapView.renderLinks = function(item) {
+    var source = this.source(), [url, title] = source.lookup? source.lookup(item) : [];
+    var link = (text, url) => $('<a target="_blank" rel="noopener noreferrer"></a>').attr('href', url).text(text);
+    return $('<p class="links"></p>').append(
+        source.tune? this.renderTune(source.tune(item), 'Tune in') : null,
+        /^https?:\/\//.test(url)? link(title, url) : null,
+        this.isLocated(item)? link('Google Maps', 'https://www.google.com/maps/search/?api=1&query=' + item.lat + ',' + item.lon) : null
+    );
 };
 
 // Bring the selected one into view in the list. If it does not fit, start

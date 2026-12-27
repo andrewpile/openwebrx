@@ -10,7 +10,7 @@ StationMap.facets = [['band', 'Band'], ['kind', 'Heard or seen'], ['confidence',
 StationMap.ages = [[3600, 'Last hour'], [86400, 'Last day'], [604800, 'Last week']];
 StationMap.stations = [];
 StationMap.receiver = null;
-StationMap.lookup = '';
+StationMap.lookupUrl = '';
 StationMap.loaded = false;
 StationMap.failed = false;
 // Recordings of the selected station, by name
@@ -50,7 +50,7 @@ StationMap.refresh = function() {
     return Recordings.fetch('stations.json').then((data) => {
         this.stations = data.stations;
         this.receiver = data.receiver;
-        this.lookup = data.lookup;
+        this.lookupUrl = data.lookup;
         this.loaded = true;
         this.failed = false;
     }).catch(() => { this.failed = true; }).then(() => MapView.render());
@@ -103,9 +103,12 @@ StationMap.renderDetails = function(item) {
                 h.recorded && r? Recordings.renderSaid(r) : null,
                 open? $('<div class="transcript"></div>').append(Recordings.renderLines(h.name)) : null
             );
-        }),
-        $('<p></p>').append($('<a target="_blank" rel="noopener">Look up</a>').attr('href', this.lookup.replace('{}', item.id)))
+        })
     );
+};
+
+StationMap.lookup = function(item) {
+    return [this.lookupUrl.replace('{}', item.id), 'Look up'];
 };
 
 // A picture with the call sign in it

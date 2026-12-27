@@ -142,11 +142,6 @@ LiveMap.renderFacts = function(facts) {
     ]).flat());
 };
 
-LiveMap.renderLink = function(text, url) {
-    if (!/^https?:\/\//.test(url)) return null;
-    return $('<p></p>').append($('<a target="_blank" rel="noopener noreferrer"></a>').attr('href', url).text(text));
-};
-
 // What both views share, the rest is up to them
 LiveMap.source = function(properties) {
     var live = this;
@@ -203,12 +198,11 @@ LiveMap.digital.lines = function(matches) {
 };
 
 LiveMap.digital.renderDetails = function(item) {
-    var x = item.data, at = x.location, config = LiveMap.config, flying = LiveMap.aircraft.includes(x.mode);
+    var x = item.data, at = x.location, flying = LiveMap.aircraft.includes(x.mode);
     var called = LiveMap.calls.filter((c) => c.caller === x.callsign).map((c) => c.callee);
     var by = LiveMap.calls.filter((c) => c.callee === x.callsign).map((c) => c.caller);
     var weather = at.weather || {}, wind = weather.wind || {};
     var number = (value, digits, unit) => typeof value === 'number'? value.toFixed(digits) + unit : null;
-    var url = x.mode === 'AIS'? config.vessel_url : flying? (at.flight || at.aircraft? config.flight_url : config.modes_url) : config.callsign_url;
     return $('<div class="heard"></div>').append(
         LiveMap.renderFacts([
             ['Called', [...new Set(called)].join(', ')],
@@ -230,9 +224,15 @@ LiveMap.digital.renderDetails = function(item) {
             ['Power', at.power && at.power + ' W'],
             ['Battery', at.battery && at.battery + ' V'],
             ['Messages', Array.isArray(at.msglog)? at.msglog.join('\n') : null]
-        ]),
-        url? LiveMap.renderLink('Look up', url.replace('{}', encodeURIComponent(at.flight || at.aircraft || at.icao || x.callsign))) : null
+        ])
     );
+};
+
+LiveMap.digital.lookup = function(item) {
+    var x = item.data, at = x.location, config = LiveMap.config;
+    var url = x.mode === 'AIS'? config.vessel_url : !LiveMap.aircraft.includes(x.mode)? config.callsign_url :
+        at.flight || at.aircraft? config.flight_url : config.modes_url;
+    return [(url || '').replace('{}', encodeURIComponent(at.flight || at.aircraft || at.icao || x.callsign)), 'Look up'];
 };
 
 //
@@ -273,16 +273,15 @@ LiveMap.fixed.renderDetails = function(item) {
     var x = item.data, at = x.location;
     var range = (b) => Recordings.printFreq(b.freql) + ' to ' + Recordings.printFreq(b.freqh) + ' MHz';
     var bands = (at.bands || (at.freqh? [at] : [])).map(range);
-    var tune = at.freq? Recordings.renderTune({ frequency: at.freq, modulation: at.mmode || 'nfm' }) : null;
     var schedule = (at.schedule || []).map((s) => $('<li></li>').append(
         $('<time></time>').text([s.time1, s.time2].map((t) => String(t).padStart(4, '0')).join('\u2013')),
         $('<span></span>').text(s.name).attr('title', [s.lang, s.tgt].filter((t) => t).join(', to ')),
-        Recordings.renderTune({ frequency: s.freq, modulation: s.mode || 'am' })
+        MapView.renderTune({ frequency: s.freq, modulation: s.mode || 'am' }, Recordings.printFreq(s.freq))
             || $('<b></b>').text(Recordings.printFreq(s.freq))
     ));
     return $('<div class="heard"></div>').append(
         LiveMap.renderFacts([
-            ['About', item.name === x.comment? null : x.comment],
+            ['About', item.name === x.comment || x.mode === 'Stations'? null : x.comment],
             ['Status', at.status],
             ['Updated', at.updated],
             ['Software', LiveMap.plain(LiveMap.printDevice(at.device))],
@@ -290,11 +289,25 @@ LiveMap.fixed.renderDetails = function(item) {
             ['Receives', bands.join(', ')],
             ['Listening', at.maxusers? (at.users || 0) + ' of ' + at.maxusers : null]
         ]),
-        tune,
-        schedule.length? [$('<p></p>').text('On the air, in UTC'), $('<ul class="schedule"></ul>').append(schedule)] : null,
-        at.freq? LiveMap.renderLink('Look up', (LiveMap.config.callsign_url || '').replace('{}', encodeURIComponent(x.callsign))) :
-            LiveMap.renderLink(x.mode === 'Stations'? 'Search the web' : 'Open', at.url)
+        schedule.length? [$('<p></p>').text('On the air, in UTC'), $('<ul class="schedule"></ul>').append(schedule)] : null
     );
+};
+
+LiveMap.fixed.lookup = function(item) {
+    var x = item.data, at = x.location;
+    if (at.freq) return [(LiveMap.config.callsign_url || '').replace('{}', encodeURIComponent(x.callsign)), 'Look up'];
+    return [at.url, x.mode === 'Stations'? 'Look up' : 'Open'];
+};
+
+// A repeater, or what a station has on the air right now
+LiveMap.fixed.tune = function(item) {
+    var at = item.data.location;
+    if (at.freq) return { frequency: at.freq, modulation: at.mmode || 'nfm' };
+    var date = new Date(), now = date.getUTCHours() * 100 + date.getUTCMinutes();
+    var isOn = (s) => s.time1 <= s.time2? now >= s.time1 && now < s.time2 : now >= s.time1 || now < s.time2;
+    var found = (at.schedule || []).filter((s) => Utils.findBand(s.freq, Recordings.bands))
+        .sort((a, b) => isOn(b) - isOn(a))[0];
+    return found? { frequency: found.freq, modulation: found.mode || 'am' } : null;
 };
 
 MapView.sources.digital = LiveMap.digital;

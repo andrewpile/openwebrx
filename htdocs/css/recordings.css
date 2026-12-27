@@ -810,6 +810,32 @@ h2 {
     width: auto;
 }
 
+.heard .links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 20px;
+    margin: 0 0 8px;
+}
+
+.links a {
+    display: grid;
+    align-items: center;
+    min-height: 44px;
+}
+
+.links .tune {
+    width: auto;
+    padding: 0 16px;
+    background: var(--accent);
+    color: var(--ground);
+    font-weight: 500;
+}
+
+.links .tune:hover {
+    color: var(--ground);
+}
+
 .station {
     border-top: 1px solid var(--fill);
     scroll-margin-top: 98px;
@@ -1038,6 +1064,12 @@ h2 {
     box-shadow: none;
     color: var(--ground);
     font: 500 14px/18px 'IBM Plex Mono', monospace;
+}
+
+.leaflet-container .leaflet-tooltip {
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .leaflet-container .leaflet-tooltip::before {
