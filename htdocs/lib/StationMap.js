@@ -104,9 +104,7 @@ StationMap.renderDetails = function(item) {
                 open? $('<div class="transcript"></div>').append(Recordings.renderLines(h.name)) : null
             );
         }),
-        $('<p></p>').text(!MapView.isLocated(item)? 'Not on the map, as the place is not known. ' : item.exact? '' :
-            'Only the country is known, so this is just the middle of it. '
-        ).append($('<a target="_blank" rel="noopener">Look up</a>').attr('href', this.lookup.replace('{}', item.id)))
+        $('<p></p>').append($('<a target="_blank" rel="noopener">Look up</a>').attr('href', this.lookup.replace('{}', item.id)))
     );
 };
 

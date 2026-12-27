@@ -231,7 +231,7 @@ MapView.printDistance = function(item) {
     if (!this.isLocated(item) || !receiver) return '';
     var km = Utils.distanceKm(item, receiver);
     var miles = /-(US|GB|LR|MM)\b/.test(navigator.language);
-    return (item.exact? '' : 'about ') + Math.round(miles? km / 1.609344 : km).toLocaleString() + (miles? ' mi' : ' km');
+    return (item.exact? '' : '~') + Math.round(miles? km / 1.609344 : km).toLocaleString() + (miles? ' mi' : ' km');
 };
 
 MapView.printWhen = function(time) {

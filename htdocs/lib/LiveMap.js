@@ -231,7 +231,6 @@ LiveMap.digital.renderDetails = function(item) {
             ['Battery', at.battery && at.battery + ' V'],
             ['Messages', Array.isArray(at.msglog)? at.msglog.join('\n') : null]
         ]),
-        $('<p></p>').text(item.locator? 'Only the grid square is known, so this is just the middle of it.' : ''),
         url? LiveMap.renderLink('Look up', url.replace('{}', encodeURIComponent(at.flight || at.aircraft || at.icao || x.callsign))) : null
     );
 };
