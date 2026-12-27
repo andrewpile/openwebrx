@@ -19,6 +19,11 @@ import re
 AIRBAND = ((118000000, 137000000), (225000000, 260000000))
 
 
+def getBandName(frequency: int) -> str:
+    band = Bandplan.getSharedInstance().findBand(frequency)
+    return band.getName() if band else ""
+
+
 def isAir(recording: dict) -> bool:
     return any(low <= recording["frequency"] <= high for low, high in AIRBAND)
 
@@ -78,8 +83,7 @@ class RecordingsController(GzipMixin, WebpageController):
         return recording
 
     def _addBand(self, recording: dict) -> dict:
-        band = Bandplan.getSharedInstance().findBand(recording["frequency"])
-        return dict(recording, band=band.getName() if band else "")
+        return dict(recording, band=getBandName(recording["frequency"]))
 
     # Frequencies that can be listened to without switching the band
     def _getTunable(self) -> list:
@@ -112,6 +116,7 @@ class StationsController(GzipMixin, WebpageController):
         stations = Stations.getSharedInstance().list()
         for station in stations:
             for h in station["heard"]:
+                h["band"] = getBandName(h["frequency"])
                 if h["modulation"] == "sstv":
                     h["recorded"] = os.path.exists(Storage.getFilePath(h["name"]))
                 else:

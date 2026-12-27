@@ -12,7 +12,10 @@
         <script src="static/lib/Utils.js"></script>
         <script src="static/lib/SoundTurn.js"></script>
         <script src="static/lib/Recordings.js"></script>
+        <script src="static/lib/Lookup.js"></script>
+        <script src="static/lib/MapView.js"></script>
         <script src="static/lib/StationMap.js"></script>
+        <script src="static/lib/LiveMap.js"></script>
         <script src="static/lib/Pictures.js"></script>
         <script src="static/lib/Palette.js"></script>
     </head>
@@ -44,14 +47,25 @@
             <p id="message" role="status">Loading&hellip;</p>
         </main>
 
-        <div id="stations" role="region" aria-label="Stations heard">
-            <div id="map" role="application" aria-label="Map of the stations"></div>
+        <div id="stations" role="region" aria-label="Map">
+            <div id="map" role="application" aria-label="Map of what was heard"></div>
             <div class="list">
                 <div class="bar">
-                    <span id="stations-count"></span>
+                    <nav id="map-views" aria-label="What is on the map">
+                        <a id="map-view-voices" href="#map">Voices</a>
+                        <a id="map-view-digital" href="#map=digital">Digital</a>
+                        <a id="map-view-places" href="#map=places">Places</a>
+                    </nav>
+                    <div class="find">
+                        <input type="search" id="map-search" placeholder="Search" aria-label="Search the map" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+                        <button type="button" id="map-filter" aria-controls="filter-panel" aria-expanded="false">Filter</button>
+                    </div>
                 </div>
-                <ul></ul>
-                <p id="stations-message" role="status">Loading&hellip;</p>
+                <div id="filter-panel"></div>
+                <div class="status" role="status"></div>
+                <ul class="rows"></ul>
+                <button type="button" class="more" hidden>Show more</button>
+                <p id="stations-message">Loading&hellip;</p>
             </div>
         </div>
 

@@ -606,7 +606,7 @@ h2 {
 }
 
 /*
- * Map of the stations, see lib/StationMap.js
+ * Map, see lib/MapView.js
  */
 
 #stations,
@@ -643,19 +643,176 @@ h2 {
     position: sticky;
     top: 0;
     z-index: 1;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 48px;
-    padding-left: 16px;
+    border-bottom: 1px solid var(--line);
     background: var(--ground);
+}
+
+#map-views {
+    gap: 24px;
+    padding: 0 16px;
+}
+
+#map-views a {
+    height: 48px;
+}
+
+.find {
+    display: flex;
+    border-top: 1px solid var(--line);
+}
+
+#map-search {
+    flex: 1;
+    min-width: 0;
+    height: 48px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+#map-search::placeholder {
+    color: var(--muted);
+    opacity: 1;
+}
+
+#map-filter {
+    flex: none;
+    padding: 0 16px;
+    border-left: 1px solid var(--line);
+    color: var(--muted);
+}
+
+#map-filter.on {
+    color: var(--accent);
+}
+
+#map-filter[aria-expanded="true"] {
+    background: var(--fill);
+    color: var(--text);
+}
+
+#filter-panel:not(:empty) {
+    padding: 4px 16px 12px;
+    border-bottom: 1px solid var(--line);
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+    margin: 12px 0 0;
+    padding: 0;
+    border: 0;
+}
+
+.chips legend {
+    padding: 0 0 6px;
     color: var(--muted);
     font-size: 14px;
 }
 
+.chips button {
+    min-height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 15px;
+}
+
+.chips small {
+    margin-left: 8px;
+    font-size: 13px;
+}
+
+.chips button[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--fill);
+    color: var(--text);
+}
+
+.old-map {
+    margin: 16px 0 0;
+    font-size: 14px;
+}
+
+.old-map a {
+    display: inline-block;
+    padding: 6px 0;
+    color: var(--muted);
+}
+
+#stations .status:not(:empty) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 16px;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.status .clear {
+    min-height: 44px;
+    padding: 0 16px;
+    color: var(--accent);
+}
+
+#stations .more {
+    display: block;
+    width: 100%;
+    min-height: 56px;
+    border-top: 1px solid var(--fill);
+    color: var(--accent);
+}
+
+/* What is known about something on the map */
+.facts {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 16px;
+    margin: 0;
+}
+
+.facts dt {
+    color: var(--muted);
+}
+
+.facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.schedule li {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    min-height: 44px;
+    border-top: 1px solid var(--line);
+}
+
+.schedule time {
+    color: var(--muted);
+}
+
+.schedule span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.schedule a.tune {
+    width: auto;
+}
+
 .station {
     border-top: 1px solid var(--fill);
-    scroll-margin-top: 48px;
+    scroll-margin-top: 98px;
 }
 
 .station > button {

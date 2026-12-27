@@ -126,7 +126,7 @@ Recordings.checkVersion = function() {
 };
 
 Recordings.markView = function() {
-    var view = { '#air': 'air', '#map': 'map', '#pictures': 'pictures' }[window.location.hash] || 'list';
+    var view = { '#air': 'air', '#map': 'map', '#pictures': 'pictures' }[window.location.hash.split(/[=,]/)[0]] || 'list';
     if (view === 'air') this.setSection('air');
     if (view === 'list') this.setSection('');
     $('nav a').each(function() {
@@ -434,7 +434,7 @@ Recordings.markCurrent = function() {
         $(this).find('.icon').html(Recordings.icons[on && playing? 'pause' : 'play']);
         $(this).find('.play').attr('aria-current', on? 'true' : null);
     });
-    if (StationMap.isShown()) StationMap.render();
+    MapView.render();
 };
 
 //
