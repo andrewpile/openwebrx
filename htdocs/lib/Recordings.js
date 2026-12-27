@@ -380,7 +380,7 @@ Recordings.renderTranscript = function(r) {
         var calls = data.callsigns.filter((c) => c.sure === sure);
         if (calls.length) $all.append($('<p class="calls"></p>').append($('<span></span>').text(title), calls.map(link)));
     });
-    return $all.append(this.renderLines(r.name), $('<p>Written down by a computer, so expect mistakes.</p>'));
+    return $all.append(this.renderLines(r.name));
 };
 
 // What was said, each line with the time to play it from
