@@ -8,22 +8,20 @@ interface that works on phones, records and transcribes the conversations it hea
 It is based on OpenWebRX+ 1.2.135, and supports the same hardware, modes and decoders. The signals, call signs and
 conversations in these pictures are made up.
 
-## What is different
+## Features
 
-| | OpenWebRX+ | This fork |
-|---|---|---|
-| **Receiver page** | Header, receiver panel and status bars on top of the waterfall | Waterfall in the whole window, with a small tag next to the tuned signal |
-| **Spectrum** | Can be switched on | Always there, with the peaks of the past minute fading out behind it |
-| **Finding things** | Icons, lists and panel sections | One menu that searches bands, modes, stations, pages and commands |
-| **Phones and tablets** | The desktop layout | A layout of its own, with a tuning dial, swiping and pinching |
-| **Colors** | Waterfall themes and panel opacity | Seven themes for controls and waterfall alike |
-| **Voice** | Recorded by hand | Conversations on the tuned band are recorded, transcribed and searchable |
-| **Maps** | Google Maps or OpenStreetMap | Built in and works offline, with views for voices, digital modes and places |
-| **SSTV pictures** | Among all the other files | On a page of their own without the ones that are just noise, with the call signs read from them |
+- **Receiver page** with the waterfall in the whole window, and a small tag next to the tuned signal
+- **Spectrum** with the peaks of the past minute fading out behind it
+- **One menu** that searches bands, modes, stations, pages and commands
+- **Phone and tablet layout** with a tuning dial, swiping and pinching
+- **Seven themes** for controls and waterfall alike
+- **Recordings** of the conversations on the tuned band, transcribed and searchable
+- **Maps** of voices, digital modes and places, built in and working offline
+- **SSTV pictures** on a page of their own, without the ones that are just noise, and with the call signs read from them
 
 ### Receiver
 
-The same signals at the same time, in OpenWebRX+ and in this fork:
+The same signals in OpenWebRX+ and in this fork:
 
 | OpenWebRX+ | This fork |
 |---|---|
@@ -40,9 +38,9 @@ Press <kbd>/</kbd> or the menu button to go anywhere, by name or by frequency:
 
 ### Phones
 
-| OpenWebRX+ | This fork | Recordings | Map |
-|---|---|---|---|
-| ![OpenWebRX+ on a phone](docs/images/phone-before.webp) | ![Receiver on a phone](docs/images/phone-after.webp) | ![Recordings on a phone](docs/images/phone-recordings.webp) | ![Map on a phone](docs/images/phone-map.webp) |
+| Receiver | Recordings | Map |
+|---|---|---|
+| ![Receiver on a phone](docs/images/phone-receiver.webp) | ![Recordings on a phone](docs/images/phone-recordings.webp) | ![Map on a phone](docs/images/phone-map.webp) |
 
 Turn the dial or swipe the waterfall to tune, pinch to zoom, and move two fingers to look around without tuning. The map,
 files and settings pages fit on phones too.
@@ -68,9 +66,7 @@ air now. Air traffic has a section of its own.
 
 ### Maps
 
-| OpenWebRX+ | This fork |
-|---|---|
-| ![Map of OpenWebRX+](docs/images/map-before.webp) | ![Map of digital modes in this fork](docs/images/map-after.webp) |
+![Map of digital modes](docs/images/map-digital.webp)
 
 *Voices* shows the stations heard in recordings and pictures, with what they said and how sure the call sign is. *Digital*
 shows FT8, WSPR and the like, and *Places* shows repeaters, broadcasters and other web receivers, with a button to tune in.
