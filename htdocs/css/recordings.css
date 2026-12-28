@@ -12,6 +12,11 @@
     box-sizing: border-box;
 }
 
+/* The list takes care of that, see Recordings.render() */
+html {
+    overflow-anchor: none;
+}
+
 [hidden] {
     display: none !important;
 }
@@ -228,7 +233,7 @@ h2 {
 }
 
 #bands button[aria-checked="true"] {
-    border-color: var(--accent);
+    border-color: var(--second);
     background: var(--fill);
     color: var(--text);
 }
@@ -261,7 +266,7 @@ h2 {
     display: grid;
     place-items: center;
     width: 32px;
-    color: var(--accent);
+    color: var(--third);
 }
 
 .recording .icon svg,
@@ -322,7 +327,7 @@ h2 {
     text-overflow: ellipsis;
 }
 
-.said.none {
+.said.none span {
     font-style: italic;
 }
 
@@ -360,7 +365,7 @@ h2 {
 }
 
 .transcript .calls b {
-    color: var(--accent);
+    color: var(--second);
 }
 
 .transcript .calls a:hover b {
@@ -466,11 +471,129 @@ h2 {
 }
 
 /*
- * Map of the stations, see lib/StationMap.js
+ * Received pictures, see lib/Pictures.js
+ */
+
+#pictures,
+.pictures-view main {
+    display: none;
+}
+
+.pictures-view #pictures {
+    display: block;
+    padding: 8px var(--side) calc(32px + env(safe-area-inset-bottom));
+}
+
+.pictures-view.has-player #pictures {
+    padding-bottom: calc(168px + env(safe-area-inset-bottom));
+}
+
+#pictures ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 20px 12px;
+}
+
+#pictures li button {
+    display: block;
+    width: 100%;
+    text-align: left;
+}
+
+#pictures img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 5 / 4;
+    object-fit: contain;
+    background: var(--fill);
+}
+
+#pictures li button:hover img {
+    outline: 1px solid var(--accent);
+}
+
+#pictures li button > span {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 8px;
+    padding-top: 6px;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+#pictures li b {
+    color: var(--text);
+}
+
+#pictures-message {
+    max-width: 480px;
+    margin: 40px 0;
+    color: var(--muted);
+    line-height: 24px;
+}
+
+#noise {
+    height: 48px;
+    margin-top: 24px;
+    padding: 0 16px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+}
+
+#noise:hover {
+    color: var(--text);
+}
+
+#picture {
+    width: min(100vw, 960px);
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    border: 1px solid var(--line);
+    background: var(--ground);
+    color: var(--text);
+}
+
+#picture::backdrop {
+    background: rgb(0 0 0 / 80%);
+}
+
+#picture img {
+    display: block;
+    width: 100%;
+    height: min(75vw, 720px, 100dvh - 90px);
+    object-fit: contain;
+}
+
+#picture .controls {
+    margin: 0;
+    padding: 8px;
+    border-top: 1px solid var(--line);
+}
+
+#picture .what span {
+    color: var(--muted);
+    font-size: 14px;
+}
+
+#picture button:disabled {
+    opacity: 0.3;
+}
+
+#picture .save {
+    padding: 14px 12px;
+    color: var(--accent);
+    text-decoration: none;
+}
+
+/*
+ * Map, see lib/MapView.js
  */
 
 #stations,
 .map-view main,
+.pictures-view #summary,
 .map-view #summary {
     display: none;
 }
@@ -502,25 +625,202 @@ h2 {
     position: sticky;
     top: 0;
     z-index: 1;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 48px;
-    padding-left: 16px;
+    border-bottom: 1px solid var(--line);
     background: var(--ground);
+}
+
+#map-views {
+    gap: 24px;
+    padding: 0 16px;
+}
+
+#map-views a {
+    height: 48px;
+}
+
+.find {
+    display: flex;
+    border-top: 1px solid var(--line);
+}
+
+#map-search {
+    flex: 1;
+    min-width: 0;
+    height: 48px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+#map-search::placeholder {
+    color: var(--muted);
+    opacity: 1;
+}
+
+#map-filter {
+    flex: none;
+    padding: 0 16px;
+    border-left: 1px solid var(--line);
+    color: var(--muted);
+}
+
+#map-filter.on {
+    color: var(--accent);
+}
+
+#map-filter[aria-expanded="true"] {
+    background: var(--fill);
+    color: var(--text);
+}
+
+#filter-panel:not(:empty) {
+    padding: 4px 16px 12px;
+    border-bottom: 1px solid var(--line);
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+    margin: 12px 0 0;
+    padding: 0;
+    border: 0;
+}
+
+.chips legend {
+    padding: 0 0 6px;
     color: var(--muted);
     font-size: 14px;
 }
 
-#doubtful {
-    height: 48px;
+.chips button {
+    min-height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 15px;
+}
+
+.chips small {
+    margin-left: 8px;
+    font-size: 13px;
+}
+
+.chips button[aria-pressed="true"] {
+    border-color: var(--second);
+    background: var(--fill);
+    color: var(--text);
+}
+
+.old-map {
+    margin: 16px 0 0;
+    font-size: 14px;
+}
+
+.old-map a {
+    display: inline-block;
+    padding: 6px 0;
+    color: var(--muted);
+}
+
+#stations .status:not(:empty) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 16px;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.status .clear {
+    min-height: 44px;
     padding: 0 16px;
-    color: var(--accent);
+    color: var(--second);
+}
+
+#stations .more {
+    display: block;
+    width: 100%;
+    min-height: 56px;
+    border-top: 1px solid var(--fill);
+    color: var(--second);
+}
+
+/* What is known about something on the map */
+.facts {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 16px;
+    margin: 0;
+}
+
+.facts dt {
+    color: var(--muted);
+}
+
+.facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.schedule li {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    min-height: 44px;
+    border-top: 1px solid var(--line);
+}
+
+.schedule time {
+    color: var(--muted);
+}
+
+.schedule span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.schedule a.tune {
+    width: auto;
+}
+
+.heard .links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 20px;
+    margin: 0 0 8px;
+}
+
+.links a {
+    display: grid;
+    align-items: center;
+    min-height: 44px;
+}
+
+.links .tune {
+    width: auto;
+    padding: 0 16px;
+    background: var(--accent);
+    color: var(--ground);
+    font-weight: 500;
+}
+
+.links .tune:hover {
+    color: var(--ground);
 }
 
 .station {
     border-top: 1px solid var(--fill);
-    scroll-margin-top: 48px;
+    scroll-margin-top: 98px;
 }
 
 .station > button {
@@ -535,17 +835,20 @@ h2 {
     text-align: left;
 }
 
+.who {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 8px;
+}
+
 .who b {
-    color: var(--accent);
+    color: var(--second);
     font-size: 18px;
 }
 
-.unsure .who b {
-    color: var(--text);
-}
-
 .who small {
-    margin-left: 8px;
+    white-space: nowrap;
     color: var(--muted);
     font-size: 13px;
 }
@@ -578,7 +881,7 @@ h2 {
     font-size: 14px;
 }
 
-.heard button {
+.heard .play {
     display: grid;
     grid-template-columns: 28px minmax(0, 1fr) auto;
     align-items: center;
@@ -587,13 +890,37 @@ h2 {
     text-align: left;
 }
 
-.heard button:disabled {
+.heard .play:disabled {
     color: var(--muted);
     cursor: default;
 }
 
+.heard .seen {
+    display: grid;
+    grid-template-columns: 80px minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 4px 0;
+    text-align: left;
+}
+
+.heard .seen:disabled {
+    color: var(--muted);
+    cursor: default;
+}
+
+.heard .seen img {
+    display: block;
+    width: 80px;
+    height: 64px;
+    object-fit: contain;
+    background: var(--ground);
+}
+
 .heard .icon {
-    color: var(--accent);
+    color: var(--third);
 }
 
 .heard .icon svg {
@@ -607,8 +934,18 @@ h2 {
     font-size: 15px;
 }
 
-.heard .current {
+.heard .current .play {
     color: var(--accent);
+}
+
+.heard .said {
+    max-width: 100%;
+    padding-right: 0;
+    padding-left: 28px;
+}
+
+.heard .transcript {
+    padding: 0 0 10px 28px;
 }
 
 .heard p, #stations-message {
@@ -617,7 +954,7 @@ h2 {
 }
 
 .heard a {
-    color: var(--accent);
+    color: var(--second);
 }
 
 #stations-message {
@@ -676,16 +1013,6 @@ h2 {
     stroke-width: 1.5;
 }
 
-.leaflet-container .dot.unsure,
-.leaflet-container .dot.rough {
-    fill-opacity: .15;
-    stroke: var(--accent);
-}
-
-.leaflet-container .dot.rough {
-    stroke-dasharray: 3 3;
-}
-
 .leaflet-container .dot.on {
     fill: var(--text);
     fill-opacity: 1;
@@ -719,6 +1046,12 @@ h2 {
     box-shadow: none;
     color: var(--ground);
     font: 500 14px/18px 'IBM Plex Mono', monospace;
+}
+
+.leaflet-container .leaflet-tooltip {
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .leaflet-container .leaflet-tooltip::before {
@@ -895,6 +1228,10 @@ h2 {
  */
 
 @media (max-width: 640px) {
+    #pictures ul {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     .back span,
     #playing span {
         display: none;
@@ -961,7 +1298,23 @@ h2 {
     }
 }
 
+/* The tabs need the room */
+@media (max-width: 480px) {
+    #summary {
+        display: none;
+    }
+}
+
 @media (max-width: 359px) {
+    header {
+        gap: 8px;
+    }
+
+    nav {
+        gap: 12px;
+        font-size: 14px;
+    }
+
     #back {
         display: none !important;
     }

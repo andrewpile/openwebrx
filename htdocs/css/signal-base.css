@@ -19,13 +19,17 @@
 
 :root {
     color-scheme: dark;
-    --ground: #04140B;
-    --fill: #0E3A24;
-    --line: #2F5B42;
-    --muted: #9CC9AE;
-    --text: #D9FFE8;
-    --accent: #5CFF9D;
-    --warn: #FF6B5C;
+    --ground: #04060F;
+    --fill: #0C2260;
+    --line: #2C4A8E;
+    --muted: #A3B6DE;
+    --text: #F2F6FF;
+    --accent: #FFE23D;
+    --second: #35D6F0;
+    --level: #35D6F0;
+    --third: #FF7A6B;
+    --label: #FF7A6B;
+    --warn: #FF4A5E;
     accent-color: var(--accent);
     scrollbar-color: var(--line) transparent;
 }

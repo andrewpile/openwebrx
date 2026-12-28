@@ -40,109 +40,42 @@ function Envelope(demodulator) {
     this.dragged_range = Demodulator.draggable_ranges.none;
 }
 
-Envelope.prototype.draw = function(visible_range){
+// Find the parts of the passband on the screen, which can be dragged on the
+// scale. Its edges reach outside, as it may be very narrow.
+Envelope.prototype.update = function(visible_range) {
+    var edge_width = 8;
+    var line_width = 6;
+    var demod = this.demodulator;
+    var line  = center_freq + demod.offset_frequency;
+    var line_px = scale_px_from_freq(line, visible_range);
+
     this.visible_range = visible_range;
-    var line = center_freq + this.demodulator.offset_frequency;
+    this.drag_ranges = {
+        line_on_screen: line_px >= 0 && line_px <= window.innerWidth,
+        line: {x1: line_px - line_width / 2, x2: line_px + line_width / 2},
+        envelope_on_screen: false
+    };
 
-    //                                               ____
-    // Draws a standard filter envelope like this: _/    \_
-    // Parameters are given in offset frequency (Hz).
-    // Envelope is drawn on the scale canvas.
-    // A "drag range" object is returned, containing information about the draggable areas of the envelope
-    // (beginning, ending and the line showing the offset frequency).
-    var env_bounding_line_w = 5;   //
-    var env_att_w = 5;             //     _______   ___env_h2 in px   ___|_____
-    var env_h1 = 34;               //   _/|      \_ ___env_h1 in px _/   |_    \_
-    var env_h2 = 23;               //   |||env_att_line_w                |_env_lineplus
-                                   //   ||env_bounding_line_w
-    var env_line_click_area = 6;
-    //range=get_visible_freq_range();
+    // Some modes have a fixed passband
+    if (demod.low_cut == null || demod.high_cut == null) return;
 
-    var from = center_freq + this.demodulator.offset_frequency;
-    var to = center_freq + this.demodulator.offset_frequency;
-    var fake_indicator = this.demodulator.low_cut==null || this.demodulator.high_cut==null;
-    if (fake_indicator) {
-        // fake values just so that the tuning indicator shows up
-        var fixedBw = 3000
-        // if we know the if rate, we can display that
-        if (this.demodulator.ifRate) {
-            fixedBw = this.demodulator.ifRate / 2;
-        }
-        from -= fixedBw;
-        to += fixedBw;
-    } else {
-        from += this.demodulator.low_cut;
-        to += this.demodulator.high_cut;
-    }
-    var from_px = scale_px_from_freq(from, range);
-    var to_px = scale_px_from_freq(to, range);
-    if (to_px < from_px) /* swap'em */ {
-        var temp_px = to_px;
-        to_px = from_px;
-        from_px = temp_px;
-    }
+    var from_px = scale_px_from_freq(line + demod.low_cut, visible_range);
+    var to_px   = scale_px_from_freq(line + demod.high_cut, visible_range);
+    if (to_px + edge_width < 0 || from_px - edge_width > window.innerWidth) return;
 
-    from_px -= (env_att_w + env_bounding_line_w);
-    to_px += (env_att_w + env_bounding_line_w);
-    // do drawing:
-    var color = Palette.color('accent');
-    scale_ctx.strokeStyle = color;
-    scale_ctx.fillStyle = color;
-    var drag_ranges = {envelope_on_screen: false, line_on_screen: false};
-    if (!(to_px < 0 || from_px > window.innerWidth)) // out of screen?
-    {
-        scale_ctx.beginPath();
-
-        if (fake_indicator) {
-            scale_ctx.setLineDash([10, 5]);
-        } else {
-            drag_ranges.beginning = {x1: from_px, x2: from_px + env_bounding_line_w + env_att_w};
-            drag_ranges.ending = {x1: to_px - env_bounding_line_w - env_att_w, x2: to_px};
-            drag_ranges.whole_envelope = {x1: from_px, x2: to_px};
-            drag_ranges.envelope_on_screen = true;
-        }
-
-        scale_ctx.moveTo(from_px, env_h1);
-        scale_ctx.lineTo(from_px + env_bounding_line_w, env_h1);
-        scale_ctx.lineTo(from_px + env_bounding_line_w + env_att_w, env_h2);
-        scale_ctx.lineTo(to_px - env_bounding_line_w - env_att_w, env_h2);
-        scale_ctx.lineTo(to_px - env_bounding_line_w, env_h1);
-        scale_ctx.lineTo(to_px, env_h1);
-        scale_ctx.lineWidth = 2;
-        scale_ctx.globalAlpha = 0.3;
-        scale_ctx.fill();
-        scale_ctx.globalAlpha = 1;
-        scale_ctx.stroke();
-        scale_ctx.setLineDash([]);
-
-        // Show the edges while they are being moved
-        if (this.dragged_range !== Demodulator.draggable_ranges.none) {
-            scale_ctx.font = '500 13px "IBM Plex Mono", monospace';
-            scale_ctx.textBaseline = "top";
-            if (typeof(this.demodulator.high_cut) === 'number') {
-                scale_ctx.textAlign = "left";
-                scale_ctx.fillText(this.demodulator.high_cut.toString(), to_px + env_att_w, env_h2);
-            }
-            if (typeof(this.demodulator.low_cut) === 'number') {
-                scale_ctx.textAlign = "right";
-                scale_ctx.fillText(this.demodulator.low_cut.toString(), from_px - env_att_w, env_h2);
-            }
-        }
-    }
-    if (typeof line !== "undefined") // out of screen?
-    {
-        var line_px = scale_px_from_freq(line, range);
-        if (!(line_px < 0 || line_px > window.innerWidth)) {
-            drag_ranges.line = {x1: line_px - env_line_click_area / 2, x2: line_px + env_line_click_area / 2};
-            drag_ranges.line_on_screen = true;
-        }
-    }
-    this.drag_ranges = drag_ranges;
+    this.drag_ranges.envelope_on_screen = true;
+    this.drag_ranges.beginning = {x1: from_px - edge_width, x2: from_px};
+    this.drag_ranges.ending = {x1: to_px, x2: to_px + edge_width};
+    this.drag_ranges.whole_envelope = {x1: from_px - edge_width, x2: to_px + edge_width};
 };
 
 Envelope.prototype.drag_start = function(x, key_modifiers){
-    this.key_modifiers = key_modifiers;
-    this.dragged_range = this.where_clicked(x, this.drag_ranges, key_modifiers);
+    return this.grab(this.where_clicked(x, this.drag_ranges, key_modifiers), x);
+};
+
+// Start dragging given part, one of Demodulator.draggable_ranges
+Envelope.prototype.grab = function(part, x) {
+    this.dragged_range = part;
     this.drag_origin = {
         x: x,
         low_cut: this.demodulator.low_cut,
@@ -152,7 +85,7 @@ Envelope.prototype.drag_start = function(x, key_modifiers){
     return this.dragged_range !== Demodulator.draggable_ranges.none;
 };
 
-Envelope.prototype.where_clicked = function(x, drag_ranges, key_modifiers) {  // Check exactly what the user has clicked based on ranges returned by envelope_draw().
+Envelope.prototype.where_clicked = function(x, drag_ranges, key_modifiers) {  // Check exactly what the user has clicked based on ranges returned by update().
     var in_range = function (x, range) {
         return range.x1 <= x && range.x2 >= x;
     };
@@ -188,16 +121,13 @@ Envelope.prototype.drag_move = function(x) {
     //dragging any other parts of the filter envelope while holding Shift does emulate the PBS knob
     //(PassBand Shift) on radio equipment: PBS does move the whole passband without moving the offset
     //frequency.
-    if (this.dragged_range === dr.beginning || this.dragged_range === dr.bfo || this.dragged_range === dr.pbs) {
+    var both = this.dragged_range === dr.bfo || this.dragged_range === dr.pbs;
+    var low_moves  = both || this.dragged_range === dr.beginning;
+    var high_moves = both || this.dragged_range === dr.ending;
+    if (low_moves || high_moves) {
         this.demodulator.moveBandpass(
-            this.drag_origin.low_cut + minus * freq_change,
-            this.drag_origin.high_cut
-        );
-    }
-    if (this.dragged_range === dr.ending || this.dragged_range === dr.bfo || this.dragged_range === dr.pbs) {
-        this.demodulator.moveBandpass(
-            this.drag_origin.low_cut,
-            this.drag_origin.high_cut + minus * freq_change
+            this.drag_origin.low_cut + (low_moves? minus * freq_change : 0),
+            this.drag_origin.high_cut + (high_moves? minus * freq_change : 0)
         );
     }
     if (this.dragged_range === dr.anything_else || this.dragged_range === dr.bfo) {
@@ -283,7 +213,7 @@ Demodulator.draggable_ranges = {
     anything_else: 3,
     bfo: 4 /*line (while holding shift)*/,
     pbs: 5
-}; //to which parameter these correspond in envelope_draw()
+};
 
 
 

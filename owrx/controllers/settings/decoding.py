@@ -139,6 +139,16 @@ class DecodingSettingsController(SettingsFormController):
                 ),
             ),
             Section(
+                "Received pictures",
+                TextInput(
+                    "reader_url",
+                    "Text reading server",
+                    infotext="Server URL used to read the call signs in pictures received over SSTV. "
+                    + "The server is in docker/reader",
+                    validator=UrlValidator(),
+                ),
+            ),
+            Section(
                 "Speech to text transcription",
                 TextInput(
                     "speech_url",
