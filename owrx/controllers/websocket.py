@@ -18,8 +18,6 @@ class WebSocketController(Controller):
         ip = registry.getIp(self.handler)
         connections = [registry.getIp(c.handler) for c in list(WebSocketConnection.connections)]
         # An open page has one connection, the map and the receiver count separately
-        if registry.isBanned(self.handler):
-            raise RequestError("address is banned", 403)
         if len(connections) >= max(self.maxConnections, 2 * Config.get()["max_clients"]) \
                 or connections.count(ip) >= 2 * Config.get()["max_clients_per_ip"]:
             logger.warning("too many websocket connections, turning away %s", ip)
