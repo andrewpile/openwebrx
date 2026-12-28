@@ -28,13 +28,10 @@ function DemodulatorPanel(el) {
             self.disableDigiMode();
         }
     });
-    // The button is on the spectrum, outside of this panel
-    $(document).on('click', '.openwebrx-squelch-auto', function() {
-        if (!self.squelchAvailable()) return;
-        el.find('.openwebrx-squelch-slider').val(getLogSmeterValue(smeter_level) + self.getSquelchMargin());
-        self.updateSquelch();
-    });
+    // Bands get noisier and quieter all the time
+    setInterval(() => self.followNoise(2), 1000);
     el.on('change', '.openwebrx-squelch-slider', function() {
+        self.toggleAutoSquelch(false);
         self.updateSquelch();
     });
     window.addEventListener('hashchange', function() {
@@ -249,6 +246,7 @@ DemodulatorPanel.prototype.getMagicKey = function() {
 };
 
 DemodulatorPanel.prototype.onHashChange = function() {
+    if (CommandMenu.followLink()) return;
     this._apply(this.transformHashParams(this.parseHash()));
 };
 
@@ -360,6 +358,8 @@ DemodulatorPanel.prototype.updateHash = function() {
 };
 
 DemodulatorPanel.prototype.writeHash = function() {
+    // Still on the way to what a link asked for
+    if (window.location.hash.startsWith('#goto=')) return;
     var demod = this.getDemodulator();
     if (!demod) return;
     var self = this;
@@ -383,6 +383,36 @@ DemodulatorPanel.prototype.updateSquelch = function() {
     var sliderValue = parseInt(this.el.find(".openwebrx-squelch-slider").val());
     var demod = this.getDemodulator();
     if (demod) demod.setSquelch(sliderValue);
+};
+
+// Keep the squelch just above the noise, also after tuning elsewhere
+DemodulatorPanel.prototype.toggleAutoSquelch = function(on) {
+    this.autoSquelch = on;
+    SquelchLine.auto = on;
+    if (on) this.followNoise(0);
+    SquelchLine.update();
+};
+
+DemodulatorPanel.prototype.switchAutoSquelch = function() {
+    if (!this.squelchAvailable()) return;
+    if (this.autoSquelch) {
+        // Hear everything again
+        this.el.find('.openwebrx-squelch-slider').val(-150).change();
+    } else {
+        this.toggleAutoSquelch(true);
+    }
+};
+
+// Leaves differences of less than given dB alone
+DemodulatorPanel.prototype.followNoise = function(least) {
+    if (!this.autoSquelch || !this.squelchAvailable()) return;
+    var noise = noise_level();
+    if (noise === null) return;
+    var $slider = this.el.find('.openwebrx-squelch-slider');
+    var level = Math.round(noise + this.getSquelchMargin());
+    if (Math.abs(level - $slider.val()) < least) return;
+    $slider.val(level);
+    this.updateSquelch();
 };
 
 DemodulatorPanel.prototype.setSquelchMargin = function(margin) {
