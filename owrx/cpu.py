@@ -1,4 +1,5 @@
 from owrx.config.core import CoreConfig
+from owrx.shared import Shared
 
 import threading
 import os.path
@@ -10,17 +11,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-class CpuUsageThread(threading.Thread):
-    sharedInstance = None
-    creationLock = threading.Lock()
-
-    @staticmethod
-    def getSharedInstance():
-        with CpuUsageThread.creationLock:
-            if CpuUsageThread.sharedInstance is None:
-                CpuUsageThread.sharedInstance = CpuUsageThread()
-        return CpuUsageThread.sharedInstance
-
+class CpuUsageThread(Shared, threading.Thread):
     def __init__(self):
         self.clients = []
         self.doRun = True

@@ -9,6 +9,7 @@ The call signs written in the others are read by a server, see docker/reader.
 
 from owrx.config import Config
 from owrx.config.core import CoreConfig
+from owrx.shared import Shared
 from owrx.storage import Storage
 from owrx.voice.callsigns import readCallsigns
 from owrx.voice.stations import Stations
@@ -46,22 +47,13 @@ def getClarity(pixels: bytes, width: int) -> float:
     return (correlation(2, width - 2) + correlation(2 * width, width)) / 2
 
 
-class PictureLibrary(object):
-    sharedInstance = None
-    creationLock = threading.Lock()
+class PictureLibrary(Shared):
     namePattern = re.compile(r"SSTV-(\d{6}-\d{6})(?:-(\d+))?(?:-\d+)?\.png")
     # Pictures with less than this have nothing to see in them
     CLEAR = 0.22
     # Size to compare the points at
     WIDTH = 64
     HEIGHT = 48
-
-    @staticmethod
-    def getSharedInstance():
-        with PictureLibrary.creationLock:
-            if PictureLibrary.sharedInstance is None:
-                PictureLibrary.sharedInstance = PictureLibrary()
-        return PictureLibrary.sharedInstance
 
     def __init__(self):
         self.lock = threading.Lock()

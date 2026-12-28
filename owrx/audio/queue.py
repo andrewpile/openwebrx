@@ -1,6 +1,7 @@
 from owrx.config import Config
 from owrx.config.core import CoreConfig
 from owrx.metrics import Metrics, CounterMetric, DirectMetric
+from owrx.shared import Shared
 from queue import Queue, Full, Empty
 import subprocess
 import os
@@ -92,17 +93,7 @@ class QueueWorker(threading.Thread):
         self.doRun = False
 
 
-class DecoderQueue(Queue):
-    sharedInstance = None
-    creationLock = threading.Lock()
-
-    @staticmethod
-    def getSharedInstance():
-        with DecoderQueue.creationLock:
-            if DecoderQueue.sharedInstance is None:
-                DecoderQueue.sharedInstance = DecoderQueue()
-        return DecoderQueue.sharedInstance
-
+class DecoderQueue(Shared, Queue):
     @staticmethod
     def stopAll():
         with DecoderQueue.creationLock:

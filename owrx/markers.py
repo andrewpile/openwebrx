@@ -3,6 +3,7 @@ from owrx.map import Map, Location
 from owrx.web.receivers import Receivers
 from owrx.web.repeaters import Repeaters
 from owrx.web.eibi import EIBI
+from owrx.shared import Shared
 from json import JSONEncoder
 from datetime import datetime, timedelta, timezone
 
@@ -39,17 +40,7 @@ class MarkerLocation(Location):
         return self.attrs
 
 
-class Markers(object):
-    sharedInstance = None
-    creationLock = threading.Lock()
-
-    @staticmethod
-    def getSharedInstance():
-        with Markers.creationLock:
-            if Markers.sharedInstance is None:
-                Markers.sharedInstance = Markers()
-        return Markers.sharedInstance
-
+class Markers(Shared):
     @staticmethod
     def start():
         Markers.getSharedInstance().startThread()

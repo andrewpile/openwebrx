@@ -2,6 +2,7 @@ from owrx.address import clientIp
 from owrx.config import Config
 from owrx.config.core import CoreConfig
 from owrx.color import ColorCache
+from owrx.shared import Shared
 from datetime import datetime, timedelta
 import threading
 import re
@@ -19,17 +20,8 @@ class BannedClientException(Exception):
     pass
 
 
-class ClientRegistry(object):
+class ClientRegistry(Shared):
     maxChatLength = 1000
-    sharedInstance = None
-    creationLock = threading.Lock()
-
-    @staticmethod
-    def getSharedInstance():
-        with ClientRegistry.creationLock:
-            if ClientRegistry.sharedInstance is None:
-                ClientRegistry.sharedInstance = ClientRegistry()
-        return ClientRegistry.sharedInstance
 
     def __init__(self):
         self.clients = []

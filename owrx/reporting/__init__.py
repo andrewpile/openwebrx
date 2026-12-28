@@ -1,4 +1,3 @@
-import threading
 from owrx.config import Config
 from owrx.reporting.reporter import Reporter, FilteredReporter
 from owrx.reporting.aisreporter import AisReporter
@@ -7,15 +6,13 @@ from owrx.reporting.sondehub import SondehubReporter
 from owrx.reporting.wsprnet import WsprnetReporter
 from owrx.reporting.aprsigate import AprsIgate
 from owrx.feature import FeatureDetector
+from owrx.shared import Shared
 import logging
 
 logger = logging.getLogger(__name__)
 
 
-class ReportingEngine(object):
-    creationLock = threading.Lock()
-    sharedInstance = None
-
+class ReportingEngine(Shared):
     # concrete classes if they can be imported without the risk of optional dependencies
     # tuples if the import needs to be detected by a feature check
     reporterClasses = {
@@ -26,13 +23,6 @@ class ReportingEngine(object):
         "aprs_igate": AprsIgate,
         "mqtt": ("owrx.reporting.mqtt", "MqttReporter")
     }
-
-    @staticmethod
-    def getSharedInstance():
-        with ReportingEngine.creationLock:
-            if ReportingEngine.sharedInstance is None:
-                ReportingEngine.sharedInstance = ReportingEngine()
-            return ReportingEngine.sharedInstance
 
     @staticmethod
     def stopAll():

@@ -5,6 +5,7 @@ Keeps the recorded conversations: an MP3 file and a description for each.
 from owrx.config.core import CoreConfig
 from owrx.files import writeSafely
 from owrx.config import Config
+from owrx.shared import Shared
 
 import json
 import os
@@ -15,17 +16,8 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-class VoiceLibrary(object):
-    sharedInstance = None
-    creationLock = threading.Lock()
+class VoiceLibrary(Shared):
     namePattern = r"[0-9]{8}-[0-9]{6}-[0-9]+"
-
-    @staticmethod
-    def getSharedInstance():
-        with VoiceLibrary.creationLock:
-            if VoiceLibrary.sharedInstance is None:
-                VoiceLibrary.sharedInstance = VoiceLibrary()
-        return VoiceLibrary.sharedInstance
 
     def __init__(self):
         self.lock = threading.Lock()

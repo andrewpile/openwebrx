@@ -6,6 +6,7 @@ from owrx.bands import Bandplan
 from owrx.storage import Storage
 from datetime import datetime, timezone
 from owrx.config import Config
+from owrx.shared import Shared
 
 import threading
 import base64
@@ -105,22 +106,12 @@ def _resolve_key(raw_key):
         raise ValueError(f"Unsupported key length: {len(key)}")
 
 
-class MeshtasticCache():
+class MeshtasticCache(Shared):
     CACHE_FILENAME = "meshtastic.json"
     CACHE_SAVE_INTERVAL = 60 * 60
     CACHE_TTL = 7 * 24 * 60 * 60
     CACHE_MAX = 10000
 
-    sharedInstance = None
-    creationLock = threading.Lock()
-
-    # Return a global instance of the Meshtastic node cache.
-    @staticmethod
-    def getSharedInstance():
-        with MeshtasticCache.creationLock:
-            if MeshtasticCache.sharedInstance is None:
-                MeshtasticCache.sharedInstance = MeshtasticCache()
-        return MeshtasticCache.sharedInstance
 
     def __init__(self):
         self.fileName  = Storage.getFilePath(self.CACHE_FILENAME)
