@@ -188,7 +188,7 @@ Waterfall.measureRange = function(data) {
 
 // Draw a single line of waterfall pixels based on the input data.
 Waterfall.drawLine = function(out, data, offset = 0) {
-    var line = new Uint32Array(out.buffer);
+    var line = new Uint32Array(out.buffer, out.byteOffset, out.length / 4);
     var pixels = this.pixels;
     var last = pixels.length - 1;
     var min = this.levels.min - offset;
@@ -218,7 +218,7 @@ Waterfall.getPowers = function() {
 // Draw remembered pixels with current colors. Averages the power of the ones
 // that share a pixel.
 Waterfall.drawHistory = function(out, history) {
-    var line = new Uint32Array(out.buffer);
+    var line = new Uint32Array(out.buffer, out.byteOffset, out.length / 4);
     var share = history.length / line.length;
     var powers = share > 1? this.getPowers() : null;
     var scale = powers && 2550 / powers.span;
