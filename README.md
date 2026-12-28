@@ -15,7 +15,7 @@ conversations in these pictures are made up.
 - **60 fps spectrum** with the peaks of the past minute fading out behind it
 - **One menu** that searches bands, modes, stations, pages and commands
 - **Phone and tablet layout** with a tuning dial, swiping and pinching
-- **Seven themes** for controls and waterfall alike
+- **Eleven themes** for controls and waterfall alike, four of them multicolored
 - **Recordings** of the conversations on the tuned band, searchable, and transcribed on your own machine by NVIDIA's
   Parakeet speech model
 - **Maps** of voices, digital modes and places, built in and working offline
@@ -64,10 +64,15 @@ files and settings pages fit on phones too.
 
 ### Themes
 
-Choose one in the menu under *Colors*. It applies to the receiver, recordings, maps and pictures.
+Choose one in the menu under *Colors*. It applies to the receiver, recordings, maps and pictures. Spectrum is the default.
+
+Spectrum, Aurora, Sunset and Reef have several colors: one for the tuned signal, one for bands, buttons and levels, and one
+for station names and past peaks. The line of the spectrum changes color with the strength of the signal.
 
 | | |
 |---|---|
+| <img src="docs/images/theme-spectrum.webp" width="400" alt="Spectrum theme"><br>Spectrum | <img src="docs/images/theme-aurora.webp" width="400" alt="Aurora theme"><br>Aurora |
+| <img src="docs/images/theme-sunset.webp" width="400" alt="Sunset theme"><br>Sunset | <img src="docs/images/theme-reef.webp" width="400" alt="Reef theme"><br>Reef |
 | <img src="docs/images/theme-phosphor.webp" width="400" alt="Phosphor theme"><br>Phosphor | <img src="docs/images/theme-amber.webp" width="400" alt="Amber theme"><br>Amber |
 | <img src="docs/images/theme-ice.webp" width="400" alt="Ice theme"><br>Ice | <img src="docs/images/theme-violet.webp" width="400" alt="Violet theme"><br>Violet |
 | <img src="docs/images/theme-night.webp" width="400" alt="Red night theme"><br>Red night | <img src="docs/images/theme-mono.webp" width="400" alt="Mono theme"><br>Mono |
