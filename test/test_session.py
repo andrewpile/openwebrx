@@ -24,12 +24,17 @@ class LoginThrottleTest(TestCase):
     def testBlocksOnlyTheAddressThatFailed(self):
         throttle = LoginThrottle()
         for _ in range(LoginThrottle.maxFailures):
-            self.assertFalse(throttle.isBlocked("a"))
-            throttle.addFailure("a")
-        self.assertTrue(throttle.isBlocked("a"))
-        self.assertFalse(throttle.isBlocked("b"))
+            self.assertTrue(throttle.allowAttempt("a"))
+        self.assertFalse(throttle.allowAttempt("a"))
+        self.assertTrue(throttle.allowAttempt("b"))
+        throttle.clear("a")
+        self.assertTrue(throttle.allowAttempt("a"))
+
+    def testOldFailuresDoNotCount(self):
+        throttle = LoginThrottle()
         throttle.period = timedelta(0)
-        self.assertFalse(throttle.isBlocked("a"))
+        for _ in range(LoginThrottle.maxFailures + 1):
+            self.assertTrue(throttle.allowAttempt("a"))
 
 
 class Request:
