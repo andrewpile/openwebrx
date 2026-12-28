@@ -176,6 +176,19 @@ Utils.linkToMap = function(id, content = null, attrs = "") {
     }
 };
 
+// Find the band that has given frequency best centered. Failing that, find
+// one close enough for the receiver to move from. It hears nothing between
+// shortwave and VHF, so do not cross over. Bands have center, low, and high.
+Utils.findBand = function(freq, bands) {
+    var distance = (b) => Math.abs(b.center - freq);
+    var sorted = bands.filter((b) => b.center).sort((a, b) => distance(a) - distance(b));
+    var inside = sorted.find((b) => freq >= b.low && freq <= b.high);
+    if (inside) return { band: inside, inside: true };
+    var vhf = freq >= 30000000;
+    var near = sorted.find((b) => (b.center >= 30000000) === vhf && (!vhf || distance(b) < 10500000));
+    return near && freq >= 10000? { band: near, inside: false } : null;
+};
+
 // Print time in hours, minutes, and seconds.
 Utils.HHMMSS = function(t, local = false) {
     var pad = function (i) { return ('' + i).padStart(2, "0") };
@@ -194,8 +207,7 @@ Utils.HHMMSS = function(t, local = false) {
 Utils.latLon = function(latlon) {
     if (!latlon.lat || !latlon.lon) return '';
 
-    return
-      Math.abs(latlon.lat).toFixed(3) + (latlon.lat >= 0.0? '&deg;N, ':'&deg;S, ')
+    return Math.abs(latlon.lat).toFixed(3) + (latlon.lat >= 0.0? '&deg;N, ':'&deg;S, ')
     + Math.abs(latlon.lon).toFixed(3) + (latlon.lon >= 0.0? '&deg;E':'&deg;W');
 };
 
