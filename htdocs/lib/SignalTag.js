@@ -334,7 +334,7 @@ SquelchLine.set = function(y) {
     this.$slider.val(y >= height - 3? this.$slider.attr('min') : Math.min(0, Math.round(level))).change();
 };
 
-// Called whenever the spectrum is redrawn, as its range may change.
+// Called whenever the spectrum changes, as its range may change.
 SquelchLine.update = function() {
     if (!this.$el || !(spectrum.max > spectrum.min)) return;
     var value = parseInt(this.$slider.val());

@@ -1654,7 +1654,7 @@ function initSpectrum() {
     $('#openwebrx-squelch')[0].addEventListener('wheel', canvas_mousewheel, false);
 
     // Create spectrum display
-    spectrum = new Spectrum(canvas, 150);
+    spectrum = new Spectrum(canvas);
     spectrum.open();
 }
 
