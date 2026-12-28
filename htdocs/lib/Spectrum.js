@@ -101,9 +101,13 @@ Spectrum.prototype.draw = function(now) {
     ctx.fill(area);
     ctx.globalCompositeOperation = 'source-over';
 
-    ctx.fillStyle = Palette.color('accent') + '2B';
+    ctx.fillStyle = Palette.color('fill') + 'B0';
     ctx.fill(area);
-    ctx.strokeStyle = Palette.color('accent');
+    // Strong signals have another color than noise, if the palette has two
+    var stroke = ctx.createLinearGradient(0, view.height * 0.7, 0, view.height * 0.25);
+    stroke.addColorStop(0, Palette.color('second'));
+    stroke.addColorStop(1, Palette.color('accent'));
+    ctx.strokeStyle = stroke;
     ctx.stroke(line);
 };
 
@@ -195,7 +199,7 @@ SpectrumPeaks.prototype.update = function(data, now) {
 // Each layer has the peaks up to a certain age. New ones are in all the
 // layers, and so the darkest.
 SpectrumPeaks.prototype.draw = function(view, ratio, now) {
-    var key = [Object.values(view), ratio, Palette.color('accent'), Math.floor(now / 200)].join();
+    var key = [Object.values(view), ratio, Palette.color('third'), Math.floor(now / 200)].join();
     if (key === this.key) return this.canvas;
     this.key = key;
 
@@ -203,8 +207,8 @@ SpectrumPeaks.prototype.draw = function(view, ratio, now) {
     this.canvas.height = Math.max(1, Math.round(view.height * ratio));
     var ctx = this.canvas.getContext('2d');
     ctx.scale(ratio, ratio);
-    ctx.fillStyle = Palette.color('accent');
-    ctx.strokeStyle = Palette.color('accent');
+    ctx.fillStyle = Palette.color('third');
+    ctx.strokeStyle = Palette.color('third');
     ctx.lineJoin = 'round';
 
     // The first layer comes in while the last one goes, so together they are one

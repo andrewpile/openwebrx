@@ -492,7 +492,7 @@ function draw_scale(range) {
     }
 
     scale_ctx.font = '500 13px "IBM Plex Mono", monospace';
-    scale_ctx.fillStyle = Palette.color('accent');
+    scale_ctx.fillStyle = Palette.color('second');
     if (bandplan) bandplan.drawNames(scale_ctx, range, middle, spaces);
 }
 

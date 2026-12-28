@@ -10,8 +10,56 @@ function Palette() {}
 
 Palette.current = null;
 
+// What to use for whoever has not chosen one
+Palette.standard = 'spectrum';
+
+// Palettes of several colors have a second one for bands, buttons and levels,
+// and a third one for labels and peaks. The others use what comes next here.
+Palette.roles = {
+    ground: ['ground'], fill: ['fill'], line: ['line'], muted: ['muted'],
+    text: ['text'], accent: ['accent'], warn: ['warn'],
+    second: ['second', 'accent'], level: ['second', 'text'],
+    third: ['third', 'accent'], label: ['third', 'text']
+};
+
 // Waterfall colors go from the weakest signal to the strongest one
 Palette.list = {
+    spectrum: {
+        name: 'Spectrum',
+        ground: '#04060F', fill: '#0C2260', line: '#2C4A8E', muted: '#A3B6DE',
+        text: '#F2F6FF', accent: '#FFE23D', second: '#35D6F0', third: '#FF7A6B', warn: '#FF4A5E',
+        waterfall: [
+            '#03040B', '#040618', '#040825', '#050D36', '#061247', '#082167', '#0A2F86', '#117CA7', '#16CFE0', '#5FE84A',
+            '#FFE23D', '#FFB634', '#FF8A2B', '#FF722D', '#FF5A2E', '#FF4A39', '#FF3A44', '#FF3448', '#FF2E4C'
+        ]
+    },
+    aurora: {
+        name: 'Aurora',
+        ground: '#050B18', fill: '#0D2A45', line: '#2B5470', muted: '#9DBACB',
+        text: '#E6F6FF', accent: '#FF8FD2', second: '#5CF2A6', third: '#8FD8FF', warn: '#FF7A66',
+        waterfall: [
+            '#040916', '#050C1C', '#050F22', '#071429', '#08192F', '#0A263A', '#0B3245', '#177668', '#1FC98F', '#8F8BFF',
+            '#FF5FBC', '#FF93D2', '#FFA9DC', '#FFBDE4', '#FFD0EC', '#FFDDF2', '#FFE9F7', '#FFF4FB', '#FFFFFF'
+        ]
+    },
+    sunset: {
+        name: 'Sunset',
+        ground: '#0C0718', fill: '#2C1654', line: '#553A7E', muted: '#BDA9D6',
+        text: '#FFF0E6', accent: '#FFB347', second: '#FF6FA8', third: '#B79BFF', warn: '#FF6B5C',
+        waterfall: [
+            '#0A0616', '#0F0921', '#130B2B', '#190E36', '#1E1040', '#311454', '#431768', '#842177', '#C42A86', '#F0386B',
+            '#FF7A45', '#FF9949', '#FFB84D', '#FFC964', '#FFD97A', '#FFE398', '#FFEDB5', '#FFF3CB', '#FFF9E0'
+        ]
+    },
+    reef: {
+        name: 'Reef',
+        ground: '#03121A', fill: '#0A3A48', line: '#2A6470', muted: '#9CC4C8',
+        text: '#EAFBF8', accent: '#FF8068', second: '#45DCCB', third: '#FFD58A', warn: '#FF6B7A',
+        waterfall: [
+            '#020F16', '#03151E', '#031A25', '#04212C', '#052833', '#073641', '#08434E', '#1F8A87', '#35D0C0', '#F5D06C',
+            '#FF7355', '#FF9878', '#FFB08A', '#FFC099', '#FFD0A8', '#FFDCBD', '#FFE8D2', '#FFF4E9', '#FFFFFF'
+        ]
+    },
     phosphor: {
         name: 'Phosphor',
         ground: '#04140B', fill: '#0E3A24', line: '#2F5B42', muted: '#9CC9AE',
@@ -57,23 +105,24 @@ Palette.list = {
 };
 
 Palette.load = function() {
-    this.set(LS.has('ui_palette')? LS.loadStr('ui_palette') : 'phosphor', false);
+    this.set(LS.has('ui_palette')? LS.loadStr('ui_palette') : this.standard, false);
 };
 
 Palette.color = function(role) {
-    return this.list[this.current || 'phosphor'][role];
+    var palette = this.list[this.current || this.standard];
+    return palette[(this.roles[role] || [role]).find((name) => name in palette)];
 };
 
 // Apply palette by its name. Choosing one also brings the waterfall along.
 Palette.set = function(name, chosen = true) {
-    if (!(name in this.list)) name = 'phosphor';
+    if (!(name in this.list)) name = this.standard;
 
     if (this.current !== name) {
         this.current = name;
         var palette = this.list[name];
         var root = document.documentElement;
-        ['ground', 'fill', 'line', 'muted', 'text', 'accent', 'warn'].forEach(function(role) {
-            root.style.setProperty('--' + role, palette[role]);
+        Object.keys(this.roles).forEach(function(role) {
+            root.style.setProperty('--' + role, Palette.color(role));
         });
         root.style.setProperty('--waterfall', palette.waterfall.join(', '));
         root.style.colorScheme = palette.light? 'light' : 'dark';
@@ -101,7 +150,8 @@ Palette.renderSwatches = function($el) {
         return $('<button type="button" role="radio" class="openwebrx-swatch"></button>')
             .attr({ 'data-palette': name, 'aria-label': palette.name, 'title': palette.name })
             .attr('aria-checked', name === me.current)
-            .css('background', 'linear-gradient(90deg, ' + palette.ground + ' 50%, ' + palette.accent + ' 50%)')
+            .css('background', 'linear-gradient(90deg, ' + palette.ground + ' 50%, ' + palette.accent + ' 50%'
+                + (palette.second? ' 75%, ' + palette.second + ' 75%' : '') + ')')
             .on('click', function() { me.set(name); });
     }));
 };

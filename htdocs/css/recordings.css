@@ -19,13 +19,17 @@
 
 :root {
     color-scheme: dark;
-    --ground: #04140B;
-    --fill: #0E3A24;
-    --line: #2F5B42;
-    --muted: #9CC9AE;
-    --text: #D9FFE8;
-    --accent: #5CFF9D;
-    --warn: #FF6B5C;
+    --ground: #04060F;
+    --fill: #0C2260;
+    --line: #2C4A8E;
+    --muted: #A3B6DE;
+    --text: #F2F6FF;
+    --accent: #FFE23D;
+    --second: #35D6F0;
+    --level: #35D6F0;
+    --third: #FF7A6B;
+    --label: #FF7A6B;
+    --warn: #FF4A5E;
     --side: max(16px, env(safe-area-inset-left), env(safe-area-inset-right), 50vw - 440px);
     accent-color: var(--accent);
     scrollbar-color: var(--line) transparent;
@@ -256,7 +260,7 @@ h2 {
 }
 
 #bands button[aria-checked="true"] {
-    border-color: var(--accent);
+    border-color: var(--second);
     background: var(--fill);
     color: var(--text);
 }
@@ -289,7 +293,7 @@ h2 {
     display: grid;
     place-items: center;
     width: 32px;
-    color: var(--accent);
+    color: var(--third);
 }
 
 .recording .icon svg,
@@ -388,7 +392,7 @@ h2 {
 }
 
 .transcript .calls b {
-    color: var(--accent);
+    color: var(--second);
 }
 
 .transcript .calls a:hover b {
@@ -736,7 +740,7 @@ h2 {
 }
 
 .chips button[aria-pressed="true"] {
-    border-color: var(--accent);
+    border-color: var(--second);
     background: var(--fill);
     color: var(--text);
 }
@@ -764,7 +768,7 @@ h2 {
 .status .clear {
     min-height: 44px;
     padding: 0 16px;
-    color: var(--accent);
+    color: var(--second);
 }
 
 #stations .more {
@@ -772,7 +776,7 @@ h2 {
     width: 100%;
     min-height: 56px;
     border-top: 1px solid var(--fill);
-    color: var(--accent);
+    color: var(--second);
 }
 
 /* What is known about something on the map */
@@ -866,7 +870,7 @@ h2 {
 }
 
 .who b {
-    color: var(--accent);
+    color: var(--second);
     font-size: 18px;
 }
 
@@ -943,7 +947,7 @@ h2 {
 }
 
 .heard .icon {
-    color: var(--accent);
+    color: var(--third);
 }
 
 .heard .icon svg {
@@ -977,7 +981,7 @@ h2 {
 }
 
 .heard a {
-    color: var(--accent);
+    color: var(--second);
 }
 
 #stations-message {

@@ -19,13 +19,17 @@
 
 :root {
     color-scheme: dark;
-    --ground: #04140B;
-    --fill: #0E3A24;
-    --line: #2F5B42;
-    --muted: #9CC9AE;
-    --text: #D9FFE8;
-    --accent: #5CFF9D;
-    --warn: #FF6B5C;
+    --ground: #04060F;
+    --fill: #0C2260;
+    --line: #2C4A8E;
+    --muted: #A3B6DE;
+    --text: #F2F6FF;
+    --accent: #FFE23D;
+    --second: #35D6F0;
+    --level: #35D6F0;
+    --third: #FF7A6B;
+    --label: #FF7A6B;
+    --warn: #FF4A5E;
     --panel: color-mix(in srgb, var(--ground) 96%, transparent);
     --font: 'IBM Plex Mono', 'roboto-mono', monospace;
     accent-color: var(--accent);
@@ -162,7 +166,7 @@ b {
     height: auto;
     margin: 0;
     border: 0 !important;
-    background: color-mix(in srgb, var(--accent) 40%, transparent);
+    background: color-mix(in srgb, var(--third) 40%, transparent);
 }
 
 #openwebrx-bookmarks-container .bookmark.tick::after {
@@ -170,7 +174,7 @@ b {
     left: -1px;
     width: 2px;
     height: 8px;
-    background: var(--accent);
+    background: var(--third);
 }
 
 /* Room for the pointer around a tick */
@@ -193,7 +197,7 @@ b {
     align-items: center;
     height: 18px;
     background: color-mix(in srgb, var(--ground) 80%, transparent);
-    color: var(--text);
+    color: var(--label);
     pointer-events: auto;
 }
 
@@ -224,7 +228,7 @@ b {
 }
 
 #openwebrx-bookmarks-container .bookmark[data-source=local] .bookmark-content {
-    background: var(--accent);
+    background: var(--third);
     color: var(--ground);
 }
 
@@ -308,7 +312,7 @@ b {
 }
 
 .openwebrx-squelch-controls button[aria-pressed=true] {
-    background: var(--accent);
+    background: var(--second);
     color: var(--ground);
 }
 
@@ -475,6 +479,7 @@ b {
 /* Levels change all the time, do not let the tag jump */
 .openwebrx-value-level {
     min-width: 7ch;
+    color: var(--level);
     text-align: right;
     white-space: nowrap;
 }
@@ -628,7 +633,7 @@ b {
     transition: width 100ms linear;
     will-change: auto;
     border-radius: 0;
-    background: var(--accent) !important;
+    background: var(--second) !important;
 }
 
 #openwebrx-smeter.closed .openwebrx-smeter-bar {
@@ -792,7 +797,7 @@ b {
 
 .openwebrx-choice[aria-pressed=true],
 .openwebrx-popover-line button[aria-pressed=true] {
-    background: var(--accent);
+    background: var(--second);
     color: var(--ground);
 }
 
@@ -859,6 +864,9 @@ b {
 
 #openwebrx-swatches {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 188px;
     gap: 4px;
 }
 
@@ -911,7 +919,7 @@ b {
 }
 
 .openwebrx-switch input:checked {
-    background: var(--accent);
+    background: var(--second);
 }
 
 .openwebrx-switch input:checked::before {
@@ -955,13 +963,13 @@ input.openwebrx-slider,
 input.openwebrx-slider::-webkit-slider-runnable-track {
     height: 4px;
     border: 0;
-    background: linear-gradient(90deg, var(--accent) var(--at, 0%), var(--line) var(--at, 0%)) !important;
+    background: linear-gradient(90deg, var(--second) var(--at, 0%), var(--line) var(--at, 0%)) !important;
 }
 
 input.openwebrx-slider::-moz-range-track {
     height: 4px;
     border: 0;
-    background: linear-gradient(90deg, var(--accent) var(--at, 0%), var(--line) var(--at, 0%));
+    background: linear-gradient(90deg, var(--second) var(--at, 0%), var(--line) var(--at, 0%));
 }
 
 input.openwebrx-slider::-webkit-slider-thumb,
@@ -1204,7 +1212,7 @@ input.openwebrx-slider::-moz-range-thumb,
 }
 
 #openwebrx-command-list .key {
-    color: var(--accent);
+    color: var(--second);
     font-size: 15px;
 }
 

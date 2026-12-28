@@ -222,6 +222,8 @@ AudioEngine.prototype.checkRunning = function() {
 
 AudioEngine.prototype.reportStats = function() {
     this.checkRunning();
+    // Still loading
+    if (!this.audioNode) return;
     if (this.audioNode.port) {
         this.audioNode.port.postMessage(JSON.stringify({cmd:'getStats'}));
     } else {
