@@ -6,17 +6,10 @@ from typing import List
 
 
 class SxceiverSource(SoapyConnectorSource):
-    def getSoapySettingsMappings(self):
-        mappings = super().getSoapySettingsMappings()
-        mappings.update(
-            {
-                "rfgain_sel": "rfgain_sel",
-            }
-        )
-        return mappings
-
-    def getDriver(self):
-        return "sx"
+    driver = "sx"
+    soapySettings = {
+        "rfgain_sel": "rfgain_sel",
+    }
 
     def getEventNames(self):
         return super().getEventNames() + [
@@ -61,16 +54,15 @@ class SxceiverSource(SoapyConnectorSource):
 
     def onPropertyChange(self, changes):
         # calculate sample rate when clk_prescaler changes
-        forward = {}
-        for prop, value in changes.items():
-            if prop == "clk_prescaler":
-                forward[prop] = value
-                forward["samp_rate"] = self.populateSampleRate(value)
+        forward = dict(changes)
+        if "clk_prescaler" in changes:
+            forward["samp_rate"] = self.populateSampleRate(changes["clk_prescaler"])
         super().onPropertyChange(forward)
 
     def reportProfileChange(self):
         self.populateSampleRate()
         super().reportProfileChange()
+
 
 class SxceiverClockFrequency:
     def __init__(self, frequency):
@@ -83,8 +75,27 @@ class SxceiverSampleRatePrescaler:
         self.text = "Clock divide by %d" % prescaler
 
 class SxceiverDeviceDescription(SoapyConnectorDeviceDescription):
-    def getName(self):
-        return "OH2EAT SXceiver or M17 Project SX1255 HAT"
+    name = "OH2EAT SXceiver or M17 Project SX1255 HAT"
+    # For SXceiver, SoapySX only implements these prescalers: 64, 128, 256, 512, 768 and 1536.
+    # These seem to provide stable outputs, so i honour that.
+    # Further checking is required before starting the SDR, since these rates evaluate both 32 and 38.4 MHz
+    # TCXO inputs.
+    # I don't think it's accurate, but this is the limitation we'd be running into if we had proper soapy
+    # integration.
+    sampleRateRanges = [
+        Range(32000000 // 1536),
+        Range(38400000 // 1536),
+        Range(32000000 // 768),
+        Range(38400000 // 768),
+        Range(32000000 // 512),
+        Range(38400000 // 512),
+        Range(32000000 // 256),
+        Range(38400000 // 256),
+        Range(32000000 // 128),
+        Range(38400000 // 128),
+        Range(32000000 // 64),
+        Range(38400000 // 64),
+    ]
 
     def hasAgc(self):
         return False
@@ -150,26 +161,4 @@ class SxceiverDeviceDescription(SoapyConnectorDeviceDescription):
     def getProfileOptionalKeys(self):
         return super().getProfileOptionalKeys() + [
             "rfgain_sel"
-        ]
-
-    def getSampleRateRanges(self) -> List[Range]:
-        # For SXceiver, SoapySX only implements these prescalers: 64, 128, 256, 512, 768 and 1536.
-        # These seem to provide stable outputs, so i honour that.
-        # Further checking is required before starting the SDR, since these rates evaluate both 32 and 38.4 MHz
-        # TCXO inputs.
-        # I don't think it's accurate, but this is the limitation we'd be running into if we had proper soapy
-        # integration.
-        return [
-            Range(32000000 // 1536),
-            Range(38400000 // 1536),
-            Range(32000000 // 768),
-            Range(38400000 // 768),
-            Range(32000000 // 512),
-            Range(38400000 // 512),
-            Range(32000000 // 256),
-            Range(38400000 // 256),
-            Range(32000000 // 128),
-            Range(38400000 // 128),
-            Range(32000000 // 64),
-            Range(38400000 // 64),
         ]

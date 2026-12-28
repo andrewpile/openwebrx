@@ -8,8 +8,8 @@ from owrx.property import PropertyLayer, PropertyDeleted
 from owrx.service.schedule import ServiceScheduler
 from owrx.service.chain import ServiceDemodulatorChain
 from owrx.modes import Modes, DigitalMode
-from typing import Union, Optional
-from csdr.chain.demodulator import BaseDemodulatorChain, ServiceDemodulator, DialFrequencyReceiver, FixedAudioRateChain
+from owrx.demodulators import createServiceDemodulator, createSecondaryServiceDemodulator
+from csdr.chain.demodulator import DialFrequencyReceiver, FixedAudioRateChain
 from pycsdr.modules import Buffer
 
 import sys
@@ -89,9 +89,10 @@ class ServiceHandler(SdrSourceEventClient):
         self._scheduleServiceStartup()
 
     def isSupported(self, mode):
-        configured = Config.get()["services_decoders"]
-        available = [m.modulation for m in Modes.getAvailableServices()]
-        return mode in configured and mode in available
+        if mode not in Config.get()["services_decoders"]:
+            return False
+        modeObject = Modes.findByModulation(mode)
+        return modeObject is not None and modeObject.is_service()
 
     def shutdown(self):
         self._stop()
@@ -272,11 +273,11 @@ class ServiceHandler(SdrSourceEventClient):
         if "underlying" in dial:
             modeObject = modeObject.for_underlying(dial["underlying"])
 
-        demod2 = self._getSecondaryDemodulator(modeObject.modulation)
+        demod2 = createSecondaryServiceDemodulator(modeObject.modulation)
         if isinstance(demod2, FixedAudioRateChain):
-            demod = self._getDemodulator(modeObject.get_modulation(), demod2.getFixedAudioRate())
+            demod = createServiceDemodulator(modeObject.get_modulation(), demod2.getFixedAudioRate())
         else:
-            demod = self._getDemodulator(modeObject.get_modulation())
+            demod = createServiceDemodulator(modeObject.get_modulation())
         if isinstance(demod2, DialFrequencyReceiver):
             demod2.setDialFrequency(dial["frequency"])
 
@@ -297,152 +298,6 @@ class ServiceHandler(SdrSourceEventClient):
         buffer = Buffer(chain.getOutputFormat())
         chain.setWriter(buffer)
         return chain
-
-    # TODO move this elsewhere
-    def _getDemodulator(self, demod: Union[str, BaseDemodulatorChain], sampleRate: int = 48000):
-        if isinstance(demod, BaseDemodulatorChain):
-            return demod
-        # TODO: move this to Modes
-        if demod == "nfm":
-            from csdr.chain.analog import NFm
-            return NFm(sampleRate)
-        elif demod == "am":
-            from csdr.chain.analog import Am
-            return Am()
-        elif demod == "sam":
-            from csdr.chain.analog import SAm
-            return SAm()
-        elif demod in ["usb", "lsb", "cw"]:
-            from csdr.chain.analog import Ssb
-            return Ssb()
-        elif demod == "empty":
-            from csdr.chain.analog import Empty
-            return Empty()
-
-    # TODO move this elsewhere
-    def _getSecondaryDemodulator(self, mod) -> Optional[ServiceDemodulator]:
-        if isinstance(mod, ServiceDemodulatorChain):
-            return mod
-        if mod in ["ft8", "wspr", "jt65", "jt9", "ft4", "fst4", "fst4w", "q65"]:
-            from csdr.chain.digimodes import AudioChopperDemodulator
-            from owrx.wsjt import WsjtParser
-            return AudioChopperDemodulator(mod, WsjtParser())
-        elif mod == "msk144":
-            from csdr.chain.digimodes import Msk144Demodulator
-            return Msk144Demodulator()
-        elif mod == "js8":
-            from csdr.chain.digimodes import AudioChopperDemodulator
-            from owrx.js8 import Js8Parser
-            return AudioChopperDemodulator(mod, Js8Parser())
-        elif mod == "packet":
-            from csdr.chain.digimodes import PacketDemodulator
-            return PacketDemodulator(service=True)
-        elif mod == "ais":
-            from csdr.chain.digimodes import PacketDemodulator
-            return PacketDemodulator(service=True, ais=True)
-        elif mod == "sstv":
-            from csdr.chain.digimodes import SstvDemodulator
-            return SstvDemodulator(service=True)
-        elif mod == "fax":
-            from csdr.chain.digimodes import FaxDemodulator
-            return FaxDemodulator(service=True)
-        elif mod == "navtex":
-            from csdr.chain.digimodes import NavtexDemodulator
-            return NavtexDemodulator(100, 170 + 40, service=True)
-        elif mod == "dsc":
-            from csdr.chain.digimodes import DscDemodulator
-            return DscDemodulator(100, 170 + 40, service=True)
-        elif mod == "page":
-            from csdr.chain.toolbox import PageDemodulator
-            return PageDemodulator(service=True)
-        elif mod == "eas":
-            from csdr.chain.toolbox import EasDemodulator
-            return EasDemodulator(service=True)
-        elif mod == "ism":
-            from csdr.chain.toolbox import IsmDemodulator
-            return IsmDemodulator(250000, service=True)
-        elif mod == "wmbus":
-            from csdr.chain.toolbox import IsmDemodulator
-            return IsmDemodulator(1200000, service=True)
-        elif mod == "hfdl":
-            from csdr.chain.aircraft import HfdlDemodulator
-            return HfdlDemodulator(service=True)
-        elif mod == "vdl2":
-            from csdr.chain.aircraft import Vdl2Demodulator
-            return Vdl2Demodulator(service=True)
-        elif mod == "acars":
-            from csdr.chain.aircraft import AcarsDemodulator
-            return AcarsDemodulator(service=True)
-        elif mod == "adsb":
-            from csdr.chain.aircraft import AdsbDemodulator
-            return AdsbDemodulator(service=True)
-        elif mod == "uat":
-            from csdr.chain.aircraft import UatDemodulator
-            return UatDemodulator(service=True)
-        elif mod == "audio":
-            from csdr.chain.toolbox import AudioRecorder
-            return AudioRecorder(service=True)
-        elif mod == "speech":
-            from csdr.chain.toolbox import AudioTranscriber
-            return AudioTranscriber(service=True)
-        elif mod == "cwskimmer":
-            from csdr.chain.toolbox import CwSkimmerDemodulator
-            return CwSkimmerDemodulator(service=True)
-        elif mod == "rttyskimmer":
-            from csdr.chain.toolbox import RttySkimmerDemodulator
-            return RttySkimmerDemodulator(service=True)
-        elif mod == "sonde-rs41":
-            from csdr.chain.sonde import Rs41Demodulator
-            return Rs41Demodulator(service=True)
-        elif mod == "sonde-dfm9":
-            from csdr.chain.sonde import Dfm9Demodulator
-            return Dfm9Demodulator(service=True)
-        elif mod == "sonde-dfm17":
-            from csdr.chain.sonde import Dfm17Demodulator
-            return Dfm17Demodulator(service=True)
-        elif mod == "sonde-mts01":
-            from csdr.chain.sonde import Mts01Demodulator
-            return Mts01Demodulator(service=True)
-        elif mod == "sonde-m10":
-            from csdr.chain.sonde import M10Demodulator
-            return M10Demodulator(service=True)
-        elif mod == "sonde-m20":
-            from csdr.chain.sonde import M20Demodulator
-            return M20Demodulator(service=True)
-        elif mod == "meteor-lrpt":
-            from csdr.chain.satellite import MeteorLrptDemodulator
-            return MeteorLrptDemodulator(service=True)
-        elif mod == "elektro-lrit":
-            from csdr.chain.satellite import ElektroLritDemodulator
-            return ElektroLritDemodulator(service=True)
-        elif mod == "lora-wan":
-            from csdr.chain.lora import LoraWanDemodulator
-            return LoraWanDemodulator(service=True)
-        elif mod == "lora-aprs":
-            from csdr.chain.lora import LoraAprsDemodulator
-            return LoraAprsDemodulator(service=True)
-        elif mod == "lora-fanet":
-            from csdr.chain.lora import LoraFanetDemodulator
-            return LoraFanetDemodulator(service=True)
-        elif mod == "meshtastic":
-            from csdr.chain.lora import MeshtasticDemodulator
-            return MeshtasticDemodulator(service=True)
-        elif mod == "meshcore":
-            from csdr.chain.lora import MeshcoreDemodulator
-            return MeshcoreDemodulator(service=True)
-        elif mod == "meshcom":
-            from csdr.chain.lora import MeshComDemodulator
-            return MeshComDemodulator(service=True)
-        # NOAA-15 satellite has been retired, not operational
-        #elif mod == "noaa-apt-15":
-        #    from csdr.chain.satellite import NoaaAptDemodulator
-        #    return NoaaAptDemodulator(satellite=15, service=True)
-        # NOAA-19 satellite has been retired, not operational
-        #elif mod == "noaa-apt-19":
-        #    from csdr.chain.satellite import NoaaAptDemodulator
-        #    return NoaaAptDemodulator(satellite=19, service=True)
-
-        raise ValueError("unsupported service modulation: {}".format(mod))
 
 
 class Services(object):

@@ -91,25 +91,26 @@ class PskDemodulator(SecondaryDemodulator, SecondarySelectorChain):
         self.replace(1, TimingRecovery(Format.COMPLEX_FLOAT, secondary_samples_per_bits, 0.5, 2))
 
 
-class RttyDemodulator(SecondaryDemodulator, SecondarySelectorChain):
-    def __init__(self, baudRate, bandWidth, invert=False):
+class FskDemodulator(SecondaryDemodulator, SecondarySelectorChain):
+    def __init__(self, baudRate, bandWidth, sampleRate, decoders):
         self.baudRate = baudRate
         self.bandWidth = bandWidth
-        self.invert = invert
         # this is an assumption, we will adjust in setSampleRate
-        self.sampleRate = 12000
-        secondary_samples_per_bit = int(round(self.sampleRate / self.baudRate))
-        cutoff = self.baudRate / self.sampleRate
-        loop_gain = self.sampleRate / self.getBandwidth() / 5
-        workers = [
+        self.sampleRate = sampleRate
+        super().__init__([
             Agc(Format.COMPLEX_FLOAT),
             FmDemod(),
-            Lowpass(Format.FLOAT, cutoff),
-            TimingRecovery(Format.FLOAT, secondary_samples_per_bit, loop_gain, 10),
-            RttyDecoder(invert),
-            BaudotDecoder(),
-        ]
-        super().__init__(workers)
+            self._createLowpass(),
+            self._createTimingRecovery(),
+        ] + decoders)
+
+    def _createLowpass(self):
+        return Lowpass(Format.FLOAT, self.baudRate / self.sampleRate)
+
+    def _createTimingRecovery(self):
+        secondary_samples_per_bit = int(round(self.sampleRate / self.baudRate))
+        loop_gain = self.sampleRate / self.getBandwidth() / 5
+        return TimingRecovery(Format.FLOAT, secondary_samples_per_bit, loop_gain, 10)
 
     def getBandwidth(self) -> float:
         return self.bandWidth
@@ -118,11 +119,13 @@ class RttyDemodulator(SecondaryDemodulator, SecondarySelectorChain):
         if sampleRate == self.sampleRate:
             return
         self.sampleRate = sampleRate
-        secondary_samples_per_bit = int(round(self.sampleRate / self.baudRate))
-        cutoff = self.baudRate / self.sampleRate
-        loop_gain = self.sampleRate / self.getBandwidth() / 5
-        self.replace(2, Lowpass(Format.FLOAT, cutoff))
-        self.replace(3, TimingRecovery(Format.FLOAT, secondary_samples_per_bit, loop_gain, 10))
+        self.replace(2, self._createLowpass())
+        self.replace(3, self._createTimingRecovery())
+
+
+class RttyDemodulator(FskDemodulator):
+    def __init__(self, baudRate, bandWidth, invert=False):
+        super().__init__(baudRate, bandWidth, 12000, [RttyDecoder(invert), BaudotDecoder()])
 
 
 class CwDemodulator(SecondaryDemodulator, SecondarySelectorChain, DialFrequencyReceiver):
@@ -229,72 +232,15 @@ class FaxDemodulator(ServiceDemodulator, DialFrequencyReceiver):
         self.parser.setDialFrequency(frequency)
 
 
-class SitorBDemodulator(SecondaryDemodulator, SecondarySelectorChain):
+class SitorBDemodulator(FskDemodulator):
     def __init__(self, baudRate=100, bandWidth=170, invert=False):
-        self.baudRate  = baudRate
-        self.bandWidth = bandWidth
-        # this is an assumption, we will adjust in setSampleRate
-        self.sampleRate = self.bandWidth * 10 #12000
-        secondary_samples_per_bit = int(round(self.sampleRate / self.baudRate))
-        cutoff = self.baudRate / self.sampleRate
-        loop_gain = self.sampleRate / self.getBandwidth() / 5
-        workers = [
-            Agc(Format.COMPLEX_FLOAT),
-            FmDemod(),
-            Lowpass(Format.FLOAT, cutoff),
-            TimingRecovery(Format.FLOAT, secondary_samples_per_bit, loop_gain, 10),
-            SitorBDecoder(invert=invert),
-            Ccir476Decoder(),
-        ]
-        super().__init__(workers)
-
-    def getBandwidth(self) -> float:
-        return self.bandWidth
-
-    def setSampleRate(self, sampleRate: int) -> None:
-        if sampleRate == self.sampleRate:
-            return
-        self.sampleRate = sampleRate
-        secondary_samples_per_bit = int(round(self.sampleRate / self.baudRate))
-        cutoff = self.baudRate / self.sampleRate
-        loop_gain = self.sampleRate / self.getBandwidth() / 5
-        self.replace(2, Lowpass(Format.FLOAT, cutoff))
-        self.replace(3, TimingRecovery(Format.FLOAT, secondary_samples_per_bit, loop_gain, 10))
+        super().__init__(baudRate, bandWidth, bandWidth * 10, [SitorBDecoder(invert=invert), Ccir476Decoder()])
 
 
-class DscDemodulator(SecondaryDemodulator, SecondarySelectorChain, DialFrequencyReceiver):
-    def __init__(self, baudRate=100, bandWidth=170, invert=False, service=False):
-        self.baudRate  = baudRate
-        self.bandWidth = bandWidth
-        self.parser    = DscParser(service=service)
-        # this is an assumption, we will adjust in setSampleRate
-        self.sampleRate = self.bandWidth * 10 #12000
-        secondary_samples_per_bit = int(round(self.sampleRate / self.baudRate))
-        cutoff = self.baudRate / self.sampleRate
-        loop_gain = self.sampleRate / self.getBandwidth() / 5
-        workers = [
-            Agc(Format.COMPLEX_FLOAT),
-            FmDemod(),
-            Lowpass(Format.FLOAT, cutoff),
-            TimingRecovery(Format.FLOAT, secondary_samples_per_bit, loop_gain, 10),
-            Ccir493Decoder(invert=invert),
-            DscDecoder(),
-            self.parser
-        ]
-        super().__init__(workers)
-
-    def getBandwidth(self) -> float:
-        return self.bandWidth
-
-    def setSampleRate(self, sampleRate: int) -> None:
-        if sampleRate == self.sampleRate:
-            return
-        self.sampleRate = sampleRate
-        secondary_samples_per_bit = int(round(self.sampleRate / self.baudRate))
-        cutoff = self.baudRate / self.sampleRate
-        loop_gain = self.sampleRate / self.getBandwidth() / 5
-        self.replace(2, Lowpass(Format.FLOAT, cutoff))
-        self.replace(3, TimingRecovery(Format.FLOAT, secondary_samples_per_bit, loop_gain, 10))
+class MarineDemodulator(FskDemodulator, DialFrequencyReceiver):
+    def __init__(self, baudRate, bandWidth, decoders, parser):
+        self.parser = parser
+        super().__init__(baudRate, bandWidth, bandWidth * 10, decoders + [parser])
 
     # DialFrequencyReceiver
     def setDialFrequency(self, frequency: int) -> None:
@@ -305,45 +251,13 @@ class DscDemodulator(SecondaryDemodulator, SecondarySelectorChain, DialFrequency
         return self.sampleRate
 
 
-class NavtexDemodulator(SecondaryDemodulator, SecondarySelectorChain, DialFrequencyReceiver):
+class DscDemodulator(MarineDemodulator):
     def __init__(self, baudRate=100, bandWidth=170, invert=False, service=False):
-        self.baudRate  = baudRate
-        self.bandWidth = bandWidth
-        self.parser    = NavtexParser(service=service)
-        # this is an assumption, we will adjust in setSampleRate
-        self.sampleRate = self.bandWidth * 10 #12000
-        secondary_samples_per_bit = int(round(self.sampleRate / self.baudRate))
-        cutoff = self.baudRate / self.sampleRate
-        loop_gain = self.sampleRate / self.getBandwidth() / 5
-        workers = [
-            Agc(Format.COMPLEX_FLOAT),
-            FmDemod(),
-            Lowpass(Format.FLOAT, cutoff),
-            TimingRecovery(Format.FLOAT, secondary_samples_per_bit, loop_gain, 10),
-            SitorBDecoder(invert=invert),
-            Ccir476Decoder(),
-            NavtexDecoder(),
-            self.parser
-        ]
-        super().__init__(workers)
+        decoders = [Ccir493Decoder(invert=invert), DscDecoder()]
+        super().__init__(baudRate, bandWidth, decoders, DscParser(service=service))
 
-    def getBandwidth(self) -> float:
-        return self.bandWidth
 
-    def setSampleRate(self, sampleRate: int) -> None:
-        if sampleRate == self.sampleRate:
-            return
-        self.sampleRate = sampleRate
-        secondary_samples_per_bit = int(round(self.sampleRate / self.baudRate))
-        cutoff = self.baudRate / self.sampleRate
-        loop_gain = self.sampleRate / self.getBandwidth() / 5
-        self.replace(2, Lowpass(Format.FLOAT, cutoff))
-        self.replace(3, TimingRecovery(Format.FLOAT, secondary_samples_per_bit, loop_gain, 10))
-
-    # DialFrequencyReceiver
-    def setDialFrequency(self, frequency: int) -> None:
-        self.parser.setDialFrequency(frequency)
-
-    # ServiceDemodulator
-    def getFixedAudioRate(self):
-        return self.sampleRate
+class NavtexDemodulator(MarineDemodulator):
+    def __init__(self, baudRate=100, bandWidth=170, invert=False, service=False):
+        decoders = [SitorBDecoder(invert=invert), Ccir476Decoder(), NavtexDecoder()]
+        super().__init__(baudRate, bandWidth, decoders, NavtexParser(service=service))

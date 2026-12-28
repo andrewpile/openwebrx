@@ -1,4 +1,4 @@
-from csdr.chain.demodulator import ServiceDemodulator, DialFrequencyReceiver
+from csdr.chain.demodulator import ServiceDemodulator, ParsingServiceDemodulator, DialFrequencyReceiver
 from csdr.module.toolbox import Rtl433Module, MultimonModule, RedseaModule, CwSkimmerModule, RttySkimmerModule, LameModule
 from pycsdr.modules import Convert, FmDemod, RealPart, SnrSquelch
 from pycsdr.types import Format
@@ -13,49 +13,28 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-class IsmDemodulator(ServiceDemodulator, DialFrequencyReceiver):
+class IsmDemodulator(ParsingServiceDemodulator):
     def __init__(self, sampleRate: int = 250000, service: bool = False):
-        self.sampleRate = sampleRate
-        self.parser = IsmParser(service=service)
         workers = [
-            Rtl433Module(self.sampleRate, jsonOutput = True),
-            self.parser,
+            Rtl433Module(sampleRate, jsonOutput = True),
+            IsmParser(service=service),
         ]
-        # Connect all the workers
-        super().__init__(workers)
-
-    def getFixedAudioRate(self) -> int:
-        return self.sampleRate
-
-    def supportsSquelch(self) -> bool:
-        return False
-
-    def setDialFrequency(self, frequency: int) -> None:
-        self.parser.setDialFrequency(frequency)
+        super().__init__(sampleRate, workers)
 
 
-class MultimonDemodulator(ServiceDemodulator, DialFrequencyReceiver):
+class MultimonDemodulator(ParsingServiceDemodulator):
     def __init__(self, decoders: list[str], parser):
-        self.sampleRate = 22050
-        self.parser = parser
         workers = [
             # Default analog NFM demodulator includes a few extra blocks
             FmDemod(),
             Convert(Format.FLOAT, Format.SHORT),
             MultimonModule(decoders),
-            self.parser,
+            parser,
         ]
-        # Connect all the workers
-        super().__init__(workers)
-
-    def getFixedAudioRate(self) -> int:
-        return self.sampleRate
+        super().__init__(22050, workers)
 
     def supportsSquelch(self) -> bool:
         return True
-
-    def setDialFrequency(self, frequency: int) -> None:
-        self.parser.setDialFrequency(frequency)
 
     def _convertToLinear(self, db: float) -> float:
         return float(math.pow(10, db / 10))
@@ -101,70 +80,34 @@ class ZveiDemodulator(MultimonDemodulator):
         )
 
 
-class RdsDemodulator(ServiceDemodulator, DialFrequencyReceiver):
+class RdsDemodulator(ParsingServiceDemodulator):
     def __init__(self, sampleRate: int = 171000, rbds: bool = False):
-        self.sampleRate = sampleRate
-        self.parser = RdsParser()
         workers = [
             Convert(Format.FLOAT, Format.SHORT),
             RedseaModule(sampleRate, rbds),
-            self.parser,
+            RdsParser(),
         ]
-        # Connect all the workers
-        super().__init__(workers)
-
-    def getFixedAudioRate(self) -> int:
-        return self.sampleRate
-
-    def supportsSquelch(self) -> bool:
-        return False
-
-    def setDialFrequency(self, frequency: int) -> None:
-        self.parser.setDialFrequency(frequency)
+        super().__init__(sampleRate, workers)
 
 
-class CwSkimmerDemodulator(ServiceDemodulator, DialFrequencyReceiver):
+class CwSkimmerDemodulator(ParsingServiceDemodulator):
     def __init__(self, sampleRate: int = 96000, charCount: int = 4, service: bool = False):
-        self.sampleRate = sampleRate
-        self.parser = CwSkimmerParser(service)
         workers = [
             RealPart(),
             CwSkimmerModule(sampleRate, charCount),
-            self.parser,
+            CwSkimmerParser(service),
         ]
-        # Connect all the workers
-        super().__init__(workers)
-
-    def getFixedAudioRate(self) -> int:
-        return self.sampleRate
-
-    def supportsSquelch(self) -> bool:
-        return False
-
-    def setDialFrequency(self, frequency: int) -> None:
-        self.parser.setDialFrequency(frequency)
+        super().__init__(sampleRate, workers)
 
 
-class RttySkimmerDemodulator(ServiceDemodulator, DialFrequencyReceiver):
+class RttySkimmerDemodulator(ParsingServiceDemodulator):
     def __init__(self, sampleRate: int = 96000, charCount: int = 4, service: bool = False):
-        self.sampleRate = sampleRate
-        self.parser = RttySkimmerParser(service)
         workers = [
             RealPart(),
             RttySkimmerModule(sampleRate, charCount),
-            self.parser,
+            RttySkimmerParser(service),
         ]
-        # Connect all the workers
-        super().__init__(workers)
-
-    def getFixedAudioRate(self) -> int:
-        return self.sampleRate
-
-    def supportsSquelch(self) -> bool:
-        return False
-
-    def setDialFrequency(self, frequency: int) -> None:
-        self.parser.setDialFrequency(frequency)
+        super().__init__(sampleRate, workers)
 
 
 class AudioRecorder(ServiceDemodulator, DialFrequencyReceiver):

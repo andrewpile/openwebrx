@@ -3,6 +3,7 @@ from owrx.config.core import CoreConfig
 from owrx.metrics import Metrics, CounterMetric, DirectMetric
 from owrx.shared import Shared
 from queue import Queue, Full, Empty
+from io import BytesIO
 import subprocess
 import os
 import threading
@@ -27,35 +28,25 @@ class QueueJob(object):
         self.writer = writer
         self.file = file
 
+    # Even the longest recordings should be decoded by the time that the next one is complete,
+    # and the short ones after ten minutes on the slowest of machines
+    def getTimeout(self):
+        return max(600, self.profile.getInterval())
+
     def run(self):
         logger.debug("processing file %s", self.file)
         tmp_dir = CoreConfig().get_temporary_directory()
-        decoder = subprocess.Popen(
+        # this kills the decoder on timeout
+        decoder = subprocess.run(
             ["nice", "-n", "10"] + self.profile.decoder_commandline(self.file),
             stdout=subprocess.PIPE,
             cwd=tmp_dir,
-            close_fds=True,
-            )
-        lines = None
-        try:
-            lines = [l for l in decoder.stdout]
-        except OSError:
-            decoder.stdout.flush()
-            # TODO uncouple parsing from the output so that decodes can still go to the map and the spotters
-            logger.debug("output has gone away while decoding job.")
+            timeout=self.getTimeout(),
+        )
+        self.writer.sendResult(QueueJobResult(self.profile, self.frequency, BytesIO(decoder.stdout).readlines()))
 
-        # keep this out of the try/except
-        if lines is not None:
-            self.writer.sendResult(QueueJobResult(self.profile, self.frequency, lines))
-
-        try:
-            rc = decoder.wait(timeout=10)
-            if rc != 0:
-                raise RuntimeError("decoder return code: {0}".format(rc))
-        except subprocess.TimeoutExpired:
-            logger.warning("subprocess (pid=%i}) did not terminate correctly; sending kill signal.", decoder.pid)
-            decoder.kill()
-            raise
+        if decoder.returncode != 0:
+            raise RuntimeError("decoder return code: {0}".format(decoder.returncode))
 
     def unlink(self):
         try:
@@ -141,7 +132,8 @@ class DecoderQueue(Shared, Queue):
         try:
             # purge all remaining jobs
             while not self.empty():
-                job = self.get()
+                # a worker may have been faster
+                job = self.get(block=False)
                 job.unlink()
                 self.task_done()
         except Empty:

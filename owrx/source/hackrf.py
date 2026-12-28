@@ -6,18 +6,14 @@ from typing import List
 
 
 class HackrfSource(SoapyConnectorSource):
-    def getSoapySettingsMappings(self):
-        mappings = super().getSoapySettingsMappings()
-        mappings.update({"bias_tee": "bias_tx"})
-        return mappings
-
-    def getDriver(self):
-        return "hackrf"
+    driver = "hackrf"
+    soapySettings = {"bias_tee": "bias_tx"}
 
 
 class HackrfDeviceDescription(SoapyConnectorDeviceDescription):
-    def getName(self):
-        return "HackRF"
+    name = "HackRF"
+    sampleRateRanges = [Range(500000, 28000000)]
+    gainStages = ["LNA", "AMP", "VGA"]
 
     def supportsPpm(self):
         # not implemented by the SoapySDR module.
@@ -32,9 +28,3 @@ class HackrfDeviceDescription(SoapyConnectorDeviceDescription):
 
     def getProfileOptionalKeys(self):
         return super().getProfileOptionalKeys() + ["bias_tee"]
-
-    def getGainStages(self):
-        return ["LNA", "AMP", "VGA"]
-
-    def getSampleRateRanges(self) -> List[Range]:
-        return [Range(500000, 28000000)]

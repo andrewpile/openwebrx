@@ -164,6 +164,7 @@ class OpenWebRxReceiverClient(OpenWebRxClient, SdrSourceEventClient):
 
         self.dsp = None
         self.dspLock = threading.RLock()
+        self.creatingDsp = False
         self.sdr = None
         self.configSubs = []
         self.bookmarkSub = None
@@ -187,6 +188,14 @@ class OpenWebRxReceiverClient(OpenWebRxClient, SdrSourceEventClient):
             self.close()
             raise
 
+        try:
+            self._setup()
+        except Exception:
+            # Nobody else knows this client yet, so nobody else can close it
+            self.close()
+            raise
+
+    def _setup(self):
         self.setupGlobalConfig()
         self.stack = self.setupStack()
 
@@ -460,10 +469,11 @@ class OpenWebRxReceiverClient(OpenWebRxClient, SdrSourceEventClient):
             self.sdr.addClient(self)
 
     def handleSdrAvailable(self):
-        dsp = self.getDsp()
-        if dsp is None:
+        if self.sdr is None:
             return
-        dsp.setProperties(self.connectionProperties)
+        dsp = self.getDsp()
+        if dsp is not None:
+            dsp.setProperties(self.connectionProperties)
         self.stack.replaceLayer(0, self.sdr.getProps())
         self.sdr.addSpectrumClient(self)
 
@@ -495,9 +505,22 @@ class OpenWebRxReceiverClient(OpenWebRxClient, SdrSourceEventClient):
 
     def getDsp(self):
         with self.dspLock:
-            if self.dsp is None and self.sdr is not None:
-                self.dsp = DspManager(self, self.sdr)
-                self.dsp.setProperties(self.connectionProperties)
+            # Creating one can start the device, which then calls back here
+            if self.creatingDsp:
+                return None
+            self.creatingDsp = True
+            try:
+                while self.dsp is None and self.sdr is not None:
+                    sdr = self.sdr
+                    dsp = DspManager(self, sdr)
+                    if self.sdr is sdr:
+                        self.dsp = dsp
+                        dsp.setProperties(self.connectionProperties)
+                    else:
+                        # That device failed to start, and there is another one now
+                        dsp.stop()
+            finally:
+                self.creatingDsp = False
             return self.dsp
 
     def write_spectrum_data(self, data):

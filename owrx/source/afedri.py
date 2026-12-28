@@ -40,16 +40,11 @@ class AfedriAddressPortInput(TextInput):
 
 
 class AfedriSource(SoapyConnectorSource):
-    def getSoapySettingsMappings(self):
-        mappings = super().getSoapySettingsMappings()
-        mappings.update({x: x for x in AFEDRI_PROFILE_KEYS})
-        return mappings
+    driver = "afedri"
+    soapySettings = {x: x for x in AFEDRI_PROFILE_KEYS}
 
     def getEventNames(self):
         return super().getEventNames() + ["afedri_adress_port"] + AFEDRI_DEVICE_KEYS
-
-    def getDriver(self):
-        return "afedri"
 
     def buildSoapyDeviceParameters(self, parsed, values):
         params = super().buildSoapyDeviceParameters(parsed, values)
@@ -66,8 +61,15 @@ class AfedriSource(SoapyConnectorSource):
 
 
 class AfedriDeviceDescription(SoapyConnectorDeviceDescription):
-    def getName(self):
-        return "Afedri device"
+    name = "Afedri device"
+    sampleRateRanges = [Range(48000, 2400000)]
+    gainStages = [
+        "RF",
+        "FE",
+        "R820T_LNA_GAIN",
+        "R820T_MIXER_GAIN",
+        "R820T_VGA_GAIN",
+    ]
 
     def supportsPpm(self):
         # not currently mapped, and it's unclear how this should be sent to the device
@@ -111,17 +113,5 @@ class AfedriDeviceDescription(SoapyConnectorDeviceDescription):
     def getProfileOptionalKeys(self):
         return super().getProfileOptionalKeys() + AFEDRI_PROFILE_KEYS
 
-    def getGainStages(self):
-        return [
-            "RF",
-            "FE",
-            "R820T_LNA_GAIN",
-            "R820T_MIXER_GAIN",
-            "R820T_VGA_GAIN",
-        ]
-
     def getNumberOfChannels(self) -> int:
         return 4
-
-    def getSampleRateRanges(self) -> List[Range]:
-        return [Range(48000, 2400000)]

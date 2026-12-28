@@ -20,6 +20,7 @@ class MappedSdrSources(PropertyDelegator):
     def handleSdrDeviceChange(self, changes):
         for key, value in changes.items():
             if value is PropertyDeleted:
+                self._cancelSubscriptions(key)
                 if key in self:
                     del self[key]
             else:
@@ -33,12 +34,18 @@ class MappedSdrSources(PropertyDelegator):
             del self[key]
 
     def _addSource(self, key, value):
+        self._cancelSubscriptions(key)
         self.handleDeviceUpdate(key, value)
         updateMethod = partial(self.handleDeviceUpdate, key, value)
+        # these stay for as long as the device is configured, since it may become valid again
         self.subscriptions[key] = [
             value.filter("type", "profiles").wire(updateMethod),
             value["profiles"].wire(updateMethod)
         ]
+
+    def _cancelSubscriptions(self, key):
+        for sub in self.subscriptions.pop(key, []):
+            sub.cancel()
 
     def isDeviceValid(self, device):
         return self._sdrTypeAvailable(device) and self._hasProfiles(device)
@@ -70,25 +77,19 @@ class MappedSdrSources(PropertyDelegator):
         cls = getattr(module, className)
         return cls(id, props)
 
-    def _removeSource(self, key, source):
-        source.shutdown()
-        for sub in self.subscriptions[key]:
-            sub.cancel()
-        del self.subscriptions[key]
-
     def __setitem__(self, key, value):
         source = self[key] if key in self else None
         if source is value:
             return
         super().__setitem__(key, value)
         if source is not None:
-            self._removeSource(key, source)
+            source.shutdown()
 
     def __delitem__(self, key):
         source = self[key] if key in self else None
         super().__delitem__(key)
         if source is not None:
-            self._removeSource(key, source)
+            source.shutdown()
 
 
 class SourceStateHandler(SdrSourceEventClient):

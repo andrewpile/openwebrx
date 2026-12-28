@@ -43,8 +43,12 @@ class Monitor(threading.Thread):
         if callback in self.callbacks:
             self.callbacks.remove(callback)
 
-    def run(self):
+    def start(self):
+        # not in run(), where it could undo a stop()
         self.running = True
+        super().start()
+
+    def run(self):
         reconnect_delay = 1.0
         source = None
 
@@ -150,9 +154,8 @@ class SocketMonitor(Monitor):
 
 class FileMonitor(Monitor):
     def _open(self, filePath: str):
-        source = open(filePath, "rb")
-        os.set_blocking(source.fileno(), False)
-        return source
+        # opening a FIFO would wait for the other side otherwise, which may never show up
+        return os.fdopen(os.open(filePath, os.O_RDONLY | os.O_NONBLOCK), "rb")
 
     def _read(self, source):
         while self.running:
@@ -162,6 +165,8 @@ class FileMonitor(Monitor):
                     data = source.read()
                     if data:
                         return data
+                    # there is nobody on the other side, and select() does not wait for that to change
+                    time.sleep(1.0)
             except BlockingIOError:
                 pass
             except Exception as e:

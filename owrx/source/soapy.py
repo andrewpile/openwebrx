@@ -1,14 +1,22 @@
-from abc import ABCMeta, abstractmethod
+from abc import ABCMeta
 from owrx.command import Option
 from owrx.source.connector import ConnectorSource, ConnectorDeviceDescription
 from typing import List
 from owrx.form.input import Input, NumberInput, TextInput
-from owrx.form.input.validator import RangeValidator
+from owrx.form.input.validator import Range, RangeValidator
 from owrx.form.input.device import GainInput
 from owrx.soapy import SoapySettings
 
 
 class SoapyConnectorSource(ConnectorSource, metaclass=ABCMeta):
+    # to be set by child classes, to be able to build a driver-based device selector by default.
+    # must be the corresponding soapy driver identifier.
+    driver = None
+
+    # to be set by child classes that have device-specific settings.
+    # maps the names of our properties to the names of the soapy settings.
+    soapySettings = {}
+
     def getCommandMapper(self):
         return (
             super()
@@ -23,14 +31,8 @@ class SoapyConnectorSource(ConnectorSource, metaclass=ABCMeta):
             )
         )
 
-    """
-    must be implemented by child classes to be able to build a driver-based device selector by default.
-    return value must be the corresponding soapy driver identifier.
-    """
-
-    @abstractmethod
     def getDriver(self):
-        pass
+        return self.driver
 
     def getEventNames(self):
         return super().getEventNames() + list(self.getSoapySettingsMappings().keys())
@@ -45,7 +47,7 @@ class SoapyConnectorSource(ConnectorSource, metaclass=ABCMeta):
         return parsed
 
     def getSoapySettingsMappings(self):
-        return {}
+        return self.soapySettings
 
     def buildSoapySettings(self, values):
         settings = {}
@@ -53,6 +55,9 @@ class SoapyConnectorSource(ConnectorSource, metaclass=ABCMeta):
             if k in values and values[k] is not None:
                 settings[v] = self.convertSoapySettingsValue(values[k])
         return settings
+
+    def encodeSoapySettings(self, values):
+        return ",".join("{0}={1}".format(k, v) for k, v in self.buildSoapySettings(values).items())
 
     def convertSoapySettingsValue(self, value):
         if isinstance(value, bool):
@@ -72,7 +77,7 @@ class SoapyConnectorSource(ConnectorSource, metaclass=ABCMeta):
         if "antenna" in values and not values["antenna"]:
             del values["antenna"]
         # compose Soapy settings line
-        settings = ",".join(["{0}={1}".format(k, v) for k, v in self.buildSoapySettings(values).items()])
+        settings = self.encodeSoapySettings(values)
         if len(settings):
             values["soapy_settings"] = settings
         return values
@@ -87,15 +92,22 @@ class SoapyConnectorSource(ConnectorSource, metaclass=ABCMeta):
             else:
                 forward[prop] = value
         if affectsSettings:
-            settings = {}
-            for owrx_key, soapy_key in mappings.items():
-                if owrx_key in self.props:
-                    settings[soapy_key] = self.convertSoapySettingsValue(self.props[owrx_key])
-            forward["settings"] = ",".join("{0}={1}".format(k, v) for k, v in settings.items())
+            forward["settings"] = self.encodeSoapySettings(self.props)
         super().onPropertyChange(forward)
 
 
 class SoapyConnectorDeviceDescription(ConnectorDeviceDescription):
+    # to be set by child classes
+    name = None
+    sampleRateRanges = None
+    gainStages = None
+
+    def getName(self):
+        return self.name
+
+    def getSampleRateRanges(self) -> List[Range]:
+        return super().getSampleRateRanges() if self.sampleRateRanges is None else self.sampleRateRanges
+
     def getInputs(self) -> List[Input]:
         inputs = super().getInputs() + [
             TextInput(
@@ -138,4 +150,4 @@ class SoapyConnectorDeviceDescription(ConnectorDeviceDescription):
         return super().getProfileOptionalKeys() + ["antenna"]
 
     def getGainStages(self):
-        return None
+        return self.gainStages

@@ -309,8 +309,9 @@ class RigControl():
     }
 
     def __init__(self, props: PropertyStack):
-        pm = Config.get()
-        self.enabled = pm["rig_enabled"]
+        # the global settings, as changed by the current profile
+        self.props   = props
+        self.enabled = props["rig_enabled"]
         self.rigctl  = None
         self.thread  = None
         self.mod     = None
@@ -352,8 +353,7 @@ class RigControl():
             self.mod = mod
 
     def setTransmit(self, tx: bool) -> None:
-        pm = Config.get()
-        tx = tx and pm["rig_tx_enabled"]
+        tx = tx and self.props["rig_tx_enabled"]
         if tx != self.tx:
             self.rigTx(tx)
             self.tx = tx

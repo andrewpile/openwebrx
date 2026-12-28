@@ -73,6 +73,9 @@ class SpectrumThread(SdrSourceEventClient):
         threading.Thread(target=self.dsp.pump(self.reader.read, self.sdrSource.writeSpectrumData)).start()
 
     def stopDsp(self):
+        # start() subscribes again, with a new chain
+        while self.subscriptions:
+            self.subscriptions.pop().cancel()
         if self.dsp is not None:
             self.dsp.stop()
             self.dsp = None
@@ -83,8 +86,6 @@ class SpectrumThread(SdrSourceEventClient):
     def stop(self):
         self.stopDsp()
         self.sdrSource.removeClient(self)
-        while self.subscriptions:
-            self.subscriptions.pop().cancel()
 
     def restart(self, *args, **kwargs):
         self.stop()

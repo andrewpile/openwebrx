@@ -59,12 +59,11 @@ class ConnectorSource(SdrSource):
             self.controlSocket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             self.controlSocket.connect(("localhost", self.controlPort))
 
-    def stop(self):
-        with self.modificationLock:
-            super().stop()
-            if self.controlSocket:
-                self.controlSocket.close()
-                self.controlSocket = None
+    def _endProcess(self):
+        super()._endProcess()
+        if self.controlSocket:
+            self.controlSocket.close()
+            self.controlSocket = None
 
     def getControlPort(self):
         return self.controlPort

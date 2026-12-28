@@ -52,6 +52,7 @@ class Band(object):
                                 f_dict["underlying"],
                                 mode
                             )
+                            continue
 
                     self.frequencies.append(f_dict)
 
@@ -80,7 +81,7 @@ class Bandplan(Shared):
         self.bands = []
         self.file_modified = None
         self.fileList = ["/etc/openwebrx/bands{0}.json", "bands{0}.json"]
-        Config().get().wireProperty("bandplan_region", self._updateRegion)
+        Config.get().wireProperty("bandplan_region", self._updateRegion)
 
     def _updateRegion(self, region):
         # Make sure band plan is refreshed the next time it is queried
