@@ -62,7 +62,7 @@ Choose one in the menu under *Colors*. It applies to the receiver, recordings, m
 
 ![Recordings with a transcript](docs/images/recordings.webp)
 
-The receiver records the conversations on the tuned band, up to 12 at a time, also while nobody is listening. Each one gets a transcript that
+The receiver records the conversations on the tuned band, up to 12 at a time. With *Keep device running at all times* set for the device, it goes on while nobody is listening. Each one gets a transcript that
 follows the sound, and the call signs that were said in it. Search for words or call signs, or tune in to what is on the
 air now. Air traffic has a section of its own.
 
