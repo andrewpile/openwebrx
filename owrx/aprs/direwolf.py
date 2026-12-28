@@ -3,6 +3,7 @@ from pycsdr.types import Format
 from pycsdr.modules import Writer, TcpSource
 from subprocess import Popen, PIPE, DEVNULL
 from owrx.config.core import CoreConfig
+from owrx.files import writeSafely
 from owrx.config import Config
 from abc import ABC, abstractmethod
 import threading
@@ -174,9 +175,8 @@ class DirewolfModule(AutoStartModule, DirewolfConfigSubscriber):
     def start(self):
         self.direwolfConfig = DirewolfConfig()
         self.direwolfConfig.wire(self)
-        file = open(self.direwolfConfigPath, "w")
-        file.write(self.direwolfConfig.getConfig(self.service, self.ais))
-        file.close()
+        # has the password for APRS-IS
+        writeSafely(self.direwolfConfigPath, self.direwolfConfig.getConfig(self.service, self.ais), private=True)
 
         # direwolf -c {direwolf_config} -r {audio_rate} -t 0 -q dh >/dev/null
         cmdLine = ["direwolf", "-c", self.direwolfConfigPath, "-r", "48000", "-t", "0", "-q", "dh"]

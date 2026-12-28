@@ -1,4 +1,5 @@
 from owrx.config.core import CoreConfig
+from owrx.files import writeSafely
 from owrx.config import Config
 from owrx.reporting import ReportingEngine
 from datetime import datetime
@@ -120,9 +121,7 @@ class WebAgent(object):
     def saveData(self, file: str, data):
         logger.info("Saving {0} items to '{1}'...".format(len(data), file))
         try:
-            with open(file, "w") as f:
-                json.dump(data, f, indent=2)
-                f.close()
+            writeSafely(file, json.dumps(data, indent=2))
         except Exception as e:
             logger.error("saveData() exception: {0}".format(e))
 

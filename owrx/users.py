@@ -1,11 +1,11 @@
 from abc import ABC, abstractmethod
 from owrx.config.core import CoreConfig
+from owrx.files import writeSafely
 from datetime import datetime, timezone
 import json
 import hashlib
 import hmac
 import os
-import stat
 
 import logging
 
@@ -185,12 +185,7 @@ class UserList(object):
         usersFile = self._getUsersFile()
         users = [u.toJson() for u in self.values()]
         try:
-            # don't write directly to file to avoid corruption on exceptions
-            jsonContent = json.dumps(users, indent=4)
-            with open(usersFile, "w") as f:
-                f.write(jsonContent)
-            # file should be readable by us only
-            os.chmod(usersFile, stat.S_IWUSR + stat.S_IRUSR)
+            writeSafely(usersFile, json.dumps(users, indent=4), private=True)
         except Exception:
             logger.exception("error while writing users file %s", usersFile)
         self.refresh()

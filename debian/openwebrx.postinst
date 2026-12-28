@@ -33,8 +33,10 @@ case "$1" in
 
     if [ ! -e "${OWRX_SETTINGS_FILE}" ]; then
       echo "{}" > "${OWRX_SETTINGS_FILE}"
-      chown "${OWRX_USER}": "${OWRX_SETTINGS_FILE}"
     fi
+    # has passwords and access keys of other sites
+    chown "${OWRX_USER}": "${OWRX_SETTINGS_FILE}"
+    chmod 0600 "${OWRX_SETTINGS_FILE}"
 
     if [ ! -e "${OWRX_BOOKMARKS_FILE}" ]; then
       touch "${OWRX_BOOKMARKS_FILE}"

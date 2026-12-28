@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from owrx.config.core import CoreConfig
+from owrx.files import writeSafely
 from owrx.config import Config
 import json
 import os.path
@@ -92,7 +93,7 @@ class Bookmarks(object):
         # Find all known bookmark files
         self.fileList = self._getBookmarkFiles()
         # Subscribe to region and country changes
-        pm = Config().get()
+        pm = Config.get()
         pm.wireProperty("receiver_country", self._updateLocation)
         pm.wireProperty("bandplan_region", self._updateLocation)
 
@@ -115,7 +116,7 @@ class Bookmarks(object):
 
     def _getBookmarkFiles(self):
         # Bookmarks added later override ones added earlier !
-        pm = Config().get()
+        pm = Config.get()
         # 1) General default bookmark files
         result = self._listJsonFiles(Bookmarks.MAIN_DIR)
         # 2) Region-specific bookmark files
@@ -189,14 +190,12 @@ class Bookmarks(object):
         return "{data_directory}/bookmarks.json".format(data_directory=coreConfig.get_data_directory())
 
     def store(self):
-        # Don't write directly to file to avoid corruption on exceptions
         # Only save main file bookmarks, i.e. ones with no srcFle
         jsonContent = json.dumps(
             [b.__dict__() for b in self.bookmarks if b.getSrcFile() is None],
             indent=4
         )
-        with open(Bookmarks._getMainBookmarkFile(), "w") as file:
-            file.write(jsonContent)
+        writeSafely(Bookmarks._getMainBookmarkFile(), jsonContent)
         self.file_modified = self._getFileModifiedTimestamp()
 
     def addBookmark(self, bookmark: Bookmark):
@@ -210,7 +209,7 @@ class Bookmarks(object):
         self.notifySubscriptions(bookmark)
 
     def notifySubscriptions(self, bookmark: Bookmark):
-        for sub in self.subscriptions:
+        for sub in self.subscriptions.copy():
             if sub.inRange(bookmark):
                 try:
                     sub.call()
@@ -219,7 +218,7 @@ class Bookmarks(object):
 
     def subscribe(self, range, callback):
         sub = BookmarkSubscription(self, range, callback)
-        self.subscriptions.append(BookmarkSubscription(self, range, callback))
+        self.subscriptions.append(sub)
         return sub
 
     def unsubscribe(self, subscription: BookmarkSubscription):
