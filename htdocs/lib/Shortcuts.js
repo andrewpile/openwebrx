@@ -322,7 +322,7 @@ Shortcuts.handleKey = function(event) {
 
         case 'a':
             // A: Set squelch automatically
-            $('.openwebrx-squelch-auto').click();
+            UI.getDemodulatorPanel().switchAutoSquelch();
             break;
 
         case 's':

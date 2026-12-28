@@ -45,6 +45,13 @@ ABBREVIATIONS = set("CQ DX OK TV PM AM FM RF HF UHF VHF SSB CW DC AC QSL QSO QRZ
 
 US_CALLSIGN = re.compile(r"(?:[KNW]|A[A-L]|[KNW][A-Z])[0-9][A-Z]{1,3}")
 CALLSIGN = re.compile(r"(?:[A-Z]{1,2}|[A-Z][0-9])[0-9][A-Z]{2,3}")
+# In pictures, the words around a call sign often look like a part of it:
+# "73 de W1AW", or a signal report as in "W1AW 595" and "W1AW P5"
+WRITTEN = re.compile(
+    r"(?:CQ|DE|73|88|[0-9]{{2,3}})*?({0}|{1})(?:DE|CQ|73|88|P[1-5]|5[0-9]{{1,2}})*".format(
+        US_CALLSIGN.pattern, CALLSIGN.pattern
+    )
+)
 
 
 @lru_cache(maxsize=4096)
@@ -126,6 +133,15 @@ def _isSimilar(a: str, b: str) -> bool:
     return SequenceMatcher(None, a, b).ratio() >= 0.75
 
 
+def _isMistaken(callsign: str, times: Counter) -> bool:
+    """Whether this is a part of a longer one, or what one that comes up all the time was mistaken for."""
+    n = times[callsign]
+    return any(
+        o != callsign and times[o] >= n and (callsign in o or (times[o] >= 3 * n and _isSimilar(o, callsign)))
+        for o in times
+    )
+
+
 def findCallsigns(text: str, licenses) -> list:
     """Call signs in a text, the most certain ones first."""
     times, guesses, states = Counter(), {}, {}
@@ -139,12 +155,7 @@ def findCallsigns(text: str, licenses) -> list:
 
     found = []
     for callsign, n in times.items():
-        # Someone was cut off while spelling a longer one, or this is what one
-        # that comes up all the time was mistaken for
-        if any(
-            o != callsign and times[o] >= n and (callsign in o or (times[o] >= 3 * n and _isSimilar(o, callsign)))
-            for o in times
-        ):
+        if _isMistaken(callsign, times):
             continue
         licensed = states[callsign] is not None
         # Nothing to check these with, so they have to be said twice
@@ -161,3 +172,37 @@ def findCallsigns(text: str, licenses) -> list:
             "sure": n > 1 or (guesses[callsign] == 0 and re.match("[A-Z]{2}[0-9][A-Z]{2}", callsign) is not None),
         })
     return sorted(found, key=lambda c: (not c["sure"], -c["times"]))
+
+
+def readCallsigns(passes: list, licenses) -> list:
+    """Call signs in a picture, from several attempts to read the text in it."""
+    times, scores = Counter(), {}
+    for texts in passes:
+        seen = {}
+        for t in texts:
+            for word in re.findall("[A-Z0-9]+", t["text"].upper()):
+                match = WRITTEN.fullmatch(word)
+                # What everyone writes on these pictures looks like one from Slovenia
+                if match and "SSTV" not in word.replace("5", "S"):
+                    seen[match.group(1)] = max(t["score"], seen.get(match.group(1), 0))
+        for callsign, score in seen.items():
+            times[callsign] += 1
+            scores[callsign] = max(score, scores.get(callsign, 0))
+
+    found = []
+    for callsign, n in times.items():
+        if _isMistaken(callsign, times):
+            continue
+        if US_CALLSIGN.fullmatch(callsign):
+            place = licenses.find(callsign)
+            if place is None or (n < 2 and scores[callsign] < 0.7):
+                continue
+        else:
+            country = HamCallsign.getCountry(callsign)
+            # Nothing to check these with, so they have to be read twice
+            if callsign[0] in "AKNW" or not country or n < 2:
+                continue
+            place = country[1]
+        # Reading the same picture again is not seeing it again
+        found.append({"callsign": callsign, "place": place, "times": 1, "sure": n > 1})
+    return sorted(found, key=lambda c: (not c["sure"], -times[c["callsign"]]))
