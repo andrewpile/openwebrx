@@ -25,9 +25,7 @@ body.mobile-page .webrx-top-container {
     padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
-body.mobile-page .webrx-top-logo,
 body.mobile-page .webrx-rx-avatar,
-body.mobile-page .webrx-rx-texts,
 body.mobile-page .openwebrx-description-container,
 body.mobile-page .openwebrx-rx-details-arrow,
 body.mobile-page #pstt {

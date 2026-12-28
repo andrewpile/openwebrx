@@ -305,7 +305,7 @@ class NewSdrDeviceController(SettingsFormController):
         self.device_id = str(uuid4())
 
     def get_breadcrumb(self) -> Breadcrumb:
-        return SdrDeviceBreadcrumb().append(BreadcrumbItem("New device", "settings/sdr/newsdr"))
+        return SdrDeviceBreadcrumb().append(BreadcrumbItem("New device", "settings/newsdr"))
 
     def getSections(self):
         return [
