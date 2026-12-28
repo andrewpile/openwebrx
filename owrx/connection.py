@@ -666,7 +666,10 @@ class HandshakeMessageHandler(Handler):
                 else:
                     logger.warning("invalid connection type: %s", handshake["type"])
 
-            if client is not None:
+            # Banned listeners are told so by OpenWebRxReceiverClient
+            if client is MapConnection and ClientRegistry.getSharedInstance().isBanned(conn.handler):
+                conn.close()
+            elif client is not None:
                 logger.debug("handshake complete, handing off to %s", client.__name__)
                 # hand off all further communication to the correspondig connection
                 conn.send("CLIENT DE SERVER server=openwebrx version={version}".format(version=openwebrx_version))

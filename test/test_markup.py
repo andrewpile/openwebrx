@@ -1,5 +1,8 @@
+import gzip
+from types import SimpleNamespace
 from unittest import TestCase
 
+from owrx.controllers.assets import GzipMixin
 from owrx.form.input import CheckboxInput, DropdownInput, Option, TextAreaInput, TextInput
 from owrx.form.section import Section
 from owrx.markup import Markup, escape, join, render
@@ -24,6 +27,19 @@ class MarkupTest(TestCase):
             self.assertEqual(combined, "<hr>&lt;")
             self.assertIsInstance(combined, Markup)
         self.assertEqual("<" + Markup("<hr>"), "&lt;<hr>")
+
+
+class Response:
+    def send_response(self, content, code=200, **kwargs):
+        self.content = content
+
+
+class CompressedPageTest(TestCase):
+    def testMarkup(self):
+        page = type("Page", (GzipMixin, Response), {})()
+        page.request = SimpleNamespace(headers={"accept-encoding": "gzip"})
+        page.send_response(Markup("<hr>"))
+        self.assertEqual(gzip.decompress(page.content), b"<hr>")
 
 
 class FormTest(TestCase):
