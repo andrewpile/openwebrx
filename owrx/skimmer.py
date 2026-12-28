@@ -1,6 +1,6 @@
 from owrx.toolbox import TextParser
 from owrx.reporting import ReportingEngine
-from owrx.metrics import Metrics, CounterMetric
+from owrx.metrics import Metrics
 from owrx.lookup import HamCallsign
 from owrx.bands import Bandplan
 from datetime import datetime
@@ -63,14 +63,8 @@ class SkimmerParser(TextParser):
         # Get metric name
         band = self.band.getName() if self.band is not None else "unknown"
         name = f"skimmer.decodes.{band}.{self.mode}"
-        # Get metric, add new one if missing
-        metrics = Metrics.getSharedInstance()
-        metric = metrics.getMetric(name)
-        if metric is None:
-            metric = CounterMetric()
-            metrics.addMetric(name, metric)
         # Increment metric
-        metric.inc()
+        Metrics.getSharedInstance().getCounter(name).inc()
 
     def _reportCallsign(self, freq: int, text: str, snr: int) -> None:
         # No callsign yet

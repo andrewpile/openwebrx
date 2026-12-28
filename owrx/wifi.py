@@ -31,11 +31,20 @@ class WiFi(object):
             self.event.set()
             while self.thread is not None:
                 time.sleep(1)
+        self.event.clear()
         # This is how much we wait until the actual check
         self.checkDelay = delay
         # Start delayed connection check
         self.thread = threading.Thread(target=self._connectionThread, name=type(self).__name__ + ".Check")
         self.thread.start()
+
+    # Run nmcli and return its output. Errors leave out the command, as it may include a password.
+    @staticmethod
+    def _nmcli(*args) -> str:
+        try:
+            return subprocess.run(["nmcli", *args], stdout=subprocess.PIPE, text=True, check=True).stdout
+        except subprocess.CalledProcessError as e:
+            raise RuntimeError("nmcli returned {0}".format(e.returncode)) from None
 
     def startHotspot(self, ssid: str = "openwebrx", password: str = "openwebrx", ip: str = "192.168.10.1", device: str = "wlan0"):
         if len(ssid) > 0 and len(password) > 0 and len(device) > 0:
@@ -43,25 +52,20 @@ class WiFi(object):
             self.enableRadio()
             # Create a WiFi hotspot
             logger.info("Starting hotspot '{0}'...".format(ssid))
-            command1 = [
-                "nmcli", "device", "wifi", "hotspot",
-                "con-name", "owrx-hotspot",
-                "ifname", device,
-                "ssid", ssid,
-                "password", password
-            ]
-            command2 = [
-                "nmcli", "con", "modify", "owrx-hotspot",
-                "ipv4.addresses", ip + "/24",
-                "ipv4.gateway", ip
-            ]
-            command3 = [
-                "nmcli", "con", "up", "owrx-hotspot"
-            ]
             try:
-                subprocess.run(command1, check=True)
-                subprocess.run(command2, check=True)
-                subprocess.run(command3, check=True)
+                self._nmcli(
+                    "device", "wifi", "hotspot",
+                    "con-name", "owrx-hotspot",
+                    "ifname", device,
+                    "ssid", ssid,
+                    "password", password
+                )
+                self._nmcli(
+                    "con", "modify", "owrx-hotspot",
+                    "ipv4.addresses", ip + "/24",
+                    "ipv4.gateway", ip
+                )
+                self._nmcli("con", "up", "owrx-hotspot")
                 return True
             except Exception as e:
                 logger.error("Failed to start hotspot '{0}': {1}".format(ssid, str(e)))
@@ -71,20 +75,16 @@ class WiFi(object):
         return self.delete("owrx-hotspot")
 
     def enableRadio(self, enable: bool = True):
-        command = ["nmcli", "radio", "wifi", "on" if enable else "off"]
         try:
-            subprocess.run(command, check=True)
+            self._nmcli("radio", "wifi", "on" if enable else "off")
             return True
         except Exception as e:
             logger.error("Failed to {0} radio: {1}".format("enable" if enable else "disable", str(e)))
         return False
 
     def getCurrentSSID(self, device: str = "wlan0"):
-        command = ["nmcli", "-t", "-c", "no", "device", "status"]
         try:
-            result = subprocess.run(command, capture_output=True, text=True, check=True)
-            lines = result.stdout.splitlines()
-            for line in lines:
+            for line in self._nmcli("-t", "-c", "no", "device", "status").splitlines():
                 m = re.match(r"^(.*):(.*):(.*):(.*)\s*$", line)
                 if m is not None and m.group(1) == device and m.group(3) == "connected":
                     return m.group(4)
@@ -93,12 +93,9 @@ class WiFi(object):
         return None
 
     def getAll(self):
-        command = ["nmcli", "-t", "-c", "no", "con", "show"]
         out = []
         try:
-            result = subprocess.run(command, capture_output=True, text=True, check=True)
-            lines = result.stdout.splitlines()
-            for line in lines:
+            for line in self._nmcli("-t", "-c", "no", "con", "show").splitlines():
                 m = re.match(r"^(.*):(.*):(.*):(.*)\s*$", line)
                 if m is not None and m.group(3) == "802-11-wireless":
                     name = m.group(1)
@@ -111,18 +108,17 @@ class WiFi(object):
     def add(self, ssid: str, password: str, device: str = "wlan0"):
         if len(ssid) > 0 and len(password) > 0 and len(device) > 0:
             logger.info("Adding connection '{0}'...".format(ssid))
-            command = [
-                "nmcli", "con", "add",
-                "con-name", "owrx." + ssid,
-                "ifname", device,
-                "type", "wifi",
-                "ssid", ssid,
-                "wifi-sec.key-mgmt", "wpa-psk",
-                "wifi-sec.psk", password,
-                "connection.autoconnect", "yes"
-            ]
             try:
-                subprocess.run(command, check=True)
+                self._nmcli(
+                    "con", "add",
+                    "con-name", "owrx." + ssid,
+                    "ifname", device,
+                    "type", "wifi",
+                    "ssid", ssid,
+                    "wifi-sec.key-mgmt", "wpa-psk",
+                    "wifi-sec.psk", password,
+                    "connection.autoconnect", "yes"
+                )
                 return True
             except Exception as e:
                 logger.error("Failed to add connection '{0}': {1}".format(ssid, str(e)))
@@ -130,10 +126,9 @@ class WiFi(object):
 
     def delete(self, name: str):
         if len(name) > 0:
-            command = [ "nmcli", "con", "delete", name ]
             logger.info("Deleting connection '{0}'...".format(name))
             try:
-                subprocess.run(command, check=True)
+                self._nmcli("con", "delete", name)
                 return True
             except Exception as e:
                 logger.error("Failed to delete connection '{0}': {1}".format(name, str(e)))

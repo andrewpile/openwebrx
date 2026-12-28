@@ -79,6 +79,7 @@ class GpsUpdater(object):
             logger.info("Stopping GPS updater thread.")
             self.event.set()
             self.thread.join()
+            self.thread = None
 
     # This is the actual thread function
     def _refreshThread(self):
@@ -106,30 +107,35 @@ class GpsUpdater(object):
 # GPSD Client
 #
 class GpsdClient(object):
+    # Seconds to wait for an answer
+    TIMEOUT = 5
+
     def __init__(self, host: str = "127.0.0.1", port: int = 2947):
+        self.address = (host, port)
         self.socket = None
         self.stream = None
         self.state  = {}
-        self.connect(host, port)
 
     # Disconnect from GPSD if connected
     def disconnect(self):
         self.state = {}
-        if self.stream:
-            self.stream.close()
-            self.stream = None
-        if self.socket:
-            self.socket.close()
-            self.socket = None
+        for x in [self.stream, self.socket]:
+            try:
+                if x:
+                    x.close()
+            except OSError:
+                # Unsent data on a lost connection
+                pass
+        self.stream = None
+        self.socket = None
 
-    # Connect to GPSD at given address and port
-    def connect(self, host: str = "127.0.0.1", port: int = 2947):
+    # Connect to GPSD
+    def connect(self):
         self.disconnect()
-        logger.info("Connecting to GPSD at {}:{}".format(host, port))
+        logger.info("Connecting to GPSD at {}:{}".format(*self.address))
         try:
             # Connect socket
-            self.socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            self.socket.connect((host, port))
+            self.socket = socket.create_connection(self.address, timeout=self.TIMEOUT)
             self.stream = self.socket.makefile(mode="rw")
             # Perform initial exchange
             logger.info("Waiting for welcome message...")
@@ -159,7 +165,7 @@ class GpsdClient(object):
 
     # Get current GPS position
     def getPosition(self):
-        if self.stream:
+        if self.stream or self.connect():
             logger.debug("Polling GPSD for position...")
             try:
                 # Poll GPSD
@@ -172,6 +178,8 @@ class GpsdClient(object):
                 return GpsResponse.from_json(response)
             except Exception as e:
                 logger.error("Failed to poll: " + str(e))
+                # Start over next time
+                self.disconnect()
         # Failed to poll
         return None
 

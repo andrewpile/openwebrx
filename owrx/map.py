@@ -11,6 +11,14 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+def isValidPosition(lat, lon) -> bool:
+    try:
+        # NaN does not compare with anything
+        return -90 <= float(lat) <= 90 and -180 <= float(lon) <= 180
+    except (TypeError, ValueError):
+        return False
+
+
 class Location(object):
     def getTTL(self) -> timedelta:
         pm = Config.get()
@@ -138,6 +146,12 @@ class Map(object):
             self.broadcast([broadcast])
 
     def updateLocation(self, key, loc: Location, mode: str, band: Band = None, hops: list[str] = None, timestamp: datetime = None):
+        # one position that cannot be sent would keep all others from new viewers
+        position = loc.__dict__()
+        if "lat" in position and not isValidPosition(position["lat"], position.get("lon")):
+            logger.warning("ignoring impossible position of %s", key)
+            return
+
         # if we get an external timestamp, make sure it's not already expired
         if timestamp is None:
             timestamp = datetime.now(timezone.utc)

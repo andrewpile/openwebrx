@@ -3,8 +3,8 @@ import logging
 import threading
 import pickle
 import re
+import time
 from abc import ABC, ABCMeta, abstractmethod
-from datetime import datetime, timedelta
 from urllib import request
 from urllib.error import HTTPError
 
@@ -27,6 +27,10 @@ class Enricher(ABC):
 
 
 class RadioIDCache(object):
+    # Seconds until asking again
+    TIMEOUT = 86400
+    MAX_ENTRIES = 10000
+
     sharedInstance = None
 
     @staticmethod
@@ -37,60 +41,68 @@ class RadioIDCache(object):
 
     def __init__(self):
         self.cache = {}
-        self.cacheTimeout = timedelta(seconds=86400)
+        self.lock = threading.Lock()
 
     def isValid(self, mode, radio_id):
-        key = self.__key(mode, radio_id)
-        if key not in self.cache:
-            return False
-        entry = self.cache[key]
-        return entry["timestamp"] + self.cacheTimeout > datetime.now()
+        entry = self.cache.get(self.__key(mode, radio_id))
+        return entry is not None and entry["expires"] > time.monotonic()
 
     def __key(self, mode, radio_id):
         return "{}-{}".format(mode, radio_id)
 
-    def put(self, mode, radio_id, value):
-        self.cache[self.__key(mode, radio_id)] = {"timestamp": datetime.now(), "data": value}
+    def put(self, mode, radio_id, value, seconds=TIMEOUT):
+        key = self.__key(mode, radio_id)
+        with self.lock:
+            # Oldest entries come first
+            self.cache.pop(key, None)
+            self.cache[key] = {"expires": time.monotonic() + seconds, "data": value}
+            if len(self.cache) > self.MAX_ENTRIES:
+                del self.cache[next(iter(self.cache))]
 
     def get(self, mode, radio_id):
-        if not self.isValid(mode, radio_id):
-            return None
-        return self.cache[self.__key(mode, radio_id)]["data"]
+        entry = self.cache.get(self.__key(mode, radio_id))
+        return entry["data"] if entry is not None else None
 
 
 class RadioIDEnricher(Enricher):
+    # Seconds until trying again after a failure
+    RETRY = 300
+    MAX_LOOKUPS = 4
+
     def __init__(self, mode, parser):
         super().__init__(parser)
         self.mode = mode
-        self.threads = {}
+        self.lock = threading.Lock()
+        # What to do with the result of each lookup under way
         self.callbacks = {}
 
     def _fillCache(self, id):
-        data = self._downloadRadioIdData(id)
-        RadioIDCache.getSharedInstance().put(self.mode, id, data)
-        if id in self.callbacks:
-            while self.callbacks[id]:
-                self.callbacks[id].pop()(data)
-            del self.callbacks[id]
-        del self.threads[id]
+        data = None
+        seconds = self.RETRY
+        try:
+            data = self._downloadRadioIdData(id)
+            seconds = RadioIDCache.TIMEOUT
+        except Exception as e:
+            logger.warning("radioid lookup failed for mode=%s and id=%s: %s", self.mode, id, str(e))
+        RadioIDCache.getSharedInstance().put(self.mode, id, data, seconds)
+        with self.lock:
+            callback = self.callbacks.pop(id)
+        callback(data)
 
     def _downloadRadioIdData(self, id):
+        logger.debug("requesting radioid metadata for mode=%s and id=%s", self.mode, id)
+        url = "https://www.radioid.net/api/{0}/user/?id={1}".format(self.mode, id)
         try:
-            logger.debug("requesting radioid metadata for mode=%s and id=%s", self.mode, id)
-            res = request.urlopen("https://www.radioid.net/api/{0}/user/?id={1}".format(self.mode, id), timeout=30)
-            if res.status != 200:
-                logger.warning("radioid API returned error %i for mode=%s and id=%s", res.status, self.mode, id)
-                return None
-            data = json.loads(res.read().decode("utf-8"))
-            if "count" in data and data["count"] > 0 and "results" in data:
-                for item in data["results"]:
-                    if "radio_id" in item and item["radio_id"] == id:
-                        return item
-        except json.JSONDecodeError:
-            logger.warning("unable to parse radioid response JSON")
+            with request.urlopen(url, timeout=30) as res:
+                data = json.loads(res.read().decode("utf-8"))
         except HTTPError as e:
-            logger.warning("radioid responded with error: %s", str(e))
-
+            if e.code == 404:
+                return None
+            raise
+        if "count" in data and data["count"] > 0 and "results" in data:
+            for item in data["results"]:
+                if "radio_id" in item and item["radio_id"] == id:
+                    return item
         return None
 
     def enrich(self, meta, callback):
@@ -102,18 +114,18 @@ class RadioIDEnricher(Enricher):
         id = int(meta["source"])
         cache = RadioIDCache.getSharedInstance()
         if not cache.isValid(self.mode, id):
-            if id not in self.threads:
-                self.threads[id] = threading.Thread(target=self._fillCache, args=[id], daemon=True)
-                self.threads[id].start()
-            if id not in self.callbacks:
-                self.callbacks[id] = []
-
             def onFinish(data):
                 if data is not None:
                     meta["additional"] = data
                 callback(meta)
 
-            self.callbacks[id].append(onFinish)
+            with self.lock:
+                if id in self.callbacks:
+                    # Only the latest metadata is of interest
+                    self.callbacks[id] = onFinish
+                elif len(self.callbacks) < self.MAX_LOOKUPS:
+                    self.callbacks[id] = onFinish
+                    threading.Thread(target=self._fillCache, args=[id], daemon=True).start()
             return meta
         data = cache.get(self.mode, id)
         if data is not None:
@@ -276,8 +288,8 @@ class DStarEnricher(DigihamEnricher):
                 # TODO: only third-party parsing accepts this format right now
                 parser = AprsParser()
                 dprsData = parser.parseThirdpartyAprsData(meta["dprs"])
-                if "data" in dprsData:
-                    data = dprsData["data"]
+                if "forwarded" in dprsData:
+                    data = dprsData["forwarded"]
                     if "lat" in data and "lon" in data:
                         # TODO: we could actually get the symbols from the parsed APRS data and show that on the meta panel
                         meta["lat"] = data["lat"]

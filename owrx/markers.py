@@ -140,7 +140,7 @@ class Markers(object):
 
         while self.thread is not None and not self.event.is_set():
             # Wait until the head of an hour
-            self.event.wait((60 - datetime.utcnow().minute) * 60)
+            self.event.wait((60 - datetime.now(timezone.utc).minute) * 60)
 
             # Check if we need to exit
             if self.thread is None or self.event.is_set():

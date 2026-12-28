@@ -3,7 +3,7 @@ import threading
 import socket
 
 from owrx.config import Config
-from owrx.metrics import Metrics, CounterMetric
+from owrx.metrics import Metrics
 from owrx.reporting.reporter import FilteredReporter
 
 logger = logging.getLogger(__name__)
@@ -45,15 +45,8 @@ class AisReporter(FilteredReporter):
 
         try:
             metrics = Metrics.getSharedInstance()
-
-            if not metrics.hasMetric("aisreporter.ais_sentences"):
-                metrics.addMetric("aisreporter.ais_sentences", CounterMetric())
-
-            if not metrics.hasMetric("aisreporter.errors"):
-                metrics.addMetric("aisreporter.errors", CounterMetric())
-
-            self.sentCounter = metrics.getMetric("aisreporter.ais_sentences")
-            self.errorCounter = metrics.getMetric("aisreporter.errors")
+            self.sentCounter = metrics.getCounter("aisreporter.ais_sentences")
+            self.errorCounter = metrics.getCounter("aisreporter.errors")
 
         except Exception:
             logger.exception("Failed to register AisReporter metrics")

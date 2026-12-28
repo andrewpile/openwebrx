@@ -1,9 +1,9 @@
-from owrx.map import Map, LatLngLocation
-from owrx.metrics import Metrics, CounterMetric
+from owrx.map import Map, LatLngLocation, isValidPosition
+from owrx.metrics import Metrics
 from owrx.bands import Bandplan
 from owrx.reporting import ReportingEngine
 from owrx.lookup import MmsiNumber
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from csdr.module import PickleModule
 import re
 import logging
@@ -45,6 +45,12 @@ def decodeBase91(input):
 
 def getSymbolData(symbol, table):
     return {"symbol": symbol, "table": table, "index": ord(symbol) - 33, "tableindex": ord(table) - 33}
+
+
+def checkPosition(data):
+    if not isValidPosition(data["lat"], data["lon"]):
+        raise ValueError("impossible position")
+    return data
 
 
 class Ax25Parser(PickleModule):
@@ -123,6 +129,7 @@ class WeatherParser(object):
         WeatherMapping("P", "rain.sincemidnight", 3, lambda x: x / 100 * inchesToMilimeters),
         WeatherMapping("h", "humidity", 2, lambda x: 100 if x == 0 else x),
         WeatherMapping("b", "barometricpressure", 5, lambda x: x / 10),
+        # inches to centimeters
         WeatherMapping("s", "snowfall", 3, lambda x: x * 2.54),
     ]
 
@@ -165,7 +172,6 @@ class AprsLocation(LatLngLocation):
 class AprsParser(PickleModule):
     def __init__(self):
         super().__init__()
-        self.metrics = {}
         self.band = None
         self.freq = 0
 
@@ -174,17 +180,11 @@ class AprsParser(PickleModule):
         self.band = Bandplan.getSharedInstance().findBand(freq)
 
     def getMetric(self, category):
-        if category not in self.metrics:
-            band = "unknown"
-            if self.band is not None:
-                band = self.band.getName()
-            name = "aprs.decodes.{band}.aprs.{category}".format(band=band, category=category)
-            metrics = Metrics.getSharedInstance()
-            self.metrics[category] = metrics.getMetric(name)
-            if self.metrics[category] is None:
-                self.metrics[category] = CounterMetric()
-                metrics.addMetric(name, self.metrics[category])
-        return self.metrics[category]
+        band = "unknown"
+        if self.band is not None:
+            band = self.band.getName()
+        name = "aprs.decodes.{band}.aprs.{category}".format(band=band, category=category)
+        return Metrics.getSharedInstance().getCounter(name)
 
     def isDirect(self, aprsData):
         return len(self.getHops(aprsData)) == 0
@@ -265,29 +265,35 @@ class AprsParser(PickleModule):
             "symbol": getSymbolData(raw[9], raw[0]),
         }
 
+    # Milliseconds, or None if the time is not valid, as with the "000000z" of stations without a clock
     def parseTimestamp(self, raw):
+        now = datetime.now(timezone.utc)
         try:
-            if raw[6] == "h":
-                now = datetime.now(timezone.utc)
-                ts = datetime.strptime(raw[0:6], "%H%M%S")
-                ts = ts.replace(year=now.year, month=now.month, day=now.day, tzinfo=timezone.utc)
+            a, b, c = [int(raw[i : i + 2]) for i in (0, 2, 4)]
+            if raw[6:] == "h":
+                # hours, minutes, seconds
+                today = now.replace(hour=a, minute=b, second=c, microsecond=0)
+                times = [today + timedelta(days=d) for d in (-1, 0, 1)]
+            elif raw[6:] in ["z", "/"]:
+                # day, hours, minutes, either in UTC or in the local time
+                times = []
+                for month in range(now.month - 2, now.month + 1):
+                    try:
+                        time = datetime(now.year + month // 12, month % 12 + 1, a, b, c)
+                    except ValueError:
+                        # no such day in this month
+                        continue
+                    times.append(time.replace(tzinfo=timezone.utc) if raw[6] == "z" else time.astimezone())
             else:
-                now = datetime.now()
-                ts = datetime.strptime(raw[0:6], "%d%H%M")
-                ts = ts.replace(year=now.year, month=now.month)
-                if raw[6] == "z":
-                    ts = ts.replace(tzinfo=timezone.utc)
-                elif raw[6] == "/":
-                    ts = ts.replace(tzinfo=now.tzinfo)
-                else:
-                    logger.warning("invalid timezone info byte: %s", raw[6])
-            return int(ts.timestamp() * 1000)
+                return None
+            time = min(times, key=lambda t: abs(t - now))
         except ValueError:
             return None
+        return int(time.timestamp() * 1000)
 
     def parseStatusUpate(self, raw):
         res = {"type": "status"}
-        timestamp = self.parseTimestamp(raw[0:7]) if raw[6] == "z" else None
+        timestamp = self.parseTimestamp(raw[0:7]) if raw[6:7] == "z" else None
         if timestamp is not None:
             res["timestamp"] = timestamp
             res["comment"] = raw[7:]
@@ -406,12 +412,11 @@ class AprsParser(PickleModule):
     def parseThirdpartyAprsData(self, information):
         matches = thirdpartyeRegex.match(information)
         if matches:
-            path = matches.group(2).split(",")
-            destination = next((c.strip("*").upper() for c in path if c.endswith("*")), None)
+            destination, *path = matches.group(2).split(",")
             data = self.parseAprsData(
                 {
                     "source": matches.group(1).upper(),
-                    "destination": destination,
+                    "destination": destination.strip("*").upper(),
                     "path": path,
                     "data": matches.group(6).encode(encoding),
                 }
@@ -422,7 +427,7 @@ class AprsParser(PickleModule):
 
     def parseRegularAprsData(self, information):
         if self.hasCompressedCoordinates(information):
-            aprsData = self.parseCompressedCoordinates(information[0:10])
+            aprsData = checkPosition(self.parseCompressedCoordinates(information[0:10]))
             aprsData["type"] = "compressed"
             if information[10] != " ":
                 if information[10] == "{":
@@ -450,7 +455,7 @@ class AprsParser(PickleModule):
                 aprsData["compressionorigin"] = origins[t & 0b00000111]
             comment = information[13:]
         else:
-            aprsData = self.parseUncompressedCoordinates(information[0:19])
+            aprsData = checkPosition(self.parseUncompressedCoordinates(information[0:19]))
             aprsData["type"] = "regular"
             comment = information[19:]
 
@@ -684,7 +689,7 @@ class MicEParser(object):
         (comment, insideAltitude) = self.extractAltitude(comment)
         altitude = next((a for a in [altitude, insideAltitude] if a is not None), None)
 
-        return {
+        return checkPosition({
             "fix": information[0] == ord("`") or information[0] == 0x1C,
             "lat": lat,
             "lon": lon,
@@ -695,4 +700,4 @@ class MicEParser(object):
             "device": device,
             "type": "Mic-E",
             "symbol": getSymbolData(chr(information[7]), chr(information[8])),
-        }
+        })

@@ -1,38 +1,32 @@
-from owrx.reporting.reporter import FilteredReporter
+from owrx.reporting.reporter import FilteredReporter, QueueWorker
 from owrx.version import openwebrx_version
 from owrx.config import Config
 from owrx.locator import Locator
 from owrx.metrics import Metrics, CounterMetric
-from queue import Queue, Full
 from urllib import request, parse
-import threading
-import logging
 from datetime import datetime, timezone
 
-logger = logging.getLogger(__name__)
 
+class WsprnetReporter(FilteredReporter):
+    def __init__(self):
+        # max 100 entries
+        self.worker = QueueWorker("wsprnet-uploader", 100, self.uploadSpot)
+        self.worker.start()
 
-PoisonPill = object()
+        # metrics
+        metrics = Metrics.getSharedInstance()
+        self.spotCounter = CounterMetric()
+        metrics.addMetric("wsprnet.spots", self.spotCounter)
 
+    def stop(self):
+        self.worker.stop()
 
-class Worker(threading.Thread):
-    def __init__(self, queue: Queue):
-        self.queue = queue
-        self.doRun = True
+    def spot(self, spot):
+        if self.worker.put(spot):
+            self.spotCounter.inc()
 
-        super().__init__(daemon=True)
-
-    def run(self):
-        while self.doRun:
-            try:
-                spot = self.queue.get()
-                if spot is PoisonPill:
-                    self.doRun = False
-                else:
-                    self.uploadSpot(spot)
-                    self.queue.task_done()
-            except Exception:
-                logger.exception("Exception while uploading WSPRNet spot")
+    def getSupportedModes(self):
+        return ["WSPR", "FST4W"]
 
     def _getMode(self, spot):
         interval = round(spot["interval"] / 60)
@@ -66,32 +60,3 @@ class Worker(threading.Thread):
             }
         ).encode()
         request.urlopen("http://wsprnet.org/post/", data, timeout=60)
-
-
-class WsprnetReporter(FilteredReporter):
-    def __init__(self):
-        # max 100 entries
-        self.queue = Queue(100)
-        # single worker
-        Worker(self.queue).start()
-
-        # metrics
-        metrics = Metrics.getSharedInstance()
-        self.spotCounter = CounterMetric()
-        metrics.addMetric("wsprnet.spots", self.spotCounter)
-
-    def stop(self):
-        while not self.queue.empty():
-            self.queue.get(timeout=1)
-            self.queue.task_done()
-        self.queue.put(PoisonPill)
-
-    def spot(self, spot):
-        try:
-            self.queue.put(spot, block=False)
-            self.spotCounter.inc()
-        except Full:
-            logger.warning("WSPRNet Queue overflow, one spot lost")
-
-    def getSupportedModes(self):
-        return ["WSPR", "FST4W"]

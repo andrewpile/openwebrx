@@ -109,6 +109,7 @@ class MeshtasticCache():
     CACHE_FILENAME = "meshtastic.json"
     CACHE_SAVE_INTERVAL = 60 * 60
     CACHE_TTL = 7 * 24 * 60 * 60
+    CACHE_MAX = 10000
 
     sharedInstance = None
     creationLock = threading.Lock()
@@ -131,12 +132,16 @@ class MeshtasticCache():
         with self.cacheLock:
             try:
                 with open(fileName, "r") as f:
-                    nodes = json.load(f)
-                    now   = time.monotonic()
-                    return { int(k): v for k, v in nodes.items() if now - v["seen"] < self.CACHE_TTL }
+                    return self.pruneNodes({ int(k): v for k, v in json.load(f).items() })
             except Exception as e:
                 logger.error("Failed loading node cache from '%s': %s", fileName, e)
         return {}
+
+    # Leave out nodes not seen for too long. This includes those from
+    # older versions, where the time was not the time of day.
+    def pruneNodes(self, nodes):
+        now = time.time()
+        return { k: v for k, v in nodes.items() if abs(now - v["seen"]) < self.CACHE_TTL }
 
     def saveNodeCache(self, fileName: str, data) -> bool:
         with self.cacheLock:
@@ -154,8 +159,6 @@ class MeshtasticCache():
 
     def cacheNode(self, node: int, data):
         with self.cacheLock:
-            # Our current time
-            now = time.monotonic()
             # Collect cacheable fields
             updates = {}
             for key in ["lat", "lon", "altitude", "long_name", "short_name", "role", "hw_model", "is_licensed"]:
@@ -163,14 +166,15 @@ class MeshtasticCache():
                     updates[key] = data[key]
             # Update cached node information
             if updates:
-                if node in self.nodeCache:
-                    self.nodeCache[node].update(updates)
-                else:
-                    self.nodeCache[node] = updates
-                # Save last-seen timestamp
-                self.nodeCache[node]["seen"] = now
+                # Keep nodes in the order of their last-seen timestamps
+                self.nodeCache[node] = { **self.nodeCache.pop(node, {}), **updates, "seen": time.time() }
+                # Anyone can make up nodes, so drop the oldest ones
+                if len(self.nodeCache) > self.CACHE_MAX:
+                    del self.nodeCache[next(iter(self.nodeCache))]
             # If it is time to save...
+            now = time.monotonic()
             if now - self.lastSave >= self.CACHE_SAVE_INTERVAL:
+                self.nodeCache = self.pruneNodes(self.nodeCache)
                 self.saveNodeCache(self.fileName, self.nodeCache)
                 self.lastSave = now
 
