@@ -2,7 +2,6 @@ from owrx.bands import Bandplan
 from owrx.bookmarks import Bookmarks
 from owrx.config import Config
 from owrx.controllers import RequestError
-from owrx.controllers.assets import GzipMixin
 from owrx.controllers.template import WebpageController
 from owrx.pictures import PictureLibrary
 from owrx.sdr import SdrService
@@ -28,7 +27,7 @@ def isAir(recording: dict) -> bool:
     return any(low <= recording["frequency"] <= high for low, high in AIRBAND)
 
 
-class RecordingsController(GzipMixin, WebpageController):
+class RecordingsController(WebpageController):
     PAGE = 200
     # Characters of the transcript to show in the list
     SNIPPET = 160
@@ -105,13 +104,13 @@ class TalkingController(WebpageController):
         self.send_json(VoiceService.getActive(), headers={"Cache-Control": "no-store"})
 
 
-class PicturesController(GzipMixin, WebpageController):
+class PicturesController(WebpageController):
     def indexAction(self):
         content = {"pictures": PictureLibrary.getSharedInstance().list()}
         self.send_json(content, headers={"Cache-Control": "no-store"})
 
 
-class StationsController(GzipMixin, WebpageController):
+class StationsController(WebpageController):
     def indexAction(self):
         library = VoiceLibrary.getSharedInstance()
         stations = Stations.getSharedInstance().list()

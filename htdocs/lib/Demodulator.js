@@ -236,7 +236,8 @@ Demodulator.prototype.set_offset_frequency = function(to_what) {
     this.offset_frequency = to_what;
     this.set();
     this.emit("frequencychange", to_what);
-    mkenvelopes(get_visible_freq_range());
+    // Otherwise, set() has already done it
+    if (!this.started) mkenvelopes(get_visible_freq_range());
 };
 
 Demodulator.prototype.get_offset_frequency = function() {

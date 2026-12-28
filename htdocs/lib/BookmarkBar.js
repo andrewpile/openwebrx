@@ -48,7 +48,7 @@ BookmarkBar.prototype.position = function(){
     var range = get_visible_freq_range();
     if (!range) return;
 
-    var width = waterfallWidth();
+    var width = range.width;
     var menu  = $('#openwebrx-menu-button').outerWidth();
     var rows  = this.$container.height() < 90? [0] : [0, 1];
     var taken = [];
