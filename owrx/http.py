@@ -326,6 +326,6 @@ class RequestHandler(BaseHTTPRequestHandler):
 
     def _build_request(self, method):
         ip = clientIp(
-            self.client_address[0], self.headers.get("X-Forwarded-For"), CoreConfig().get_web_trusted_proxies()
+            self.client_address[0], self.headers.get_all("X-Forwarded-For"), CoreConfig().get_web_trusted_proxies()
         )
         return Request(self.path, method, self.headers, ip)

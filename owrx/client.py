@@ -164,8 +164,9 @@ class ClientRegistry(object):
     # Get client IP address from the handler.
     def getIp(self, handler):
         peer = handler.client_address[0]
-        headers = getattr(handler, "headers", {})
-        ip = clientIp(peer, headers.get("X-Forwarded-For"), CoreConfig().get_web_trusted_proxies())
+        headers = getattr(handler, "headers", None)
+        forwardedFor = None if headers is None else headers.get_all("X-Forwarded-For")
+        ip = clientIp(peer, forwardedFor, CoreConfig().get_web_trusted_proxies())
         return peer if ip is None else str(ip)
 
     # List all active and banned clients.
