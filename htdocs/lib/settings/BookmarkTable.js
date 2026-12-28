@@ -457,19 +457,18 @@ $.fn.bookmarktable = function() {
                                     var modesToScan = ['lsb', 'usb', 'cw', 'am', 'sam', 'nfm'];
                                     b.scannable = modesToScan.indexOf(b.modulation) >= 0;
                                 }
-                                return $(
-                                    '<tr data-id="' + obj.bookmark_id + '">' +
-                                        '<td data-editor="name" data-value="' + b.name + '">' + b.name + '</td>' +
-                                        '<td data-editor="frequency" data-value="' + b.frequency + '" class="frequency">' + renderFrequency(b.frequency) +'</td>' +
-                                        '<td data-editor="modulation" data-value="' + b.modulation + '">' + renderModulation(b.modulation, modes) + '</td>' +
-                                        '<td data-editor="underlying" data-value="' + b.underlying + '">' + renderModulation(b.underlying, modes) + '</td>' +
-                                        '<td data-editor="description" data-value="' + b.description + '">' + b.description + '</td>' +
-                                        '<td data-editor="scannable" data-value="' + b.scannable + '">' + (b.scannable? '&check;':'') + '</td>' +
-                                        '<td>' +
-                                            '<button type="button" class="btn btn-sm btn-danger bookmark-delete">delete</button>' +
-                                        '</td>' +
-                                    '</tr>'
-                                )
+                                var cell = function(name, text) {
+                                    return $('<td>').attr({ 'data-editor': name, 'data-value': b[name] }).text(text);
+                                };
+                                return $('<tr>').attr('data-id', obj.bookmark_id).append(
+                                    cell('name', b.name),
+                                    cell('frequency', '').addClass('frequency').html(renderFrequency(b.frequency)),
+                                    cell('modulation', renderModulation(b.modulation, modes)),
+                                    cell('underlying', renderModulation(b.underlying, modes)),
+                                    cell('description', b.description),
+                                    cell('scannable', b.scannable? '\u2713' : ''),
+                                    '<td><button type="button" class="btn btn-sm btn-danger bookmark-delete">delete</button></td>'
+                                );
                             }));
                         }
                     });
