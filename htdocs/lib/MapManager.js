@@ -297,6 +297,7 @@ MapManager.prototype.updateMarker = function(update) {
     // If new item, create a new marker for it
     if (!marker) {
         marker = this.adapter.createMarker(kind);
+        marker.kind = kind;
         this.mman.add(id, marker);
         marker.addListener('click', () => this.showMarker(id));
     }
@@ -310,7 +311,7 @@ MapManager.prototype.updateMarker = function(update) {
     // Apply marker options, features have a symbol and color by type
     var symbol = update.location.symbol;
     var color  = update.location.color;
-    if (kind === 'feature') {
+    if (marker.kind === 'feature') {
         symbol = symbol || this.mman.getSymbol(update.mode);
         color  = color || this.mman.getColor(update.mode);
     }
