@@ -39,11 +39,11 @@ AudioBufferProgressBar.prototype.setSampleRate = function(sampleRate) {
     this.sampleRate = sampleRate;
 };
 
-AudioBufferProgressBar.prototype.setBuffersize = function(buffersize) {
+AudioBufferProgressBar.prototype.setBuffersize = function(buffersize, quiet = false) {
     var audio_buffer_value = buffersize / this.sampleRate;
     var overrun = audio_buffer_value > audio_buffer_maximal_length_sec;
-    var underrun = audio_buffer_value === 0;
-    var text = "buffer";
+    var underrun = audio_buffer_value === 0 && !quiet;
+    var text = audio_buffer_value === 0? "quiet" : "buffer";
     if (overrun) {
         text = "overrun";
     }
