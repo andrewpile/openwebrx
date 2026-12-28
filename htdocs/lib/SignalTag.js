@@ -60,6 +60,7 @@ SignalTag.init = function() {
     new ResizeObserver(function() { me.position(); }).observe($('#openwebrx-output')[0]);
 
     this.initMove();
+    this.initEdges();
     this.initSteps();
     Palette.renderSwatches($('#openwebrx-swatches'));
     this.open();
@@ -103,6 +104,31 @@ SignalTag.initMove = function() {
     }).on('pointerup pointercancel', function(e) {
         if (me.move && me.move.id === e.pointerId) me.cancelMove();
     });
+};
+
+//
+// Edges of the passband, which set the bandwidth with a mouse
+//
+
+SignalTag.initEdges = function() {
+    var me = this;
+    var envelope = null;
+    this.$passband.on('pointerdown', '.openwebrx-passband-edge', function(e) {
+        if (e.button || !UI.getDemodulator()) return;
+        e.preventDefault();
+        this.setPointerCapture(e.pointerId);
+        envelope = UI.getDemodulator().envelope;
+        // Shift moves both edges, like on the scale
+        envelope.grab(Demodulator.draggable_ranges[e.shiftKey? 'pbs' : this.dataset.edge], e.pageX);
+        me.$passband.addClass('dragging');
+    }).on('pointermove', '.openwebrx-passband-edge', function(e) {
+        if (envelope) envelope.drag_move(e.pageX);
+    }).on('pointerup pointercancel', '.openwebrx-passband-edge', function() {
+        if (envelope) envelope.drag_end();
+        envelope = null;
+        me.$passband.removeClass('dragging');
+    });
+    this.$passband[0].addEventListener('wheel', canvas_mousewheel, false);
 };
 
 SignalTag.cancelMove = function() {
@@ -195,7 +221,10 @@ SignalTag.position = function() {
 
     this.$passband.css({ left: x1 + 'px', width: (x2 - x1) + 'px' });
     this.$passband[0].style.setProperty('--carrier', (x - x1) + 'px');
-    $('#openwebrx-passband-width').text(bandpass? this.printPassband(low, high) : 'Fixed');
+    var fixed = !bandpass || bandpass.low_cut === null || bandpass.high_cut === null;
+    $('#openwebrx-passband-width').text(fixed? 'Fixed' : this.printPassband(low, high));
+    this.$passband.toggleClass('fixed', fixed).toggleClass('leftmost', x1 < 110)
+        .find('.openwebrx-passband-size').text(+((high - low) / 1000).toFixed(2) + ' kHz');
 
     if (Mobile.on) return;
 
@@ -286,6 +315,9 @@ SignalTag.updateMode = function() {
 
 function SquelchLine() {}
 
+SquelchLine.moved = false;  // by the press that is about to become a click
+SquelchLine.auto = false;   // follows the noise, see DemodulatorPanel.js
+
 SquelchLine.init = function() {
     var me = this;
     this.$el = $('#openwebrx-squelch');
@@ -303,15 +335,29 @@ SquelchLine.init = function() {
         if (Math.abs(delta) > 2) me.drag.moved = true;
         if (me.drag.moved) me.set(me.drag.from + delta);
     }).on('pointerup pointercancel', '.openwebrx-squelch-grip', function(e) {
+        me.moved = me.drag && me.drag.moved;
         // The line lies across the spectrum, where a click tunes
-        if (me.drag && !me.drag.moved && e.type === 'pointerup' && this !== me.$handle[0]) {
+        if (me.drag && !me.moved && e.type === 'pointerup' && this !== me.$handle[0]) {
             UI.setFrequency(UI.getFrequency(e.pageX - zoom_offset_px));
             UI.toggleScanner(false);
         }
         me.drag = null;
     });
 
+    // Not earlier than the click, which would go to what is under the handle
+    // when that moves to its new level
+    this.$handle.on('click', function() {
+        if (!me.moved) UI.getDemodulatorPanel().switchAutoSquelch();
+        me.moved = false;
+    });
+
     this.$handle.on('keydown', function(e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            UI.getDemodulatorPanel().switchAutoSquelch();
+            return;
+        }
         var step = { ArrowUp: 1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key];
         if (!step) return;
         e.preventDefault();
@@ -343,10 +389,10 @@ SquelchLine.update = function() {
     var y = off? $('.openwebrx-spectrum-container').height() - 1 : this.y();
     this.$el.toggleClass('off', off)[0].style.setProperty('--y', y + 'px');
 
-    var text = none? 'none' : off? 'off' : String(value).replace('-', '\u2212');
-    if (text === this.text) return;
-    this.text = text;
+    var text = none? 'none' : off? 'off' : this.auto? 'auto' : String(value).replace('-', '\u2212');
+    var key = text + value;
+    if (key === this.key) return;
+    this.key = key;
     this.$handle.prop('disabled', none).find('b').text(text);
     this.$handle.attr({ 'aria-valuenow': value, 'aria-valuetext': off? 'Off' : value + ' dB' });
-    $('.openwebrx-squelch-auto').prop('disabled', none);
 };

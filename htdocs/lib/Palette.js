@@ -81,7 +81,6 @@ Palette.set = function(name, chosen = true) {
 
         // Redraw what is not drawn by the browser
         if (waterfall_setup_done) mkscale();
-        if (bandplan) bandplan.draw();
     }
 
     if (chosen) {

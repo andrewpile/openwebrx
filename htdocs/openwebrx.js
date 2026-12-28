@@ -213,7 +213,7 @@ function mkenvelopes(visible_range) //called from mkscale
     scale_ctx.clearRect(0, 0, scale_ctx.canvas.width, scale_ctx.canvas.height);
     draw_scale(visible_range);
     for (var i = 0; i < demodulators.length; i++) {
-        demodulators[i].envelope.draw(visible_range);
+        demodulators[i].envelope.update(visible_range);
     }
     if (demodulators.length) {
         var bandpass = demodulators[0].getBandpass();
@@ -257,6 +257,9 @@ var scale_canvas_drag_params = {
 };
 
 function scale_canvas_mousedown(evt) {
+    // Fingers tune here like they do everywhere else
+    if (evt.touch) return canvas_mousedown(evt);
+
     // Left button only
     if (evt.button == 0) {
         scale_canvas_drag_params.mouse_down = true;
@@ -274,6 +277,8 @@ function scale_canvas_mousedown(evt) {
 }
 
 function scale_canvas_mousemove(evt) {
+    if (evt.touch) return canvas_mousemove(evt);
+
     var event_handled = false;
     var i;
     var demodulators = getDemodulators();
@@ -307,6 +312,8 @@ function scale_canvas_end_drag(evt) {
 }
 
 function scale_canvas_mouseup(evt) {
+    if (evt.touch) return canvas_mouseup(evt);
+
     if (evt.button == 0)
         scale_canvas_end_drag(evt);
     else
@@ -346,69 +353,69 @@ function get_visible_freq_range() {
 var scale_markers_levels = [
     {
         "large_marker_per_hz": 10000000, //large
-        "estimated_text_width": 70,
+        "estimated_text_width": 45,
         "format": "{x}",
         "pre_divide": 1000000,
         "decimals": 0
     },
     {
         "large_marker_per_hz": 5000000,
-        "estimated_text_width": 70,
+        "estimated_text_width": 45,
         "format": "{x}",
         "pre_divide": 1000000,
         "decimals": 0
     },
     {
         "large_marker_per_hz": 1000000,
-        "estimated_text_width": 70,
+        "estimated_text_width": 45,
         "format": "{x}",
         "pre_divide": 1000000,
         "decimals": 0
     },
     {
         "large_marker_per_hz": 500000,
-        "estimated_text_width": 70,
+        "estimated_text_width": 45,
         "format": "{x}",
         "pre_divide": 1000000,
         "decimals": 1
     },
     {
         "large_marker_per_hz": 100000,
-        "estimated_text_width": 70,
+        "estimated_text_width": 45,
         "format": "{x}",
         "pre_divide": 1000000,
         "decimals": 1
     },
     {
         "large_marker_per_hz": 50000,
-        "estimated_text_width": 70,
+        "estimated_text_width": 45,
         "format": "{x}",
         "pre_divide": 1000000,
         "decimals": 2
     },
     {
         "large_marker_per_hz": 10000,
-        "estimated_text_width": 70,
+        "estimated_text_width": 45,
         "format": "{x}",
         "pre_divide": 1000000,
         "decimals": 2
     },
     {
         "large_marker_per_hz": 5000,
-        "estimated_text_width": 70,
+        "estimated_text_width": 45,
         "format": "{x}",
         "pre_divide": 1000000,
         "decimals": 3
     },
     {
         "large_marker_per_hz": 1000,
-        "estimated_text_width": 70,
+        "estimated_text_width": 45,
         "format": "{x}",
         "pre_divide": 1000000,
         "decimals": 3
     }
 ];
-var scale_min_space_bw_texts = 50;
+var scale_min_space_bw_texts = 35;
 var scale_min_space_bw_small_markers = 7;
 
 function get_scale_mark_spacing(range) {
@@ -445,43 +452,54 @@ function mkscale() {
     if (range) mkenvelopes(range);
 }
 
-// Ticks sit at the bottom of the canvas, filter envelopes are drawn over them
+// The scale lies between the spectrum and the waterfall. Numbers are to the
+// right of their ticks, with names of bands between them.
 function draw_scale(range) {
     var height = scale_canvas.clientHeight;
     var width = waterfallWidth();
     var spacing = get_scale_mark_spacing(range);
     var large = spacing.params.large_marker_per_hz;
-    var tuned = UI.getFrequency();
+    var middle = height / 2 + 1;
+    var spaces = [];
 
-    scale_ctx.font = '14px "IBM Plex Mono", monospace';
+    if (bandplan) bandplan.drawColors(scale_ctx, range, height);
+
+    scale_ctx.font = '13px "IBM Plex Mono", monospace';
     scale_ctx.textBaseline = 'middle';
-    scale_ctx.textAlign = 'center';
+    scale_ctx.textAlign = 'left';
     scale_ctx.lineWidth = 1;
     scale_ctx.strokeStyle = Palette.color('muted');
+    scale_ctx.fillStyle = Palette.color('text');
 
-    // Start outside of the screen, so that labels do not disappear at the edges
+    // Start outside of the screen, for the ticks and names before the first number
     var marker_hz = Math.floor(range.start / large) * large;
-    for (var i = 0, x = 0; x <= width + spacing.large; i++) {
+    for (var i = 0, x = 0; x <= width; i++) {
         var hz = marker_hz + i * spacing.smallbw;
         var is_large = i % spacing.ratio === 0;
         x = scale_px_from_freq(hz, range);
         scale_ctx.beginPath();
-        scale_ctx.moveTo(x + 0.5, height - (is_large? 8 : 4));
-        scale_ctx.lineTo(x + 0.5, height);
+        scale_ctx.moveTo(x + 0.5, 0);
+        scale_ctx.lineTo(x + 0.5, is_large? height : 4);
         scale_ctx.stroke();
         if (is_large) {
-            scale_ctx.fillStyle = Palette.color(Math.abs(hz - tuned) < spacing.smallbw / 2? 'accent' : 'muted');
-            scale_ctx.fillText(format_frequency(
+            var text = format_frequency(
                 spacing.params.format, hz, spacing.params.pre_divide, spacing.params.decimals
-            ), x, 18);
+            );
+            // Half a number would be a wrong one
+            if (x + 5 >= 0) scale_ctx.fillText(text, x + 5, middle);
+            spaces.push([x + 5 + scale_ctx.measureText(text).width + 6, x + spacing.large - 6]);
         }
     }
+
+    scale_ctx.font = '500 13px "IBM Plex Mono", monospace';
+    scale_ctx.fillStyle = Palette.color('accent');
+    if (bandplan) bandplan.drawNames(scale_ctx, range, middle, spaces);
 }
 
 function resize_scale() {
     var ratio = window.devicePixelRatio || 1;
     var w = window.innerWidth;
-    var h = 36;
+    var h = 22;
     scale_canvas.style.width = w + "px";
     scale_canvas.style.height = h + "px";
     w *= ratio;
@@ -490,7 +508,6 @@ function resize_scale() {
     scale_canvas.height = h;
     scale_ctx.scale(ratio, ratio);
     mkscale();
-    bandplan.draw();
     bookmarks.position();
 }
 
@@ -666,7 +683,6 @@ function canvas_mousemove(evt) {
             }
             resize_canvases(false);
             mkscale();
-            bandplan.draw();
             bookmarks.position();
 
             canvas_drag_last_x = evt.pageX;
@@ -780,7 +796,6 @@ function zoom_step(out, where, onscreen) {
     //console.log(zoom_center_where, zoom_center_rel, where);
     resize_canvases(true);
     mkscale();
-    bandplan.draw();
     bookmarks.position();
 }
 
@@ -793,7 +808,6 @@ function zoom_set(level) {
     zoom_center_where = 0.5 + (zoom_center_rel / bandwidth); //this is a kind of hack
     resize_canvases(true);
     mkscale();
-    bandplan.draw();
     bookmarks.position();
 }
 
@@ -807,7 +821,6 @@ function zoom_follow() {
     zoom_center_where = Math.min(0.85, Math.max(0.15, x));
     resize_canvases(true);
     mkscale();
-    bandplan.draw();
     bookmarks.position();
 }
 
@@ -828,7 +841,6 @@ function zoom_pinch(level, ratio, offset, x) {
     zoom_center_where = zoom_center_where_calc(x);
     resize_canvases(true);
     mkscale();
-    bandplan.draw();
     bookmarks.position();
 }
 
@@ -1514,14 +1526,14 @@ function openwebrx_init() {
     // Create bookmark scanner
     scanner = new Scanner(bookmarks, 1000);
 
-    // Create bandplan ribbon display
-    bandplan = new Bandplan(document.getElementById('openwebrx-bandplan-canvas'));
+    // Create display of bands on the scale
+    bandplan = new Bandplan();
 
     // Create and run clock
     clock = new Clock($('#openwebrx-clock-utc'));
 
     // Canvases do not wait for the font
-    document.fonts.load('14px "IBM Plex Mono"').then(mkscale);
+    Promise.all(['13px', '500 13px'].map((f) => document.fonts.load(f + ' "IBM Plex Mono"'))).then(mkscale);
 
     // Request screen wake lock
     WakeLock.enable();

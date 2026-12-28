@@ -8,12 +8,8 @@ body.mobile, body.mobile #webrx-page-container {
 }
 
 body.mobile .openwebrx-waterfall-container {
-    --strip: 140px;
+    --strip: 124px;
     padding-bottom: var(--dock, 0);
-}
-
-body.mobile .openwebrx-waterfall-container:has(.openwebrx-bandplan-container.expanded) {
-    --strip: 158px;
 }
 
 /* The page handles these gestures itself, and zooms the waterfall only */
@@ -35,35 +31,30 @@ body.mobile #openwebrx-status {
     display: none;
 }
 
-body.mobile .openwebrx-spectrum-container {
-    height: 76px;
-}
-
 body.mobile #openwebrx-passband {
-    top: calc(var(--strip) - 76px);
     bottom: var(--dock, 0);
 }
 
 body.mobile #webrx-page-container #openwebrx-menu-button {
-    width: 56px;
+    width: 52px;
+    height: 44px;
 }
 
-/* Squelch is held on the left, away from the scrolling thumb */
+/* Squelch is held on the left, away from the scrolling thumb, and below the
+   menu button */
 body.mobile .openwebrx-squelch-controls {
     right: auto;
     left: 0;
-    top: clamp(0px, calc(var(--y) - 14px), calc(100% - 28px));
-    grid-template-columns: auto auto auto;
-    width: auto;
+    top: clamp(44px, calc(var(--y) - 14px), calc(100% - 28px));
 }
 
 body.mobile .openwebrx-squelch-controls button {
     height: 28px;
-    padding: 0 10px;
+    padding: 0 8px;
+    font-size: 13px;
 }
 
 body.mobile #openwebrx-squelch-handle {
-    grid-column: auto;
     touch-action: none;
 }
 
@@ -355,21 +346,13 @@ body.mobile #openwebrx-chat-name {
 
 body.mobile .openwebrx-bubble,
 body.mobile #openwebrx-sound-hint {
-    top: 152px;
+    top: 136px;
 }
 
 /* On its side, a phone has more width than height */
 @media (max-height: 480px) {
     body.mobile .openwebrx-waterfall-container {
-        --strip: 120px;
-    }
-
-    body.mobile .openwebrx-spectrum-container {
-        height: 56px;
-    }
-
-    body.mobile #openwebrx-passband {
-        top: calc(var(--strip) - 56px);
+        --strip: 100px;
     }
 
     body.mobile .openwebrx-tag-full {

@@ -54,23 +54,19 @@
     ${header}
     <div class="openwebrx-waterfall-container">
         <div id="openwebrx-frequency-container">
-            <div id="openwebrx-bookmarks-container"></div>
-            <div id="openwebrx-scale-container">
-                <canvas id="openwebrx-scale-canvas" width="0" height="0"></canvas>
-            </div>
-            <div class="openwebrx-bandplan-container">
-                <canvas id="openwebrx-bandplan-canvas" width="0" height="0"></canvas>
-            </div>
             <div class="openwebrx-spectrum-container">
                 <canvas id="openwebrx-spectrum-canvas" width="0" height="0"></canvas>
+                <div id="openwebrx-bookmarks-container"></div>
                 <div id="openwebrx-squelch">
                     <div class="openwebrx-squelch-line openwebrx-squelch-grip"></div>
                     <div class="openwebrx-squelch-controls">
-                        <button type="button" id="openwebrx-squelch-handle" class="openwebrx-squelch-grip" role="slider" aria-label="Squelch" aria-orientation="vertical" aria-valuemin="-150" aria-valuemax="0" title="Drag to set the level where sound starts"><span class="long">Squelch</span><span class="short">SQ</span> <b></b></button>
-                        <button type="button" class="openwebrx-squelch-auto" aria-pressed="false" title="Keep squelch just above the noise">Auto</button>
-                        <button type="button" class="openwebrx-scan-button" aria-pressed="false" title="Scan stations and stop on a signal" onclick="UI.toggleScanner();">Scan</button>
+                        <button type="button" id="openwebrx-squelch-handle" class="openwebrx-squelch-grip" role="slider" aria-label="Squelch" aria-orientation="vertical" aria-valuemin="-150" aria-valuemax="0" title="Click to keep squelch just above the noise, drag to set the level where sound starts"><span class="long">Squelch</span><span class="short">SQ</span> <b></b></button>
+                        <button type="button" class="openwebrx-scan-button desktop-only" aria-pressed="false" title="Scan stations and stop on a signal" onclick="UI.toggleScanner();">Scan</button>
                     </div>
                 </div>
+            </div>
+            <div id="openwebrx-scale-container">
+                <canvas id="openwebrx-scale-canvas" width="0" height="0"></canvas>
             </div>
         </div>
         <div id="webrx-canvas-background">
@@ -78,7 +74,11 @@
                 <!-- add canvas here by javascript -->
             </div>
         </div>
-        <div id="openwebrx-passband"></div>
+        <div id="openwebrx-passband">
+            <div class="openwebrx-passband-edge desktop-only" data-edge="beginning" title="Drag to set the bandwidth"></div>
+            <div class="openwebrx-passband-edge desktop-only" data-edge="ending" title="Drag to set the bandwidth"></div>
+            <output class="openwebrx-passband-size"></output>
+        </div>
 
         <!-- signal tag, see lib/SignalTag.js -->
         <div id="openwebrx-panel-receiver">
@@ -111,6 +111,7 @@
                         <button type="button" title="Tune up one step" aria-label="Tune up one step" onclick="tuneBySteps(1);"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
                         <button type="button" title="Move the receiver up" aria-label="Move the receiver up" onclick="jumpBySteps(1);"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l6 6-6 6M12 6l6 6-6 6" /></svg></button>
                         <button type="button" class="openwebrx-bookmark-button desktop-only" title="Bookmark this signal" aria-label="Bookmark this signal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-5-6 5z" /></svg></button>
+                        <button type="button" class="openwebrx-scan-button mobile-only" aria-pressed="false" title="Scan stations and stop on a signal" aria-label="Scan" onclick="UI.toggleScanner();"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h11M10 7l5 5-5 5M20 5v14" /></svg></button>
                         <button type="button" class="mobile-only" popovertarget="openwebrx-popover-volume" aria-expanded="false" title="Volume" aria-label="Volume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 0 1 0 6" /></svg></button>
                         <button type="button" class="openwebrx-record-button" aria-pressed="false" title="Record" aria-label="Record" onclick="UI.toggleRecording();"><i></i></button>
                         <button type="button" popovertarget="openwebrx-popover-more" aria-expanded="false" title="More controls" aria-label="More controls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4" /></svg></button>
@@ -184,7 +185,7 @@
                     <button type="button" title="Go back to the usual passband for this mode" onclick="UI.resetBandpass();">Reset</button>
                 </div>
                 <hr />
-                <label class="openwebrx-switch"><span>Band plan ribbon</span><input id="openwebrx-bandplan-checkbox" type="checkbox" role="switch" onchange="UI.toggleBandplan(this.checked);" /></label>
+                <label class="openwebrx-switch"><span>Bands on the scale</span><input id="openwebrx-bandplan-checkbox" type="checkbox" role="switch" onchange="UI.toggleBandplan(this.checked);" /></label>
                 <label class="openwebrx-switch desktop-only"><span>Frequency at pointer</span><input id="openwebrx-crossfreq-checkbox" type="checkbox" role="switch" onchange="UI.toggleCrossFreq(this.checked);" /></label>
                 <label class="openwebrx-switch desktop-only"><span>Hold wheel to tune</span><input id="openwebrx-wheel-checkbox" type="checkbox" role="switch" onchange="UI.toggleWheelSwap(this.checked);" /></label>
                 <div id="openwebrx-panel-plugins"></div>

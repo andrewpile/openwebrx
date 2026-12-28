@@ -19,7 +19,7 @@ UI.canRecord = true;
 UI.loadSettings = function() {
     this.toggleCrossFreq(LS.has('ui_crossfreq')? LS.loadBool('ui_crossfreq') : true);
     this.toggleWheelSwap(LS.has('ui_wheel')? LS.loadBool('ui_wheel') : false);
-    this.toggleBandplan(LS.has('ui_bandplan')? LS.loadBool('ui_bandplan') : false);
+    this.toggleBandplan(LS.has('ui_bandplan')? LS.loadBool('ui_bandplan') : true);
     this.setWfTheme(LS.has('ui_waterfall')? LS.loadStr('ui_waterfall') : 'palette');
     this.setNR(LS.has('nr_threshold')? LS.loadInt('nr_threshold') : 0);
     this.toggleNR(LS.has('nr_enabled')? LS.loadBool('nr_enabled') : false);

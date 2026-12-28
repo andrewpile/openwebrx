@@ -28,16 +28,6 @@ function DemodulatorPanel(el) {
             self.disableDigiMode();
         }
     });
-    // The button is on the spectrum, outside of this panel
-    $(document).on('click', '.openwebrx-squelch-auto', function() {
-        if (!self.squelchAvailable()) return;
-        if (self.autoSquelch) {
-            // Hear everything again
-            el.find('.openwebrx-squelch-slider').val(-150).change();
-        } else {
-            self.toggleAutoSquelch(true);
-        }
-    });
     // Bands get noisier and quieter all the time
     setInterval(() => self.followNoise(2), 1000);
     el.on('change', '.openwebrx-squelch-slider', function() {
@@ -398,8 +388,19 @@ DemodulatorPanel.prototype.updateSquelch = function() {
 // Keep the squelch just above the noise, also after tuning elsewhere
 DemodulatorPanel.prototype.toggleAutoSquelch = function(on) {
     this.autoSquelch = on;
-    $('.openwebrx-squelch-auto').attr('aria-pressed', on);
+    SquelchLine.auto = on;
     if (on) this.followNoise(0);
+    SquelchLine.update();
+};
+
+DemodulatorPanel.prototype.switchAutoSquelch = function() {
+    if (!this.squelchAvailable()) return;
+    if (this.autoSquelch) {
+        // Hear everything again
+        this.el.find('.openwebrx-squelch-slider').val(-150).change();
+    } else {
+        this.toggleAutoSquelch(true);
+    }
 };
 
 // Leaves differences of less than given dB alone
