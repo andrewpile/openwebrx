@@ -1,7 +1,7 @@
 import socket
 import threading
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from owrx.property import PropertyLayer
 from owrx.reporting.aprsigate import AprsIgate
@@ -57,6 +57,15 @@ class AprsIgateTest(TestCase):
         self.config["aprs_igate_beacon"] = True
         self.assertFalse(self.igate.isEnabled())
         self.assertIsNone(self.igate.beaconThread)
+
+    def testStoppedWhileConnecting(self):
+        connection = MagicMock()
+        connection.recv.side_effect = lambda _: self.igate.stop() or b"# logresp K1ABC verified, server T2TEST"
+        with patch("owrx.reporting.aprsigate.socket.create_connection", return_value=connection):
+            self.igate.send("first")
+        self.assertIsNone(self.igate.socket)
+        connection.close.assert_called()
+        connection.sendall.assert_called_once()
 
     def testReconnectsWhenServerIsGone(self):
         with socket.create_server(("127.0.0.1", 0)) as server:

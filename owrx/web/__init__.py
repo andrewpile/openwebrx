@@ -23,6 +23,8 @@ class WebAgent(object):
     MAX_BYTES = 128 * 1024 * 1024
     # Seconds until trying again after too many errors
     RETRY_PERIOD = 60*60*23
+    # A list without entries usually means that the site has changed
+    MAY_BE_EMPTY = False
 
     # Compute distance, in kilometers, between two latlons.
     @staticmethod
@@ -135,8 +137,7 @@ class WebAgent(object):
             self.lastAttempt = time.monotonic()
             # Load database from the web
             data = self._loadFromWeb()
-            # A list without entries means that the site has changed
-            if not data:
+            if data is None or not (data or self.MAY_BE_EMPTY):
                 # Count continuous errors
                 self.errorCount += 1
             else:

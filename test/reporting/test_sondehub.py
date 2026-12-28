@@ -38,6 +38,10 @@ class SondehubReporterTest(TestCase):
                     time.monotonic.return_value = now
                     self.reporter.spot(SPOT)
                     self.assertEqual(sum("mobile" in c.args[0] for c in put.call_args_list), expected)
+            self.config["sondehub_callsign"] = "K1XYZ"
+            self.reporter.spot(SPOT)
+            self.assertEqual(put.call_args.args[0]["uploader_callsign"], "K1XYZ")
+            self.assertIn("mobile", put.call_args.args[0])
 
 
 class SondehubWorkerTest(TestCase):
