@@ -193,7 +193,7 @@ $.fn.tuneableFrequencyDisplay = function() {
 //
 // Swiping the dial or the frequency sideways turns the dial, one tuning step
 // per mark, and a flick keeps it turning. Swiping a digit up or down changes
-// that digit only.
+// that digit only, unless the signal tag is out of the way, see lib/SignalTag.js.
 //
 
 function TuningDial() {}
@@ -249,7 +249,12 @@ TuningDial.move = function(el, e) {
         var dx = Math.abs(e.clientX - drag.x);
         var dy = Math.abs(e.clientY - drag.y);
         if (Math.max(dx, dy) < this.minDelta) return;
-        drag.axis = dy > dx && drag.$digit.length? 'digit' : 'dial';
+        // Up or down moves the signal tag, unless it is on a digit
+        if (dy > dx && (!drag.$digit.length || SignalTag.isCut())) {
+            this.drag = null;
+            return;
+        }
+        drag.axis = dy > dx? 'digit' : 'dial';
         drag.lastX = e.clientX;
         drag.lastY = e.clientY;
         drag.time = e.timeStamp;
@@ -290,6 +295,14 @@ TuningDial.end = function(e) {
     // A finger that rests before it lifts does not flick
     var flick = e.type === 'pointerup' && e.timeStamp - drag.time < 60 && Math.abs(drag.speed) > 0.3;
     if (flick) this.spin(drag.speed); else this.settle();
+};
+
+// Another finger wants something else
+TuningDial.cancel = function() {
+    if (!this.drag) return;
+    this.drag.$digit.removeClass('turning');
+    this.drag = null;
+    this.settle();
 };
 
 // Turn by given pixels. Returns false at the end of the band.

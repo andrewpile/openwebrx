@@ -70,7 +70,13 @@ AudioEngine.prototype.buildAudioContext = function() {
 }
 
 AudioEngine.prototype.resume = function(){
+    // Do not play what came in while waiting
+    if (this.audioBuffers) this.audioBuffers = [];
     this.audioContext.resume();
+}
+
+AudioEngine.prototype.suspend = function(){
+    this.audioContext.suspend();
 }
 
 AudioEngine.prototype._start = function() {
@@ -116,7 +122,8 @@ AudioEngine.prototype._start = function() {
                 var json = JSON.parse(m.data);
                 if (typeof(json.buffersize) !== 'undefined') {
                     me.audioReporter({
-                        buffersize: json.buffersize
+                        buffersize: json.buffersize,
+                        quiet: me.isQuiet()
                     });
                 }
                 if (typeof(json.samplesProcessed) !== 'undefined') {
@@ -205,14 +212,32 @@ AudioEngine.prototype.isStarted = function() {
     return this.started;
 };
 
+// Phones may say that the sound is running when it no longer is
+AudioEngine.prototype.checkRunning = function() {
+    var context = this.audioContext, time = context.currentTime;
+    var stuck = context.state === 'running' && !document.hidden && time === this.lastTime;
+    this.lastTime = time;
+    if (stuck) context.suspend().then(() => this.resume());
+};
+
 AudioEngine.prototype.reportStats = function() {
+    this.checkRunning();
+    // Still loading
+    if (!this.audioNode) return;
     if (this.audioNode.port) {
         this.audioNode.port.postMessage(JSON.stringify({cmd:'getStats'}));
     } else {
         this.audioReporter({
-            buffersize: this.getBuffersize()
+            buffersize: this.getBuffersize(),
+            quiet: this.isQuiet()
         });
     }
+};
+
+// Nothing comes in while the squelch is closed. Otherwise there is something
+// about every 60 ms.
+AudioEngine.prototype.isQuiet = function() {
+    return !this.lastAudio || performance.now() - this.lastAudio > 200;
 };
 
 AudioEngine.prototype.initStats = function() {
@@ -296,6 +321,7 @@ AudioEngine.prototype.processAudio = function(data, resampler, recorder, stereo 
 
     // allocate space
     this.audioBytes.add(data.byteLength);
+    this.lastAudio = performance.now();
     var buffer;
 
     if (this.compression === "adpcm") {

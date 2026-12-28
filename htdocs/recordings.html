@@ -4,14 +4,19 @@
         <title>Recordings | OpenWebRX+</title>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <meta name="theme-color" content="#04140B" />
+        <meta name="theme-color" content="#04060F" />
         <link rel="shortcut icon" type="image/x-icon" href="static/favicon.ico" />
         <link rel="stylesheet" type="text/css" href="static/css/leaflet.css" />
         <link rel="stylesheet" type="text/css" href="static/css/recordings.css" />
         <script src="static/lib/jquery-3.7.1.min.js"></script>
         <script src="static/lib/Utils.js"></script>
+        <script src="static/lib/SoundTurn.js"></script>
         <script src="static/lib/Recordings.js"></script>
+        <script src="static/lib/Lookup.js"></script>
+        <script src="static/lib/MapView.js"></script>
         <script src="static/lib/StationMap.js"></script>
+        <script src="static/lib/LiveMap.js"></script>
+        <script src="static/lib/Pictures.js"></script>
         <script src="static/lib/Palette.js"></script>
     </head>
     <body>
@@ -23,7 +28,9 @@
             <h1>Recordings</h1>
             <nav aria-label="View">
                 <a id="view-list" href="#">Recordings</a>
+                <a id="view-air" href="#air">Air</a>
                 <a id="view-map" href="#map">Map</a>
+                <a id="view-pictures" href="#pictures">Pictures</a>
             </nav>
             <span id="summary"></span>
         </header>
@@ -35,22 +42,55 @@
                 <ul></ul>
             </section>
             <div id="bands" role="radiogroup" aria-label="Band" hidden></div>
+            <p id="message" role="status">Loading&hellip;</p>
             <div id="recordings"></div>
             <button type="button" id="more" hidden>Show older</button>
-            <p id="message" role="status">Loading&hellip;</p>
         </main>
 
-        <div id="stations" role="region" aria-label="Stations heard">
-            <div id="map" role="application" aria-label="Map of the stations"></div>
+        <div id="stations" role="region" aria-label="Map">
+            <div id="map" role="application" aria-label="Map of what was heard"></div>
             <div class="list">
                 <div class="bar">
-                    <span id="stations-count"></span>
-                    <button type="button" id="doubtful" hidden></button>
+                    <nav id="map-views" aria-label="What is on the map">
+                        <a id="map-view-voices" href="#map">Voices</a>
+                        <a id="map-view-digital" href="#map=digital">Digital</a>
+                        <a id="map-view-places" href="#map=places">Places</a>
+                    </nav>
+                    <div class="find">
+                        <input type="search" id="map-search" placeholder="Search" aria-label="Search the map" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+                        <button type="button" id="map-filter" aria-controls="filter-panel" aria-expanded="false">Filter</button>
+                    </div>
                 </div>
-                <ul></ul>
-                <p id="stations-message" role="status">Loading&hellip;</p>
+                <div id="filter-panel"></div>
+                <div class="status" role="status"></div>
+                <ul class="rows"></ul>
+                <button type="button" class="more" hidden>Show more</button>
+                <p id="stations-message">Loading&hellip;</p>
             </div>
         </div>
+
+        <div id="pictures" role="region" aria-label="Received pictures">
+            <div class="days"></div>
+            <p id="pictures-message" role="status">Loading&hellip;</p>
+            <button type="button" id="noise" hidden></button>
+        </div>
+
+        <dialog id="picture" aria-label="Picture">
+            <img alt="" />
+            <div class="controls">
+                <button type="button" class="previous" title="Newer">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg>
+                </button>
+                <div class="what"><b></b><span></span></div>
+                <a class="save">Save</a>
+                <button type="button" class="next" title="Older">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5" /></svg>
+                </button>
+                <button type="button" class="close" title="Close">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                </button>
+            </div>
+        </dialog>
 
         <section id="player" aria-label="Player" hidden>
             <div class="wave">
