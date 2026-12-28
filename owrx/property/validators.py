@@ -45,6 +45,16 @@ class IntegerValidator(TypeValidator):
         super().__init__(int)
 
 
+class RangeValidator(IntegerValidator):
+    def __init__(self, lowest: int, highest: int):
+        self.lowest = lowest
+        self.highest = highest
+        super().__init__()
+
+    def isValid(self, value):
+        return super().isValid(value) and self.lowest <= value <= self.highest
+
+
 class FloatValidator(TypeValidator):
     def __init__(self):
         super().__init__(float)

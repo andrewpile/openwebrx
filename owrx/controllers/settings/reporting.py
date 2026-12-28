@@ -218,7 +218,7 @@ class ReportingController(SettingsFormController):
                 ),
                 CheckboxInput(
                     "rig_tx_enabled",
-                    "Enable sending PTT to the transceiver (needs magic key)",
+                    "Enable sending PTT to the transceiver (needs a magic key of your own)",
                 ),
                 DropdownInput(
                     "rig_model",

@@ -154,11 +154,11 @@ class BookmarksController(AuthorizationMixin, BreadcrumbMixin, WebpageController
         bookmark_id = int(self.request.matches.group(1))
         bookmark = self._findBookmark(bookmark_id)
         if bookmark is None:
-            self.send_response("{}", content_type="application/json", code=404)
+            self.send_json({}, code=404)
             return
         try:
             newd = {}
-            data = json.loads(self.get_body().decode("utf-8"))
+            data = self.read_json()
             for key in ["name", "frequency", "modulation", "underlying", "description", "scannable"]:
                 if key in data:
                     newd[key] = data[key]
@@ -174,10 +174,10 @@ class BookmarksController(AuthorizationMixin, BreadcrumbMixin, WebpageController
             Bookmarks.getSharedInstance().store()
             # TODO this should not be called explicitly... bookmarks don't have any event capability right now, though
             Bookmarks.getSharedInstance().notifySubscriptions(bookmark)
-            self.send_response("{}", content_type="application/json", code=200)
-        except (json.JSONDecodeError, ValueError) as e:
+            self.send_json({})
+        except ValueError as e:
             logger.warning("Failed updating bookmark: " + str(e))
-            self.send_response("{}", content_type="application/json", code=400)
+            self.send_json({}, code=400)
 
     def new(self):
         bookmarks = Bookmarks.getSharedInstance()
@@ -196,24 +196,24 @@ class BookmarksController(AuthorizationMixin, BreadcrumbMixin, WebpageController
             return {"bookmark_id": id(bookmark)}
 
         try:
-            data = json.loads(self.get_body().decode("utf-8"))
+            data = self.read_json()
             result = [create(b) for b in data]
             bookmarks.store()
-            self.send_response(json.dumps(result), content_type="application/json", code=200)
-        except (json.JSONDecodeError, ValueError) as e:
+            self.send_json(result)
+        except ValueError as e:
             logger.warning("Failed creating bookmark: " + str(e))
-            self.send_response("{}", content_type="application/json", code=400)
+            self.send_json({}, code=400)
 
     def delete(self):
         bookmark_id = int(self.request.matches.group(1))
         bookmark = self._findBookmark(bookmark_id)
         if bookmark is None:
-            self.send_response("{}", content_type="application/json", code=404)
+            self.send_json({}, code=404)
             return
         bookmarks = Bookmarks.getSharedInstance()
         bookmarks.removeBookmark(bookmark)
         bookmarks.store()
-        self.send_response("{}", content_type="application/json", code=200)
+        self.send_json({})
 
     def indexAction(self):
         self.serve_template("settings/bookmarks.html", **self.template_variables())

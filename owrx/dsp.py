@@ -1,6 +1,6 @@
 from owrx.source import SdrSourceEventClient, SdrSourceState, SdrClientClass
 from owrx.property import PropertyStack, PropertyLayer, PropertyValidator, PropertyDeleted, PropertyDeletion
-from owrx.property.validators import OrValidator, RegexValidator, BoolValidator
+from owrx.property.validators import OrValidator, RangeValidator, RegexValidator, BoolValidator
 from owrx.modes import Modes, DigitalMode
 from owrx.rigcontrol import RigControl
 from csdr.chain import Chain
@@ -453,8 +453,8 @@ class DspManager(SdrSourceEventClient, ClientDemodulatorSecondaryDspEventClient)
         # ensure strict validation since these can be set from the client
         # and are used to build executable commands
         validators = {
-            "output_rate": "int",
-            "hd_output_rate": "int",
+            "output_rate": RangeValidator(4000, 192000),
+            "hd_output_rate": RangeValidator(4000, 192000),
             "squelch_level": "num",
             "secondary_mod": ModulationValidator(),
             "low_cut": "num",

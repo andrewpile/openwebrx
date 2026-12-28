@@ -20,6 +20,7 @@ class BannedClientException(Exception):
 
 
 class ClientRegistry(object):
+    maxChatLength = 1000
     sharedInstance = None
     creationLock = threading.Lock()
 
@@ -116,11 +117,12 @@ class ClientRegistry(object):
         pm = Config.get()
         if not pm["allow_chat"]:
             return
+        text = text[:self.maxChatLength]
         # Make sure there are no race conditions
         with self.chatLock:
             if name is not None:
                 # Names can only include alphanumerics
-                name = re.sub(r"\W+", "", name)
+                name = re.sub(r"\W+", "", name)[:32]
                 # Cannot have duplicate names
                 if client not in self.chat or name != self.chat[client]["name"]:
                     for c in self.chat:
