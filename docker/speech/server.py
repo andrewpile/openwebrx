@@ -34,6 +34,8 @@ PAUSE = 1.2
 LINE = 5
 MAX_BYTES = 64 * 1024 * 1024
 MAX_SECONDS = 60 * 60
+# Sound with more samples per second may only be shorter
+MAX_RATE = 48000
 # Requests to take at a time, the others are asked to come back later
 MAX_REQUESTS = 4
 
@@ -56,12 +58,15 @@ class TooLong(ValueError):
 def read(data: bytes) -> numpy.ndarray:
     with soundfile.SoundFile(BytesIO(data)) as file:
         rate = file.samplerate
-        limit = MAX_SECONDS * rate
         # A small file can hold a lot of sound, do not unpack more than allowed
-        sound = file.read(limit + 1, dtype="float32", always_2d=True)
-    if len(sound) > limit:
-        raise TooLong("sound is longer than {0} seconds".format(MAX_SECONDS))
-    sound = sound.mean(axis=1)
+        limit = MAX_SECONDS * min(rate, MAX_RATE)
+        blocks, length = [], 0
+        while len(block := file.read(65536, dtype="float32", always_2d=True)) > 0:
+            length += len(block)
+            if length > limit:
+                raise TooLong("sound is longer than {0} seconds".format(MAX_SECONDS))
+            blocks.append(block.mean(axis=1))
+    sound = numpy.concatenate(blocks) if blocks else numpy.zeros(0, "float32")
     if rate != RATE:
         times = numpy.arange(int(len(sound) * RATE / rate)) * rate / RATE
         sound = numpy.interp(times, numpy.arange(len(sound)), sound).astype("float32")
@@ -115,12 +120,20 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not places.acquire(blocking=False):
+            # Clients only read the answer once they have sent everything
+            self.discard()
             self.reply(503, {"error": "busy, try again later"})
             return
         try:
             self.transcribe()
         finally:
             places.release()
+
+    def discard(self):
+        length = self.headers.get("Content-Length", "")
+        left = min(int(length), MAX_BYTES) if length.isdecimal() else 0
+        while left > 0 and (data := self.rfile.read(min(left, 65536))):
+            left -= len(data)
 
     def transcribe(self):
         try:
