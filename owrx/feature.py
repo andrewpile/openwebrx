@@ -107,6 +107,7 @@ class FeatureDetector:
         "mp3": ["lame"],
         "lora": ["lorarx"],
         "meshtastic": ["lorarx", "py_meshtastic"],
+        "letsencrypt": ["py_acme"],
         "speech": ["whisper"],
     }
 
@@ -930,3 +931,15 @@ class FeatureDetector:
         Whisper server URL in the Settings.
         """
         return bool(Config.get()["speech_url"])
+
+    def has_py_acme(self):
+        """
+        OpenWebRX uses [ACME](https://certbot.eff.org/) Python library
+        to obtain Let's Encrypt SSL certificates. The `python3-acme` package
+        is available in most Linux distributions.
+        """
+        try:
+            from acme import client  # noqa: F401
+            return True
+        except ImportError:
+            return False

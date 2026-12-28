@@ -297,6 +297,7 @@ class GeneralSettingsController(SettingsFormController):
                     "map_type",
                     "Map type",
                     options=[
+                        Option("builtin", "Built in, works offline"),
                         Option("google", "Google Maps"),
                         Option("leaflet", "OpenStreetMap, etc."),
                     ],

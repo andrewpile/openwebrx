@@ -61,6 +61,8 @@ class VoiceRecorder:
     AFTER = 1.0
     # Seconds of someone talking that make a recording worth keeping
     WORTHY = 5
+    # Same for aircraft, an answer often takes no longer
+    WORTHY_AM = 1
     # Seconds of audio in a recording, longer conversations get several
     LONGEST = 20 * 60
     # How much the loudness has to vary, compared to its average
@@ -206,7 +208,8 @@ class VoiceRecorder:
     def _save(self) -> None:
         seconds = self.kept / BYTES_PER_SEC
         # Strength is measured ten times per second
-        if self.levels[1] < self.WORTHY * 10:
+        worthy = self.WORTHY_AM if self.signal.modulation == "am" else self.WORTHY
+        if self.levels[1] < worthy * 10:
             logger.debug("Dropping recording on %d, too short", self.signal.frequency)
             return
         samples = array("h")

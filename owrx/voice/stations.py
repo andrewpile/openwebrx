@@ -1,6 +1,6 @@
 """
-Remembers which stations were heard, and when. Recordings get deleted to make
-room for new ones, this stays.
+Remembers which stations were heard, or seen in a picture, and when. Recordings
+and pictures get deleted to make room for new ones, this stays.
 """
 
 from owrx.config.core import CoreConfig
@@ -35,7 +35,7 @@ class Stations(Shared):
                 " PRIMARY KEY (callsign, recording)) WITHOUT ROWID"
             )
 
-    # Note down the call signs in a recording, instead of the ones it had
+    # Note down the call signs in a recording or picture, instead of the ones it had
     def add(self, recording: dict) -> None:
         with self.lock, self.db:
             self.db.execute("DELETE FROM heard WHERE recording = ?", (recording["name"],))
@@ -50,13 +50,16 @@ class Stations(Shared):
     def list(self) -> list:
         with self.lock:
             rows = self.db.execute(
-                "SELECT callsign, recording, started, frequency, modulation, sure FROM heard ORDER BY started DESC"
+                "SELECT callsign, recording, started, frequency, modulation, times, sure FROM heard ORDER BY started DESC"
             ).fetchall()
         stations = {}
-        for callsign, recording, started, frequency, modulation, sure in rows:
-            station = stations.setdefault(callsign, {"callsign": callsign, "sure": False, "heard": []})
-            # Mistakes rarely repeat on another day or frequency
-            station["sure"] = station["sure"] or bool(sure) or len(station["heard"]) > 0
+        for callsign, recording, started, frequency, modulation, times, sure in rows:
+            station = stations.setdefault(callsign, {"callsign": callsign, "confidence": "low", "heard": []})
+            # Mistakes rarely repeat
+            if times > 1 or station["heard"]:
+                station["confidence"] = "high"
+            elif sure:
+                station["confidence"] = "medium"
             station["heard"].append(
                 {"name": recording, "started": started, "frequency": frequency, "modulation": modulation}
             )

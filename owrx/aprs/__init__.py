@@ -87,17 +87,15 @@ class Ax25Parser(PickleModule):
 
 
 class WeatherMapping:
-    def __init__(self, char, key, length, scale=None, after=None):
+    def __init__(self, char, key, length, scale=None, mustFollow=None):
         self.char = char
         self.key = key
         self.length = length
         self.scale = scale
-        self.after = after
+        self.mustFollow = mustFollow
 
     def matches(self, input, previous):
-        return (
-            self.char == input[0] and len(input) > self.length and (self.after is None or self.after == previous)
-        )
+        return self.char == input[0] and len(input) > self.length and self.mustFollow in (None, previous)
 
     def updateWeather(self, weather, input):
         def deepApply(obj, key, v):
@@ -123,8 +121,7 @@ class WeatherMapping:
 class WeatherParser:
     mappings = [
         WeatherMapping("c", "wind.direction", 3),
-        # "s" is the wind speed next to the wind direction, and snowfall anywhere else
-        WeatherMapping("s", "wind.speed", 3, lambda x: x * milesToKilometers, after="c"),
+        WeatherMapping("s", "wind.speed", 3, lambda x: x * milesToKilometers, mustFollow="c"),
         WeatherMapping("g", "wind.gust", 3, lambda x: x * milesToKilometers),
         WeatherMapping("t", "temperature", 3, fahrenheitToCelsius),
         WeatherMapping("r", "rain.hour", 3, lambda x: x / 100 * inchesToMilimeters),
