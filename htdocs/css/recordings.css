@@ -35,6 +35,11 @@
     box-sizing: border-box;
 }
 
+/* The list takes care of that, see Recordings.render() */
+html {
+    overflow-anchor: none;
+}
+
 [hidden] {
     display: none !important;
 }

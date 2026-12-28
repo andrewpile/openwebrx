@@ -10,6 +10,11 @@ var UI = { wfTheme: '' };
 function Recordings() {}
 
 Recordings.refreshInterval = 10000;
+// How often to ask who is talking, which decides if there is anything new
+Recordings.watchInterval = 2000;
+// Phones may never answer a request from before they went to sleep, and a few
+// of those would keep all others waiting
+Recordings.patience = 8000;
 Recordings.speeds = [1, 1.25, 1.5, 2];
 
 Recordings.list = [];
@@ -108,13 +113,37 @@ Recordings.init = function() {
     window.addEventListener('hashchange', () => this.markView());
     this.markView();
 
-    this.refresh();
-    setInterval(() => { if (!document.hidden) this.refresh(); }, this.refreshInterval);
+    this.watch();
     this.checkVersion();
-    document.addEventListener('visibilitychange', () => {
+    var wake = () => {
         if (document.hidden) return;
-        this.refresh();
+        this.watch(true);
         this.checkVersion();
+    };
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('online', wake);
+    window.addEventListener('pageshow', (e) => { if (e.persisted) wake(); });
+};
+
+// Follow who is talking, and get the list when that changes. Also get it now
+// and then for what else is new, such as transcripts.
+Recordings.watch = function(now) {
+    clearTimeout(this.watchTimer);
+    var turn = this.turn = {};
+    var due = now || !this.refreshed || Date.now() - this.refreshed >= this.refreshInterval;
+    var work = document.hidden? Promise.resolve() : due? this.refresh() :
+        this.fetch('talking.json').then((talks) => {
+            var key = (r) => r.started + '-' + r.frequency;
+            var keys = talks.map(key).sort().join();
+            var changed = keys !== this.talkKeys;
+            this.talkKeys = keys;
+            if (changed) return this.refresh();
+            this.active.forEach((r) => { r.talking = talks.some((t) => t.talking && key(t) === key(r)); });
+            this.renderActive();
+        }).catch(() => this.refresh());
+    work.then(() => {
+        // Another one may have started since
+        if (this.turn === turn) this.watchTimer = setTimeout(() => this.watch(), this.watchInterval);
     });
 };
 
@@ -198,8 +227,10 @@ Recordings.refresh = function() {
         this.active = data.active;
         this.tunable = data.tunable;
         this.total = data.total;
+        this.refreshed = Date.now();
         this.render();
     }).catch(() => {
+        if (url !== this.url()) return;
         $('#message').text('Can not reach the receiver. Trying again\u2026').prop('hidden', false);
     });
 };
@@ -215,7 +246,7 @@ Recordings.loadOlder = function() {
 };
 
 Recordings.fetch = function(url) {
-    return fetch(url).then(function(response) {
+    return fetch(url, { signal: AbortSignal.timeout(this.patience) }).then(function(response) {
         if (!response.ok) throw new Error(response.status);
         return response.json();
     });
@@ -264,6 +295,13 @@ Recordings.printName = function(r) {
 };
 
 Recordings.render = function() {
+    // Stay with what is being read when something new comes in above it
+    var $rows = $('.recording'), $stay = $();
+    if ($rows.length && $rows[0].getBoundingClientRect().top < 0) {
+        $stay = $rows.filter(function() { return this.getBoundingClientRect().top >= 0; }).first();
+    }
+    var name = $stay.data('name'), top = $stay.length? $stay[0].getBoundingClientRect().top : 0;
+
     // Bands, as long as there is a choice
     var bands = [...new Set(this.list.map((r) => this.group(r)))].filter((b) => b);
     if (this.band && !bands.includes(this.band)) this.band = '';
@@ -273,13 +311,7 @@ Recordings.render = function() {
     ));
     $('#bands').prop('hidden', bands.length < 2);
 
-    this.update('#on-air ul', this.active.map((r) => $('<li></li>').toggleClass('talking', r.talking).append(
-        $('<i aria-hidden="true"></i>'),
-        this.renderFreq(r),
-        $('<span class="since"></span>').text((r.channel? r.channel + (r.talking? ', talking' : ', quiet') : r.talking? 'Talking,' : 'Quiet,') + ' since ' + this.printTime(r.started)),
-        this.renderTune(r)
-    )));
-    $('#on-air').prop('hidden', !this.active.length);
+    this.renderActive();
 
     var shown = this.shown();
     var days = [], day = null;
@@ -289,6 +321,11 @@ Recordings.render = function() {
         day.$rows.append(this.renderRecording(r));
     });
     this.update('#recordings', days.map((d) => $('<section></section>').append($('<h2></h2>').text(d.name), d.$rows)));
+    if (name) {
+        $stay = $('.recording[data-name="' + name + '"]');
+        var moved = $stay.length? $stay[0].getBoundingClientRect().top - top : 0;
+        if (moved) window.scrollBy(0, moved);
+    }
     this.markCurrent();
     this.markLine();
 
@@ -301,6 +338,17 @@ Recordings.render = function() {
         'A conversation shows up here once it is over.' : this.section === 'air'?
         'Nothing recorded yet. Air traffic gets recorded while the receiver is on one of the Air bands.' :
         'Nothing recorded yet. Conversations on the band that the receiver is on show up here once they are over.');
+};
+
+// Conversations that are going on
+Recordings.renderActive = function() {
+    this.update('#on-air ul', this.active.map((r) => $('<li></li>').toggleClass('talking', r.talking).append(
+        $('<i aria-hidden="true"></i>'),
+        this.renderFreq(r),
+        $('<span class="since"></span>').text((r.channel? r.channel + (r.talking? ', talking' : ', quiet') : r.talking? 'Talking,' : 'Quiet,') + ' since ' + this.printTime(r.started)),
+        this.renderTune(r)
+    )));
+    $('#on-air').prop('hidden', !this.active.length);
 };
 
 // Replace content, unless it is the same. Leaves the focus and the scroll
