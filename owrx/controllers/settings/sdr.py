@@ -503,3 +503,7 @@ class NewProfileController(SdrProfileController):
         # new profile doesn't have a remove button
         return ""
 
+    def render_move_buttons(self):
+        # new profile has no place in the list yet
+        return ""
+
