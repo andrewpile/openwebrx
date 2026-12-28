@@ -5,6 +5,7 @@ The work is done by a speech to text server, see docker/speech. It takes any
 server that answers like the ones of OpenAI and whisper.cpp do.
 """
 
+from owrx.bands import Bandplan
 from owrx.config import Config
 from owrx.voice import licenses
 from owrx.voice.callsigns import findCallsigns
@@ -93,9 +94,13 @@ class Transcriber(threading.Thread):
         if self.licenses.getAge() is not None:
             # Call signs may go on after a pause
             text = " ".join(s["text"] for s in transcript)
-            callsigns = findCallsigns(text, self.licenses)
+            callsigns = findCallsigns(text, self.licenses) if self._isAmateur(recording["frequency"]) else []
             Stations.getSharedInstance().add(dict(recording, callsigns=callsigns))
             self.library.update(name, {"callsigns": callsigns})
+
+    # Elsewhere, what sounds like a call sign is a flight or a police car
+    def _isAmateur(self, frequency: int) -> bool:
+        return any("hamradio" in b.getTags() for b in Bandplan.getSharedInstance().findBands(frequency))
 
     def _transcribe(self, name: str, url: str) -> list:
         try:

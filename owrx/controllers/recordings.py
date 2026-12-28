@@ -1,14 +1,30 @@
 from owrx.bands import Bandplan
+from owrx.bookmarks import Bookmarks
 from owrx.config import Config
 from owrx.controllers import RequestError
 from owrx.controllers.template import WebpageController
+from owrx.pictures import PictureLibrary
 from owrx.sdr import SdrService
+from owrx.storage import Storage
 from owrx.voice import Listener, VoiceService
 from owrx.voice.library import VoiceLibrary
 from owrx.voice.stations import Stations
 
 import os
 import re
+
+
+# Civil and military air traffic
+AIRBAND = ((118000000, 137000000), (225000000, 260000000))
+
+
+def getBandName(frequency: int) -> str:
+    band = Bandplan.getSharedInstance().findBand(frequency)
+    return band.getName() if band else ""
+
+
+def isAir(recording: dict) -> bool:
+    return any(low <= recording["frequency"] <= high for low, high in AIRBAND)
 
 
 class RecordingsController(WebpageController):
@@ -20,10 +36,11 @@ class RecordingsController(WebpageController):
         self.serve_template("recordings.html", **self.template_variables())
 
     # Newest recordings, or the ones from before the given time, and only those
-    # with the given words or call sign
+    # with the given words or call sign. Air traffic has a list of its own.
     def listAction(self):
+        air = self.request.query.get("section") == ["air"]
         library = VoiceLibrary.getSharedInstance()
-        recordings = library.list()
+        recordings = [self._addChannel(r) for r in library.list() if isAir(r) == air]
         if "q" in self.request.query:
             words = self.request.query["q"][0].lower().split()
             recordings = [r for r in recordings if self._contains(r, words)]
@@ -35,7 +52,7 @@ class RecordingsController(WebpageController):
                 raise RequestError("invalid time")
             recordings = [r for r in recordings if r["started"] < before]
         content = {
-            "active": [self._addBand(r) for r in VoiceService.getActive()],
+            "active": [self._addBand(self._addChannel(r)) for r in VoiceService.getActive() if isAir(r) == air],
             "recordings": [self._addBand(self._shorten(r)) for r in recordings[:self.PAGE]],
             "more": len(recordings) > self.PAGE,
             "total": total,
@@ -48,6 +65,7 @@ class RecordingsController(WebpageController):
         text = " ".join(
             [s["text"] for s in recording.get("transcript", [])]
             + [c["callsign"] for c in recording.get("callsigns", [])]
+            + [recording.get("channel", "")]
         ).lower()
         return all(w in text for w in words)
 
@@ -59,9 +77,15 @@ class RecordingsController(WebpageController):
             short["snippet"] = text[:self.SNIPPET]
         return short
 
+    # Who the frequency belongs to, going by the bookmarks
+    def _addChannel(self, recording: dict) -> dict:
+        if isAir(recording):
+            for b in Bookmarks.getSharedInstance().getBookmarks((recording["frequency"], recording["frequency"])):
+                return dict(recording, channel=b.getName(), users=b.getDescription())
+        return recording
+
     def _addBand(self, recording: dict) -> dict:
-        band = Bandplan.getSharedInstance().findBand(recording["frequency"])
-        return dict(recording, band=band.getName() if band else "")
+        return dict(recording, band=getBandName(recording["frequency"]))
 
     # Frequencies that can be listened to without switching the band
     def _getTunable(self) -> list:
@@ -74,13 +98,29 @@ class RecordingsController(WebpageController):
         return ranges
 
 
+# Conversations going on right now, for the scanner
+class TalkingController(WebpageController):
+    def indexAction(self):
+        self.send_json(VoiceService.getActive(), headers={"Cache-Control": "no-store"})
+
+
+class PicturesController(WebpageController):
+    def indexAction(self):
+        content = {"pictures": PictureLibrary.getSharedInstance().list()}
+        self.send_json(content, headers={"Cache-Control": "no-store"})
+
+
 class StationsController(WebpageController):
     def indexAction(self):
         library = VoiceLibrary.getSharedInstance()
         stations = Stations.getSharedInstance().list()
         for station in stations:
             for h in station["heard"]:
-                h["recorded"] = library.get(h["name"]) is not None
+                h["band"] = getBandName(h["frequency"])
+                if h["modulation"] == "sstv":
+                    h["recorded"] = os.path.exists(Storage.getFilePath(h["name"]))
+                else:
+                    h["recorded"] = library.get(h["name"]) is not None
         config = Config.get()
         content = {
             "stations": stations,

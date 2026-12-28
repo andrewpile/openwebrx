@@ -222,6 +222,7 @@ class CompiledAssetsController(TextAssetsController):
             "lib/Utils.js",
             "lib/Clock.js",
             "lib/Chat.js",
+            "lib/SoundTurn.js",
             "lib/UI.js",
             "lib/Palette.js",
             "lib/Output.js",

@@ -4,6 +4,7 @@ from owrx.details import ReceiverDetails
 from owrx.config import Config
 from owrx.markup import Markup, escape
 from string import Template
+from urllib.parse import quote
 import importlib.resources
 
 
@@ -45,6 +46,14 @@ class IndexController(WebpageController):
 
 class MapController(WebpageController):
     def indexAction(self):
+        if self.map_type() == "builtin":
+            # This one is a part of the recordings page. Pass on what to show.
+            params = [
+                "{0}={1}".format(k, quote(self.request.query[k][0], safe=""))
+                for k in ("callsign", "locator") if k in self.request.query
+            ]
+            self.send_redirect(",".join(["recordings#map=digital"] + params))
+            return
         # TODO check if we have a google maps api key first?
         self.serve_template("map-{}.html".format(self.map_type()), **self.template_variables())
 

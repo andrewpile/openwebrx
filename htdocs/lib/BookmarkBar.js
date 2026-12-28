@@ -41,28 +41,36 @@ function BookmarkBar() {
     });
 }
 
-// Place labels at their frequencies. Those that do not fit become ticks,
-// with user's own bookmarks being the last ones to go.
+// Place names above their frequencies, in two rows if there is the height for
+// it. Those that do not fit become ticks, with user's own bookmarks being the
+// last ones to go.
 BookmarkBar.prototype.position = function(){
     var range = get_visible_freq_range();
     if (!range) return;
 
     var width = range.width;
     var menu  = $('#openwebrx-menu-button').outerWidth();
+    var rows  = this.$container.height() < 90? [0] : [0, 1];
     var taken = [];
 
     this.byPriority.forEach(function($b) {
         var x = scale_px_from_freq($b.data('frequency'), range);
         var w = $b.data('width');
-        var visible = x > menu + 4 && x < width;
-        // Labels stay on the screen, only their stems go to the very edge
-        var left = Math.min(Math.max(x - w / 2, menu + 4), width - w - 4);
-        var fits = visible && !taken.some(function(t) {
-            return left < t[1] + 4 && left + w + 4 > t[0];
-        });
-        if (fits) taken.push([left, left + w]);
+        var visible = x > 0 && x < width;
+        // Names stay on the screen, only their stems go to the very edge
+        var left = Math.min(Math.max(x - w / 2, menu), width - w - 2);
+        // Stems go down from their names, through the rows below
+        var row = visible && x >= left? rows.find(function(row) {
+            return !taken.some(function(t) {
+                if (t.row === row) return left < t.right + 8 && left + w + 8 > t.left;
+                return t.row < row? t.x > left - 3 && t.x < left + w + 3 : x > t.left - 3 && x < t.right + 3;
+            });
+        }) : undefined;
+        var fits = row !== undefined;
+        if (fits) taken.push({ row: row, x: x, left: left, right: left + w });
         $b.toggleClass('tick', !fits).css({ display: visible? '' : 'none', left: x });
         $b[0].style.setProperty('--shift', (left - x) + 'px');
+        $b[0].style.setProperty('--row', row || 0);
     });
 };
 
@@ -116,7 +124,7 @@ BookmarkBar.prototype.render = function(){
             $bookmark.prop('title', b.description);
         }
         // All letters have the same width, so there is no need to measure
-        return $bookmark.data(b).data('width', Math.min(b.name.length, 18) * 8.4 + 14);
+        return $bookmark.data(b).data('width', Math.min(b.name.length, 18) * 7.8 + 6);
     });
 
     var order = ['local', 'dial_frequencies', 'server'];
