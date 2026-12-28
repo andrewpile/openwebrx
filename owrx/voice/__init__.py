@@ -9,6 +9,7 @@ voice signal that comes up.
 from csdr.chain.fft import FftChain
 from pycsdr.modules import Buffer
 from pycsdr.types import Format
+from owrx.bookmarks import Bookmarks
 from owrx.config import Config
 from owrx.feature import FeatureDetector
 from owrx.property import PropertyDeleted
@@ -35,6 +36,8 @@ class Listener(object):
     MAX_RECORDERS = 12
     # Seconds without anyone talking that end a conversation
     QUIET = 90
+    # Pilots are brief, and the next one has something else to say
+    QUIET_AM = 30
     # Seconds of received data to keep, as it takes a while to notice a signal
     HISTORY = 10
     # Edges of the received band are not usable
@@ -49,6 +52,12 @@ class Listener(object):
         self.history = deque()
         self.historyBytes = 0
         self.recorders = {}
+        # Broadcasts that never stop, like the weather at airports
+        half = bandwidth / 2
+        self.skipped = {
+            b.getFrequency() for b in Bookmarks.getSharedInstance().getBookmarks((centerFreq - half, centerFreq + half))
+            if not b.isScannable()
+        }
 
         # Voices on shortwave need a closer look than whole channels do
         width = 125 if any(s.isSsb() for s in segments) else 1000
@@ -120,12 +129,13 @@ class Listener(object):
             for signal in list(detector.signals):
                 recorder = self.recorders.get(signal)
                 if recorder is None:
-                    if len(self.recorders) >= self.MAX_RECORDERS:
+                    if signal.frequency in self.skipped or len(self.recorders) >= self.MAX_RECORDERS:
                         detector.drop(signal)
                         continue
                     recorder = self._startRecorder(signal, now)
                 recorder.mark(signal.active, signal.level, now)
-                if now - signal.lastActive > self.QUIET or recorder.isFull():
+                quiet = self.QUIET_AM if signal.modulation == "am" else self.QUIET
+                if now - signal.lastActive > quiet or recorder.isFull():
                     with self.lock:
                         del self.recorders[signal]
                     recorder.stop()
