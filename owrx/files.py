@@ -1,3 +1,4 @@
+import contextlib
 import errno
 import os
 import stat
@@ -35,3 +36,6 @@ def writeSafely(path: str, text: str, private: bool = False):
             raise
         with open(path, "w", encoding="utf-8") as file:
             file.write(text)
+        if private:
+            with contextlib.suppress(OSError):
+                os.chmod(path, mode)

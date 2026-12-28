@@ -73,7 +73,9 @@ class DirectoriesTest(TestCase):
     def testFailedSiteKeepsItsReceivers(self):
         receivers = Receivers("test.json")
         receivers.data = [
-            {"id": "a", "source": "WebSDR"}, {"id": "b", "source": "KiwiSDR"}, {"id": "c"},
+            {"id": "a", "source": "WebSDR"}, {"id": "b", "source": "KiwiSDR"},
+            # From before the source was kept
+            {"id": "c", "mode": "KiwiSDR"}, {"id": "f", "mode": "WebSDR"},
             {"id": "d", "comment": "old"},
         ]
         with patch.object(receivers, "scrapeOWRX", return_value={"d": {"id": "d", "comment": "new"}}), \
@@ -83,6 +85,14 @@ class DirectoriesTest(TestCase):
         self.assertEqual(set(result), {"b", "c", "d", "e"})
         self.assertEqual(result["d"]["comment"], "new")
         self.assertEqual(result["e"]["source"], "WebSDR")
+
+    def testNoRepeatersNearby(self):
+        with patch("owrx.web.repeaters.Config"), patch("owrx.web.CoreConfig"):
+            repeaters = Repeaters("test.json")
+        for data, expected in [(None, False), ([], True)]:
+            with self.subTest(data=data), patch.object(repeaters, "_loadFromWeb", return_value=data), \
+                    patch.object(repeaters, "saveData"), patch.object(repeaters, "lastDownloaded", return_value=0):
+                self.assertEqual(repeaters.refresh(), expected)
 
     def testAllSitesFailed(self):
         receivers = Receivers("test.json")

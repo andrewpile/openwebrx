@@ -4,7 +4,7 @@ from owrx.source.connector import ConnectorSource
 from owrx.source.direct import DirectSource
 from pathlib import Path
 from test.config import ConfigTestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import os
 import sys
 import threading
@@ -109,6 +109,17 @@ class LifecycleTest(LifecycleTestCase):
         first, second = source.getLog("started")
         self.assertFalse(isRunning(int(first)))
         self.assertTrue(isRunning(int(second)))
+
+    def testFailedStreamIsOpenedAgain(self):
+        source = self.create()
+        opened = Mock()
+        with patch("owrx.source.Buffer"), patch("owrx.source.Format"), \
+                patch.object(source, "_getTcpSource", side_effect=[ConnectionRefusedError(), opened]):
+            with self.assertRaises(ConnectionRefusedError):
+                source.getBuffer()
+            opened.setWriter.assert_not_called()
+            self.assertIs(source.getBuffer(), source.getBuffer())
+            opened.setWriter.assert_called_once()
 
     def testRepeatedFailure(self):
         source = self.create()

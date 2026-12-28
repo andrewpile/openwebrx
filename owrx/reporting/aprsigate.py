@@ -55,8 +55,8 @@ class AprsIgate(FilteredReporter):
         # Stop beacons
         self.enableBeacon(False)
         # Stop main thread
-        self.worker.stop()
         self.enabled = False
+        self.worker.stop()
         self.disconnect()
 
     # Queue up received packet
@@ -221,6 +221,10 @@ class AprsIgate(FilteredReporter):
                 return
             self.readServer()
             if not self.connect() or self.rejected:
+                return
+            # Turned off while connecting
+            if not self.enabled:
+                self.disconnect()
                 return
             try:
                 self.socket.sendall((line.rstrip() + "\r\n").encode("utf-8"))

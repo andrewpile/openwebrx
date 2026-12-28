@@ -113,6 +113,12 @@ class Handler(ABC):
 class WebSocketConnection:
     connections = []
 
+    # Seconds of silence until asking the other side for a sign of life, and to wait for it
+    pingInterval = 30
+    pingTimeout = 30
+    # Seconds between checks of these
+    checkInterval = 15
+
     @staticmethod
     def closeAll():
         for c in WebSocketConnection.connections:
@@ -251,15 +257,17 @@ class WebSocketConnection:
     def read_loop(self):
         parser = FrameParser()
         lastReceived = time.monotonic()
+        lastPing = None
         self.open = True
         try:
             # the client may already have sent something along with its request
             self._handleMessages(parser.feed(self._readBuffered()))
             while self.open:
-                (read, _, _) = select.select([self.interruptPipeRecv, self.handler.connection], [], [], 15)
+                (read, _, _) = select.select([self.interruptPipeRecv, self.handler.connection], [], [], self.checkInterval)
                 now = time.monotonic()
                 if self.handler.connection in read:
                     lastReceived = now
+                    lastPing = None
                     data = self._receive()
                     while data and self.open:
                         self._handleMessages(parser.feed(data))
@@ -268,9 +276,14 @@ class WebSocketConnection:
                         logger.debug("other side closed the connection")
                         self.socketError = True
                         self.open = False
-                elif now - lastReceived >= 30:
-                    # any answer to this counts as received
-                    lastReceived = now
+                elif lastPing is not None:
+                    # anything received would have counted as an answer
+                    if now - lastPing >= self.pingTimeout:
+                        logger.debug("no answer to ping; closing connection")
+                        self.socketError = True
+                        self.open = False
+                elif now - lastReceived >= self.pingInterval:
+                    lastPing = now
                     self._sendBytes(self.get_header(0, OPCODE_PING))
                 timeout = self.messageHandler.timeout
                 if timeout is not None and (datetime.now() - self.startTime).total_seconds() > timeout:

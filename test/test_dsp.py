@@ -24,6 +24,14 @@ class DspManagerTest(LifecycleTestCase):
         # pycsdr can hang when a module is stopped in the same instant as it was started
         time.sleep(0.01)
 
+    def testDeviceFailsWhileCreating(self):
+        from owrx.dsp import DspManager
+
+        handler = Mock()
+        # The connection stops everything when it hears of the failure, and once more later
+        with patch.object(self.source, "addClient", side_effect=lambda dsp: dsp.stop()):
+            DspManager(handler, self.source).stop()
+
     def testUnknownDemodulatorKeepsCurrentOnes(self):
         self.change("secondary_mod", "bpsk31")
         current, secondary = self.dsp.chain.demodulator, self.dsp.chain.secondaryDemodulator

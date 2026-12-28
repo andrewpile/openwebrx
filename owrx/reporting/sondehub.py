@@ -320,12 +320,16 @@ class SondehubReporter(FilteredReporter):
     def onConfigChanged(self, *args):
         # Get Sondehub callsign, set to None if disabled or empty
         config = Config.get()
+        previous = self.callsign
         if not config["sondehub_enabled"]:
             self.callsign = None
         else:
             self.callsign = config["sondehub_callsign"]
             if not self.callsign or self.callsign == "N0CALL":
                 self.callsign = None
+        # Report our own position with the new callsign
+        if self.callsign != previous:
+            self.lastSelfSpot = None
         # Start/stop workers when enabled/disabled
         if self.callsign is not None and self.worker is None:
             self.worker = Worker(self.uploadCounter, self.errorCounter, self.selfUploadCounter, self.selfErrorCounter)

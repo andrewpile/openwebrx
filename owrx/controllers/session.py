@@ -39,14 +39,15 @@ class LoginThrottle:
         since = datetime.now(timezone.utc) - self.period
         return [t for t in self.failures.get(ip, []) if t > since]
 
-    def isBlocked(self, ip) -> bool:
-        with self.lock:
-            return len(self._recent(ip)) >= self.maxFailures
-
-    def addFailure(self, ip):
+    def allowAttempt(self, ip) -> bool:
+        """Counts as a failure until clear() is called, so that attempts at the same time count too."""
         with self.lock:
             self.failures = {k: self._recent(k) for k in self.failures if self._recent(k)}
-            self.failures.setdefault(ip, []).append(datetime.now(timezone.utc))
+            attempts = self.failures.setdefault(ip, [])
+            if len(attempts) >= self.maxFailures:
+                return False
+            attempts.append(datetime.now(timezone.utc))
+            return True
 
     def clear(self, ip):
         with self.lock:
@@ -58,12 +59,14 @@ class SessionStorage(Shared):
 
     def __init__(self):
         self.sessions = {}
+        self.lock = threading.Lock()
 
     def startSession(self, data):
         now = datetime.now(timezone.utc)
-        self.sessions = {k: v for k, v in self.sessions.items() if v[0] >= now}
         key = secrets.token_urlsafe(32)
-        self.updateSession(key, data)
+        with self.lock:
+            self.sessions = {k: v for k, v in self.sessions.items() if v[0] >= now}
+            self.sessions[key] = now + SessionStorage.sessionLifetime, data
         return key
 
     def getSession(self, key):
@@ -77,10 +80,12 @@ class SessionStorage(Shared):
 
     def updateSession(self, key, data):
         expires = datetime.now(timezone.utc) + SessionStorage.sessionLifetime
-        self.sessions[key] = expires, data
+        with self.lock:
+            self.sessions[key] = expires, data
 
     def dropSession(self, key):
-        self.sessions.pop(key, None)
+        with self.lock:
+            self.sessions.pop(key, None)
 
 
 class SessionController(WebpageController):
@@ -96,7 +101,7 @@ class SessionController(WebpageController):
         if not self.request.isLocal() and not Config.get()["allow_remote_config"]:
             self.send_response("access forbidden", code=403)
             return
-        if self.throttle.isBlocked(self.request.ip):
+        if not self.throttle.allowAttempt(self.request.ip):
             self.send_response("too many failed logins, please try again later", code=429)
             return
 
@@ -106,7 +111,6 @@ class SessionController(WebpageController):
         user = UserList.getSharedInstance().authenticate(data.get("user", ""), data.get("password", ""))
         if user is None:
             logger.warning("Failed login from %s", self.request.ip)
-            self.throttle.addFailure(self.request.ip)
             self.send_redirect("{}login?{}".format(self.get_document_root(), urlencode({"ref": target})))
             return
 

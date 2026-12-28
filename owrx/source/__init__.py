@@ -335,8 +335,10 @@ class SdrSource(ABC):
 
     def getBuffer(self):
         if self.buffer is None:
-            self.buffer = Buffer(Format.COMPLEX_FLOAT)
-            self._getTcpSource().setWriter(self.buffer)
+            buffer = Buffer(Format.COMPLEX_FLOAT)
+            self._getTcpSource().setWriter(buffer)
+            # Only keep it once connected, so that the next attempt gets another
+            self.buffer = buffer
         return self.buffer
 
     def getCommandValues(self):

@@ -597,9 +597,10 @@ class DspManager(SdrSourceEventClient, ClientDemodulatorSecondaryDspEventClient)
 
         self.startOnAvailable = False
 
-        self.sdrSource.addClient(self)
-
         self.rigControl = RigControl(self.props)
+
+        # May start the device, and stop all of this again if that fails
+        self.sdrSource.addClient(self)
 
     def setTransmit(self, tx: bool):
         if self.rigControl is not None:
