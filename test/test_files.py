@@ -56,6 +56,7 @@ class WriteSafelyTest(TestCase):
     def testSingleMountedFile(self):
         writeSafely(self.path, "one")
         with patch("owrx.files.os.replace", side_effect=OSError(errno.EBUSY, "device is busy")):
-            writeSafely(self.path, "two")
+            writeSafely(self.path, "two", private=True)
         self.assertEqual(self.read(), "two")
+        self.assertEqual(self.mode(), 0o600)
         self.assertEqual(os.listdir(self.folder), ["settings.json"])

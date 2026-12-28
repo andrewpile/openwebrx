@@ -17,7 +17,7 @@ class GzipMixin(object):
         if self.zipable(content_type) and "accept-encoding" in self.request.headers:
             accepted = [s.strip().lower() for s in self.request.headers["accept-encoding"].split(",")]
             if "gzip" in accepted:
-                if type(content) == str:
+                if isinstance(content, str):
                     content = content.encode()
                 content = self.gzip(content)
                 if headers is None:

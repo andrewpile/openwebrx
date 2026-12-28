@@ -1,6 +1,10 @@
+import socket
+import threading
+from types import SimpleNamespace
 from unittest import TestCase
+from unittest.mock import MagicMock, patch
 
-from owrx.websocket import FrameParser, ProtocolError
+from owrx.websocket import FrameParser, ProtocolError, WebSocketConnection
 
 
 def frame(payload: bytes, opcode: int = 1, final: bool = True, masked: bool = True) -> bytes:
@@ -55,3 +59,37 @@ class FrameParserTest(TestCase):
 
     def testPartsOutOfOrder(self):
         self.assertFails(1002, frame(b"x", 0))
+
+
+class SilentConnectionTest(TestCase):
+    def setUp(self):
+        for name, value in [("pingInterval", 0.1), ("pingTimeout", 0.2), ("checkInterval", 0.02)]:
+            patcher = patch.object(WebSocketConnection, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        server, self.client = socket.socketpair()
+        self.addCleanup(self.client.close)
+        self.addCleanup(server.close)
+        self.client.settimeout(2)
+        handler = SimpleNamespace(
+            connection=server, rfile=server.makefile("rb"), wfile=server.makefile("wb", buffering=0),
+            headers={"Upgrade": "websocket", "Sec-WebSocket-Key": "x"},
+        )
+        connection = WebSocketConnection(handler, MagicMock(timeout=None))
+        self.client.recv(4096)
+        self.thread = threading.Thread(target=connection.handle, daemon=True)
+        self.thread.start()
+
+    def testClosedWithoutAnswer(self):
+        self.assertEqual(self.client.recv(2), b"\x89\x00")
+        self.thread.join(2)
+        self.assertFalse(self.thread.is_alive())
+
+    def testStaysOpenWithAnswers(self):
+        for _ in range(4):
+            self.assertEqual(self.client.recv(2), b"\x89\x00")
+            self.client.sendall(frame(b"", 10))
+        self.assertTrue(self.thread.is_alive())
+        self.client.sendall(frame(b"", 8))
+        self.thread.join(2)
+        self.assertFalse(self.thread.is_alive())

@@ -17,6 +17,9 @@ logger = logging.getLogger(__name__)
 MAX_DISTANCE = 200
 
 class Repeaters(Shared, WebAgent):
+    # There may be none nearby
+    MAY_BE_EMPTY = True
+
     @classmethod
     def createShared(cls):
         return cls("repeaters.json")
