@@ -11,11 +11,13 @@ conversations in these pictures are made up.
 ## Features
 
 - **Receiver page** with the waterfall in the whole window, and a small tag next to the tuned signal
-- **Spectrum** with the peaks of the past minute fading out behind it
+- **Sharper waterfall**, drawn at the full resolution of the screen, also when zoomed in
+- **60 fps spectrum** with the peaks of the past minute fading out behind it
 - **One menu** that searches bands, modes, stations, pages and commands
 - **Phone and tablet layout** with a tuning dial, swiping and pinching
 - **Seven themes** for controls and waterfall alike
-- **Recordings** of the conversations on the tuned band, transcribed and searchable
+- **Recordings** of the conversations on the tuned band, searchable, and transcribed on your own machine by NVIDIA's
+  Parakeet speech model
 - **Maps** of voices, digital modes and places, built in and working offline
 - **SSTV pictures** on a page of their own, without the ones that are just noise, and with the call signs read from them
 
@@ -30,11 +32,26 @@ The same signals in OpenWebRX+ and in this fork:
 - Click a signal to tune, and the tag next to it opens with the mode, step, noise reduction and recorder.
 - Drag the edges of the passband in the spectrum. The dashed line is the squelch: drag it, or click it to set it by itself.
 - The frequency scale shows the bands, and the names of stations and digital modes are above their signals.
-- Only one tab plays at a time, and sound works on iPhones.
+- *Auto* keeps the squelch just above the noise, and *Scan* goes to the conversations that the receiver has noticed.
+- Only one tab plays at a time, and sound works on iPhones and in Safari.
 
 Press <kbd>/</kbd> or the menu button to go anywhere, by name or by frequency:
 
 ![Menu](docs/images/menu.webp)
+
+### Waterfall and spectrum
+
+- The waterfall has a column for each pixel of the screen, as far as the FFT size allows, and gets redrawn in more detail
+  when you zoom in. High density screens also get two lines per pixel of the page, so the picture is finer and shows twice
+  as much history.
+- Changing the theme recolors what is already on the screen.
+- The spectrum moves at the refresh rate of the screen, 60 frames per second on most. It glides between the levels that
+  the receiver sends: up at once, so that short signals show, and down slowly.
+- Peaks of the past minute stay behind the line and fade out, so you can see where something was a moment ago.
+- The scale, band plan and spectrum are sharp on high density screens too.
+
+For more detail, raise *FFT size* and *FFT speed* in the general settings. The defaults are 4096 bins and 9 lines per
+second; 8192 and 18 are finer and smoother, and take more CPU and bandwidth.
 
 ### Phones
 
@@ -62,7 +79,20 @@ Choose one in the menu under *Colors*. It applies to the receiver, recordings, m
 
 The receiver records the conversations on the tuned band, up to 12 at a time. With *Keep device running at all times* set for the device, it goes on while nobody is listening. Each one gets a transcript that
 follows the sound, and the call signs that were said in it. Search for words or call signs, or tune in to what is on the
-air now. Air traffic has a section of its own.
+air now. The page updates by itself as new ones come in, and air traffic has a section of its own.
+
+#### How transcription works
+
+1. The receiver watches the voice parts of the band for speech, and saves each conversation as an MP3 file.
+2. The server in [docker/speech](docker/speech) turns it into text with times. It runs
+   [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) by NVIDIA, reduced to 8 bits, on
+   [ONNX Runtime](https://onnxruntime.ai/) through [onnx-asr](https://github.com/istupakov/onnx-asr). One core of an Intel
+   N100 is about four times faster than real time, without a graphics card, and it takes 1 to 2 GB of memory. The model
+   knows English only, and is less prone than Whisper to make up text when all it gets is noise.
+3. The receiver puts call signs together from the spelled letters, allowing for the usual mistakes, and checks US ones
+   against the FCC's list of active amateur licenses.
+
+The receiver talks to the server the way OpenAI's API and whisper.cpp do it, so another model can take its place.
 
 ### Maps
 
@@ -76,6 +106,10 @@ shows FT8, WSPR and the like, and *Places* shows repeaters, broadcasters and oth
 ### Pictures
 
 ![Pictures received over SSTV](docs/images/pictures.webp)
+
+The server in [docker/reader](docker/reader) reads the call signs in them with
+[RapidOCR](https://github.com/RapidAI/RapidOCR). It cleans up each picture in several ways and reads them all, as no single
+one works for every kind of noise.
 
 ## Setup
 
