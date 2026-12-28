@@ -122,7 +122,7 @@ class MqttReporter(Reporter):
             try:
                 self.watching[parts[1]](parts[0], json.loads(msg.payload.decode()))
             except Exception as e:
-                logger.exception("Exception receving MQTT message: {}".format(e))
+                logger.exception(f"Exception receving MQTT message: {e}")
 
     # Watch given MQTT topic
     def addWatch(self, watch, handler):

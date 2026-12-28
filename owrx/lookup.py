@@ -1,6 +1,6 @@
 import re
 
-class HamCallsign(object):
+class HamCallsign:
     CALLSIGN_PATTERN = re.compile("^.*[A-Z]+[0-9].*[A-Z]$")
 
     @staticmethod
@@ -26,7 +26,7 @@ class HamCallsign(object):
         return country[1] if country else None
 
 
-class MmsiNumber(object):
+class MmsiNumber:
     @staticmethod
     def getMid(mmsi: str):
         return mmsi[0:3]
@@ -47,7 +47,7 @@ class MmsiNumber(object):
         return MID2COUNTRY[mid][1] if mid in MID2COUNTRY else None
 
 
-class CountryCode(object):
+class CountryCode:
     @staticmethod
     def getCountry(ccode: str):
         ccode = ccode.upper()

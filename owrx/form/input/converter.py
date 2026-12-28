@@ -106,7 +106,7 @@ class WaterfallColorsConverter(Converter):
     def convert_to_form(self, value):
         if value is None:
             return ""
-        return "\n".join("#{:06x}".format(v) for v in value)
+        return "\n".join(f"#{v:06x}" for v in value)
 
     def convert_from_form(self, value):
         def parseString(s):

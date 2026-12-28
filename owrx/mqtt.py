@@ -12,7 +12,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-class MqttSubscriber(object):
+class MqttSubscriber:
     def __init__(self, mqttReporter):
         pm = Config.get()
         if pm["mqtt_chat"]:

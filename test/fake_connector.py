@@ -37,7 +37,7 @@ def control(connection):
         log("control " + line.strip())
 
 
-log("started {}".format(os.getpid()))
+log(f"started {os.getpid()}")
 if "deaf" not in sys.argv:
     threading.Thread(target=serve, args=(int(sys.argv[2]), control), daemon=True).start()
     threading.Thread(target=serve, args=(int(sys.argv[1]), samples), daemon=True).start()

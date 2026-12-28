@@ -11,7 +11,7 @@ from array import array
 ROWS_PER_SEC = 10
 
 
-class Segment(object):
+class Segment:
     """Part of a band where people talk, all of them using the same modulation."""
 
     def __init__(self, low: int, high: int, modulation: str, step: int = 500):
@@ -64,7 +64,7 @@ def segmentsWithin(low: int, high: int) -> list:
     return found
 
 
-class Signal(object):
+class Signal:
     """Voice signal on a frequency. Times are in seconds, as given to update()."""
 
     def __init__(self, frequency: int, modulation: str, since: float):

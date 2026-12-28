@@ -21,7 +21,7 @@ class QueueJobResult:
         self.lines = lines
 
 
-class QueueJob(object):
+class QueueJob:
     def __init__(self, profile, frequency, writer, file):
         self.profile = profile
         self.frequency = frequency
@@ -46,7 +46,7 @@ class QueueJob(object):
         self.writer.sendResult(QueueJobResult(self.profile, self.frequency, BytesIO(decoder.stdout).readlines()))
 
         if decoder.returncode != 0:
-            raise RuntimeError("decoder return code: {0}".format(decoder.returncode))
+            raise RuntimeError(f"decoder return code: {decoder.returncode}")
 
     def unlink(self):
         try:
@@ -147,14 +147,14 @@ class DecoderQueue(Shared, Queue):
     def put(self, item, **kwargs):
         self.inCounter.inc()
         try:
-            super(DecoderQueue, self).put(item, block=False)
+            super().put(item, block=False)
         except Full:
             self.overflowCounter.inc()
             raise
 
     def get(self, **kwargs):
         # super.get() is blocking, so it would mess up the stats to inc() first
-        out = super(DecoderQueue, self).get(**kwargs)
+        out = super().get(**kwargs)
         self.outCounter.inc()
         return out
 

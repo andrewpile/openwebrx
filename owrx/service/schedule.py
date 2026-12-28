@@ -20,7 +20,7 @@ class ScheduleEntry(ABC):
         return self.profile
 
     def __str__(self):
-        return "{0} - {1}: {2}".format(self.startTime, self.endTime, self.profile)
+        return f"{self.startTime} - {self.endTime}: {self.profile}"
 
     @abstractmethod
     def isCurrent(self, dt):
@@ -170,7 +170,7 @@ class DaylightSchedule(TimerangeSchedule):
         midnight = datetime.combine(date, datetime.min.time())
         sunrise = midnight + timedelta(hours=sunrise)
         sunset = midnight + timedelta(hours=sunset)
-        logger.debug("for {date} sunrise: {sunrise} sunset {sunset}".format(date=date, sunrise=sunrise, sunset=sunset))
+        logger.debug(f"for {date} sunrise: {sunrise} sunset {sunset}")
 
         return sunrise, sunset
 

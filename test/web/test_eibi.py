@@ -44,11 +44,7 @@ class EibiTest(TestCase):
                 self.assertEqual(EIBI.minutesLeft(entry, now, hours), expected)
 
     def testLoad(self):
-        lines = "\r\n".join([
-            "kHz:75;Time(UTC):93;Days:59;ITU:49;Station:201;Lng:49;Target:62;Remarks:135;P:35;Start:60;Stop:60;",
-            "6070;2300-0200;Mo-Fr;D;Radio Süd;D;Eu;;1;;",
-            "1.2.3;2300-0200;;D;Broken;D;Eu;;1;;",
-        ]).encode("cp1252")
+        lines = "kHz:75;Time(UTC):93;Days:59;ITU:49;Station:201;Lng:49;Target:62;Remarks:135;P:35;Start:60;Stop:60;\r\n6070;2300-0200;Mo-Fr;D;Radio Süd;D;Eu;;1;;\r\n1.2.3;2300-0200;;D;Broken;D;Eu;;1;;".encode("cp1252")
         with patch.object(EIBI, "_getCachedDatabaseFile", return_value=""), patch.object(EIBI, "report"):
             eibi = EIBI("test.json")
             with patch.object(eibi, "_download", return_value=lines):

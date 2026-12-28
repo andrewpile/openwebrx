@@ -1,10 +1,9 @@
 from owrx.form.error import FormError
 from owrx.form.input import Input
 from owrx.markup import join, render
-from typing import List
 
 
-class Section(object):
+class Section:
     def __init__(self, title, *inputs):
         self.title = title
         self.inputs = inputs
@@ -43,12 +42,12 @@ class Section(object):
             except ValueError as e:
                 errors.append(FormError(i.id, "Invalid value. Please, check and fix!"))
             except Exception as e:
-                errors.append(FormError(i.id, "{}: {}".format(type(e).__name__, e)))
+                errors.append(FormError(i.id, f"{type(e).__name__}: {e}"))
         return parsed_data, errors
 
 
 class OptionalSection(Section):
-    def __init__(self, title, inputs: List[Input], mandatory, optional):
+    def __init__(self, title, inputs: list[Input], mandatory, optional):
         super().__init__(title, *inputs)
         self.mandatory = mandatory
         self.optional = optional
@@ -109,7 +108,7 @@ class OptionalSection(Section):
     def render(self, data, errors):
         indexed_inputs = {input.id: input for input in self.inputs}
         visible_keys = set(self.mandatory + [k for k in self.optional if k in data or k in errors])
-        optional_keys = set(k for k in self.optional if k not in data and k not in errors)
+        optional_keys = {k for k in self.optional if k not in data and k not in errors}
         self.inputs = [input for k, input in indexed_inputs.items() if k in visible_keys]
         for input in self.inputs:
             if self._is_optional(input):

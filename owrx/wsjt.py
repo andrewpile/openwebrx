@@ -1,5 +1,4 @@
 from datetime import datetime, timedelta, timezone
-from typing import List
 from owrx.map import Map, LocatorLocation
 from owrx.metrics import Metrics
 from owrx.reporting import ReportingEngine
@@ -44,30 +43,30 @@ class WsjtProfile(AudioChopperProfile, metaclass=ABCMeta):
 
 
 class Fst4ProfileSource(ConfigWiredProfileSource):
-    def getPropertiesToWire(self) -> List[str]:
+    def getPropertiesToWire(self) -> list[str]:
         return ["fst4_enabled_intervals"]
 
-    def getProfiles(self) -> List[AudioChopperProfile]:
+    def getProfiles(self) -> list[AudioChopperProfile]:
         config = Config.get()
         profiles = config["fst4_enabled_intervals"] if "fst4_enabled_intervals" in config else []
         return [Fst4Profile(i) for i in profiles if i in Fst4Profile.availableIntervals]
 
 
 class Fst4wProfileSource(ConfigWiredProfileSource):
-    def getPropertiesToWire(self) -> List[str]:
+    def getPropertiesToWire(self) -> list[str]:
         return ["fst4w_enabled_intervals"]
 
-    def getProfiles(self) -> List[AudioChopperProfile]:
+    def getProfiles(self) -> list[AudioChopperProfile]:
         config = Config.get()
         profiles = config["fst4w_enabled_intervals"] if "fst4w_enabled_intervals" in config else []
         return [Fst4wProfile(i) for i in profiles if i in Fst4wProfile.availableIntervals]
 
 
 class Q65ProfileSource(ConfigWiredProfileSource):
-    def getPropertiesToWire(self) -> List[str]:
+    def getPropertiesToWire(self) -> list[str]:
         return ["q65_enabled_combinations"]
 
-    def getProfiles(self) -> List[AudioChopperProfile]:
+    def getProfiles(self) -> list[AudioChopperProfile]:
         config = Config.get()
         profiles = config["q65_enabled_combinations"] if "q65_enabled_combinations" in config else []
 
@@ -86,7 +85,7 @@ class Q65ProfileSource(ConfigWiredProfileSource):
         return [p for p in mapped if p is not None]
 
 
-class WsjtProfiles(object):
+class WsjtProfiles:
     @staticmethod
     def getSource(mode: str):
         if mode == "ft8":
@@ -320,7 +319,7 @@ class WsjtParser(AudioChopperParser):
         if mode is None:
             mode = "unknown"
 
-        name = "wsjt.decodes.{band}.{mode}".format(band=bandName, mode=mode)
+        name = f"wsjt.decodes.{bandName}.{mode}"
         Metrics.getSharedInstance().getCounter(name).inc()
 
 

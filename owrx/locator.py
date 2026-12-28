@@ -1,4 +1,4 @@
-class Locator(object):
+class Locator:
     @staticmethod
     def fromCoordinates(coordinates, depth=3):
 
@@ -6,9 +6,9 @@ class Locator(object):
         lon = coordinates["lon"]
 
         if not -90 < lat < 90:
-            raise ValueError("invalid latitude: {}".format(lat))
+            raise ValueError(f"invalid latitude: {lat}")
         if not -180 < lon < 180:
-            raise ValueError("invalid longitude: {}".format(lon))
+            raise ValueError(f"invalid longitude: {lon}")
 
         lon = lon + 180
         lat = lat + 90

@@ -44,7 +44,6 @@ class Dump1090Module(ExecModule):
                 cmd += [ "--quiet", "--write-json", jsonFolder ]
             except:
                 self.jsonFolder = None
-                pass
         # RAW STDOUT output only makes sense if we are not using JSON
         if rawOutput and jsonFolder is None:
             cmd += [ "--raw" ]

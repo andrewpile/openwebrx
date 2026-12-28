@@ -127,7 +127,7 @@ class PickleModule(ThreadModule):
 
 class LineBasedModule(ThreadModule, metaclass=ABCMeta):
     def __init__(self):
-        self.retained = bytes()
+        self.retained = b""
         super().__init__()
 
     def getInputFormat(self) -> Format:
@@ -211,7 +211,7 @@ class LogReader(Thread):
     def __init__(self, prefix: str, buffer: Buffer):
         self.reader = buffer.getReader()
         self.logger = logging.getLogger(prefix)
-        self.retained = bytes()
+        self.retained = b""
         super().__init__()
         self.start()
 

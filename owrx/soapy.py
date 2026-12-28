@@ -1,4 +1,4 @@
-class SoapySettings(object):
+class SoapySettings:
     @staticmethod
     def parse(dstr):
         def decodeComponent(c):
@@ -16,6 +16,6 @@ class SoapySettings(object):
             if isinstance(c, str):
                 return c
             else:
-                return ",".join(["{0}={1}".format(key, value) for key, value in c.items()])
+                return ",".join([f"{key}={value}" for key, value in c.items()])
 
         return ",".join([encodeComponent(c) for c in dobj])

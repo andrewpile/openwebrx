@@ -110,7 +110,7 @@ _serviceSecondary = {
 
 def _create(mod: str, demodulators: dict, params) -> BaseDemodulatorChain:
     if mod not in demodulators:
-        raise ValueError("unsupported modulation: {}".format(mod))
+        raise ValueError(f"unsupported modulation: {mod}")
     path, args = demodulators[mod]
     return _find(path)(*args(params))
 
@@ -136,7 +136,7 @@ def _createSecondary(mod: str, special: dict, **kwargs) -> SecondaryDemodulator:
 
     demodulators = {**_sharedSecondary, **special}
     if mod not in demodulators:
-        raise ValueError("unsupported modulation: {}".format(mod))
+        raise ValueError(f"unsupported modulation: {mod}")
     path, args = demodulators[mod]
     return _find(path)(**args, **kwargs)
 

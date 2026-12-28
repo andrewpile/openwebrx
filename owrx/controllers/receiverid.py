@@ -18,7 +18,6 @@ class ReceiverIdController(Controller):
         super().send_response(
             content, code=code, content_type=content_type, last_modified=last_modified, max_age=max_age, headers=headers
         )
-        pass
 
     def handle_request(self):
         if "Authorization" in self.request.headers:

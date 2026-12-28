@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 class Decimator(Chain):
     def __init__(self, inputRate: int, outputRate: int):
         if outputRate > inputRate:
-            logger.error("impossible decimation: cannot upsample {} to {}".format(inputRate, outputRate))
+            logger.error(f"impossible decimation: cannot upsample {inputRate} to {outputRate}")
             outputRate = inputRate
 # @@@ Avoid exceptions, since later GC may crash Python!
 #            raise ValueError("impossible decimation: cannot upsample {} to {}".format(inputRate, outputRate))
@@ -36,7 +36,7 @@ class Decimator(Chain):
 
     def _getDecimation(self, outputRate: int) -> (int, float):
         if outputRate > self.inputRate:
-            logger.error("cannot provide selected output rate {} since it is bigger than input rate {}".format(outputRate, self.inputRate))
+            logger.error(f"cannot provide selected output rate {outputRate} since it is bigger than input rate {self.inputRate}")
             outputRate = self.inputRate
 # @@@ Avoid exceptions, since later GC may crash Python!
 #            raise SelectorError(
@@ -81,9 +81,7 @@ class Decimator(Chain):
         decimation, fraction = self._getDecimation(self.outputRate)
         transition = 0.15 * (self.outputRate / float(self.inputRate))
         cutoff = 0.5 * decimation / (self.inputRate / self.outputRate)
-        return "{0}(decimation {1} * {2}, transition {3}, cutoff {4})".format(
-            type(self).__name__, decimation, fraction, transition, cutoff
-        )
+        return f"{type(self).__name__}(decimation {decimation} * {fraction}, transition {transition}, cutoff {cutoff})"
 
 
 class Selector(Chain):
@@ -204,14 +202,7 @@ class Selector(Chain):
         self._updateShift()
 
     def __str__(self):
-        return "{0}({1} => offset {2} => bandpass {3}..{4} => {5})".format(
-            type(self).__name__,
-            self.inputRate,
-            self.frequencyOffset,
-            self.bandpassCutoffs[0],
-            self.bandpassCutoffs[1],
-            self.outputRate
-        )
+        return f"{type(self).__name__}({self.inputRate} => offset {self.frequencyOffset} => bandpass {self.bandpassCutoffs[0]}..{self.bandpassCutoffs[1]} => {self.outputRate})"
 
 
 class SecondarySelector(Chain):
@@ -234,14 +225,7 @@ class SecondarySelector(Chain):
         self.shift.setRate(-offset / self.sampleRate)
 
     def __str__(self):
-        return "{0}({1} => offset {2} => bandpass {3}..{4} => {5})".format(
-            type(self).__name__,
-            self.sampleRate,
-            self.frequencyOffset,
-            -self.bandwidth,
-            self.bandwidth,
-            self.sampleRate
-        )
+        return f"{type(self).__name__}({self.sampleRate} => offset {self.frequencyOffset} => bandpass {-self.bandwidth}..{self.bandwidth} => {self.sampleRate})"
 
 
 class SelectorError(Exception):

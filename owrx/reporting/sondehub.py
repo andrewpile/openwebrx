@@ -92,7 +92,7 @@ class Worker(QueueWorker):
             "Content-Type": "application/json",
             "Content-Encoding": "gzip",
             "Date": formatdate(timeval=None, localtime=False, usegmt=True),
-            "User-Agent": "{0}-{1}".format(SOFTWARE_NAME.rstrip("+"), openwebrx_version.lstrip("v"))
+            "User-Agent": "{}-{}".format(SOFTWARE_NAME.rstrip("+"), openwebrx_version.lstrip("v"))
         }
         # Send HTTP request
         if self.httpUpload(self.telemetryEndpoint, headers, body):
@@ -111,7 +111,7 @@ class Worker(QueueWorker):
         body = json.dumps(spot).encode("utf-8")
         headers = {
             "Content-Type": "application/json",
-            "User-Agent": "{0}-{1}".format(SOFTWARE_NAME.rstrip("+"), openwebrx_version.lstrip("v"))
+            "User-Agent": "{}-{}".format(SOFTWARE_NAME.rstrip("+"), openwebrx_version.lstrip("v"))
         }
         # Send HTTP request
         if self.httpUpload(self.listenerEndpoint, headers, body):

@@ -137,7 +137,7 @@ def readable_message(ORG, EEE, PSSCCC, end, STATION, TYPE, LLLLLLLL, COUNTRY, LA
     text = defs.MSG__TEXT[LANG]
     location = get_location(STATION, TYPE)
     organization = defs.SAME__ORG[LANG].get(ORG) or {
-        'NAME': {COUNTRY: ' '.join(['Unknown originator', ORG])}, 'PLURAL': False, 'ARTICLE': {COUNTRY: ''}
+        'NAME': {COUNTRY: f'Unknown originator {ORG}'}, 'PLURAL': False, 'ARTICLE': {COUNTRY: ''}
     }
     MSG = [text['MSG1'].format(
         article=text.get(organization['ARTICLE'][COUNTRY], '').title(),
@@ -158,12 +158,12 @@ def readable_message(ORG, EEE, PSSCCC, end, STATION, TYPE, LLLLLLLL, COUNTRY, LA
             county=county if county != state else text['ALL'].upper(),
             punc=',' if idx != len(PSSCCC) - 1 else '.')]
     MSG += [text['MSG4']]
-    MSG += [''.join(['(', LLLLLLLL, ')'])]
+    MSG += [f'({LLLLLLLL})']
     return ''.join(MSG)
 
 
 def clean_msg(same):
-    valid_chars = ''.join([string.ascii_uppercase, string.digits, '+-/*'])
+    valid_chars = f'{string.ascii_uppercase}{string.digits}+-/*'
     same = same.upper()  # Uppercase
     msgidx = same.find('ZCZC')
     if msgidx != -1:

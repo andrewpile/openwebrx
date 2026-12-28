@@ -3,7 +3,6 @@ from owrx.command import Flag, Option, Argument
 from owrx.form.input import Input
 from owrx.form.input.device import RemoteInput, DirectSamplingInput, BiasTeeInput
 from owrx.form.input.validator import Range
-from typing import List
 
 
 class RtlTcpSource(ConnectorSource):
@@ -26,7 +25,7 @@ class RtlTcpDeviceDescription(ConnectorDeviceDescription):
     def getName(self):
         return "RTL-SDR device (via rtl_tcp)"
 
-    def getInputs(self) -> List[Input]:
+    def getInputs(self) -> list[Input]:
         return super().getInputs() + [RemoteInput(), DirectSamplingInput(), BiasTeeInput()]
 
     def getDeviceMandatoryKeys(self):
@@ -38,5 +37,5 @@ class RtlTcpDeviceDescription(ConnectorDeviceDescription):
     def getProfileOptionalKeys(self):
         return super().getProfileOptionalKeys() + ["direct_sampling", "bias_tee"]
 
-    def getSampleRateRanges(self) -> List[Range]:
+    def getSampleRateRanges(self) -> list[Range]:
         return [Range(250000, 3200000)]

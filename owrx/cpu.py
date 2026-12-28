@@ -88,7 +88,7 @@ class CpuUsageThread(Shared, threading.Thread):
             return 0
         # Try opening and reading file
         try:
-            f = open(self.tempFile, "r")
+            f = open(self.tempFile)
         except:
             return 0
         line = f.readline()
@@ -101,7 +101,7 @@ class CpuUsageThread(Shared, threading.Thread):
 
     def get_cpu_usage(self):
         try:
-            f = open("/proc/stat", "r")
+            f = open("/proc/stat")
         except:
             return 0  # Workaround, possibly we're on a Mac
         line = ""
@@ -126,7 +126,7 @@ class CpuUsageThread(Shared, threading.Thread):
         charger = False
         charge  = 0.0
         try:
-            f = open("/tmp/battery", "r")
+            f = open("/tmp/battery")
             line = f.readline()
             f.close()
             m = re.match(r"(\d+\.\d+)V(\S?)\s+(\d+\.\d+)A\s+(\d+)%", line)

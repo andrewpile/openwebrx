@@ -94,7 +94,7 @@ class DablinModule(ExecModule):
         )
 
     def _buildArgs(self):
-        return ["dablin", "-p", "-s", "{:#06x}".format(self.serviceId)]
+        return ["dablin", "-p", "-s", f"{self.serviceId:#06x}"]
 
     def setDabServiceId(self, serviceId: int) -> None:
         self.serviceId = serviceId

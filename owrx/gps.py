@@ -84,7 +84,7 @@ class GpsUpdater(Shared):
                 pos = pos.position() if pos else None
                 pos = { "lat": pos[0], "lon": pos[1] } if pos else None
                 if pos and pos != pm["receiver_gps"]:
-                    logger.info("New position is {0}, {1}".format(pos["lat"], pos["lon"]))
+                    logger.info("New position is {}, {}".format(pos["lat"], pos["lon"]))
                     pm["receiver_gps"] = pos
             except Exception as e:
                 logger.error("Failed to get GPS position: " + str(e))
@@ -97,7 +97,7 @@ class GpsUpdater(Shared):
 #
 # GPSD Client
 #
-class GpsdClient(object):
+class GpsdClient:
     # Seconds to wait for an answer
     TIMEOUT = 5
 
@@ -137,7 +137,7 @@ class GpsdClient(object):
             self.stream.write('?WATCH={"enable":true}\n')
             self.stream.flush()
             # Get initial state
-            for i in range(0, 2):
+            for i in range(2):
                 self._parse_state(json.loads(self.stream.readline()))
             # Success
             return True
@@ -219,7 +219,7 @@ class GpsdClient(object):
 #   y: epy: Latitude error estimate in meters, 95% confidence. Present if mode is 2 or 3 and DOPs can
 #           be calculated from the satellite view.
 #
-class GpsResponse(object):
+class GpsResponse:
     def __init__(self):
         self.mode   = 0
         self.sats   = 0
@@ -359,7 +359,7 @@ class GpsResponse(object):
         """
         if self.mode < 2:
             raise NoFixError("Needs at least 2D fix")
-        return "http://www.openstreetmap.org/?mlat={}&mlon={}&zoom=15".format(self.lat, self.lon)
+        return f"http://www.openstreetmap.org/?mlat={self.lat}&mlon={self.lon}&zoom=15"
 
     def get_time(self, local_time=False):
         """ Get the GPS time
@@ -385,8 +385,8 @@ class GpsResponse(object):
             3: "3D fix"
         }
         if self.mode < 2:
-            return "<GpsResponse {}>".format(modes[self.mode])
+            return f"<GpsResponse {modes[self.mode]}>"
         if self.mode == 2:
-            return "<GpsResponse 2D Fix {} {}>".format(self.lat, self.lon)
+            return f"<GpsResponse 2D Fix {self.lat} {self.lon}>"
         if self.mode == 3:
-            return "<GpsResponse 3D Fix {} {} ({} m)>".format(self.lat, self.lon, self.alt)
+            return f"<GpsResponse 3D Fix {self.lat} {self.lon} ({self.alt} m)>"

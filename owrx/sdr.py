@@ -58,7 +58,7 @@ class MappedSdrSources(PropertyDelegator):
         try:
             if not featureDetector.is_available(value["type"]):
                 logger.error(
-                    'The SDR source type "{0}" is not available. please check the feature report for details.'.format(
+                    'The SDR source type "{}" is not available. please check the feature report for details.'.format(
                         value["type"]
                     )
                 )
@@ -66,14 +66,14 @@ class MappedSdrSources(PropertyDelegator):
             return True
         except UnknownFeatureException:
             logger.error(
-                'The SDR source type "{0}" is invalid. Please check your configuration'.format(value["type"])
+                'The SDR source type "{}" is invalid. Please check your configuration'.format(value["type"])
             )
             return False
 
     def buildNewSource(self, id, props):
         sdrType = props["type"]
         className = "".join(x for x in sdrType.title() if x.isalnum()) + "Source"
-        module = __import__("owrx.source.{0}".format(sdrType), fromlist=[className])
+        module = __import__(f"owrx.source.{sdrType}", fromlist=[className])
         cls = getattr(module, className)
         return cls(id, props)
 
@@ -185,7 +185,7 @@ class AvailableProfiles(PropertyReadOnly):
         for concat_p_id in list(self._layer.keys()):
             source_id, profile_id = concat_p_id.split("|")
             if source_id == s_id and profile_id == p_id:
-                self._layer[concat_p_id] = "{} {}".format(source.getName(), name)
+                self._layer[concat_p_id] = f"{source.getName()} {name}"
 
     def _addSource(self, key, source: SdrSource):
         for p_id, p in source.getProfiles().items():
@@ -196,14 +196,14 @@ class AvailableProfiles(PropertyReadOnly):
         ]
 
     def _addProfile(self, s_id, source: SdrSource, p_id, profile):
-        self._layer["{}|{}".format(s_id, p_id)] = "{} {}".format(source.getName(), profile["name"])
+        self._layer[f"{s_id}|{p_id}"] = "{} {}".format(source.getName(), profile["name"])
         if s_id not in self.profileSubscriptions:
             self.profileSubscriptions[s_id] = {}
         self.profileSubscriptions[s_id][p_id] = profile.wireProperty("name", partial(self.handleProfileNameChange, s_id, source, p_id))
 
     def _removeSource(self, key):
         for profile_id in list(self._layer.keys()):
-            if profile_id.startswith("{}|".format(key)):
+            if profile_id.startswith(f"{key}|"):
                 del self._layer[profile_id]
         if key in self.subscriptions:
             while self.subscriptions[key]:
@@ -224,7 +224,7 @@ class AvailableProfiles(PropertyReadOnly):
             del self.profileSubscriptions[s_id][p_id]
 
 
-class SdrService(object):
+class SdrService:
     sources = None
     activeSources = None
     availableProfiles = None
@@ -283,5 +283,5 @@ class SdrService(object):
         for s_id, source in SdrService.getAllSources().items():
             if source.isEnabled() and not source.isFailed():
                 for p_id, profile in source.getProfiles().items():
-                    result["{}|{}".format(s_id, p_id)] = "{} {}".format(source.getName(), profile["name"])
+                    result[f"{s_id}|{p_id}"] = "{} {}".format(source.getName(), profile["name"])
         return result

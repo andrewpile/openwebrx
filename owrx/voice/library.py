@@ -36,7 +36,7 @@ class VoiceLibrary(Shared):
             if ext != ".json" or not os.path.exists(self.getPath(name + ".mp3")):
                 continue
             try:
-                with open(self.getPath(f), "r") as file:
+                with open(self.getPath(f)) as file:
                     recordings[name] = json.load(file)
             except Exception:
                 logger.exception("Can not read recording '%s'", f)

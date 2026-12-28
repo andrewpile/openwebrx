@@ -3,7 +3,6 @@ from owrx.form.input import Input, TextInput
 from owrx.form.input.device import RemoteInput
 from owrx.form.input.converter import OptionalConverter
 from owrx.form.input.validator import Range
-from typing import List
 
 
 class SoapyRemoteSource(SoapyConnectorSource):
@@ -26,7 +25,7 @@ class SoapyRemoteDeviceDescription(SoapyConnectorDeviceDescription):
     name = "Device connected to a SoapyRemote server"
     sampleRateRanges = [Range(500000, 20000000)]
 
-    def getInputs(self) -> List[Input]:
+    def getInputs(self) -> list[Input]:
         return super().getInputs() + [
             RemoteInput(),
             TextInput(

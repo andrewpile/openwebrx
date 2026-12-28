@@ -10,7 +10,7 @@ class DynamicConfig(PropertyLayer):
     def __init__(self):
         super().__init__()
         try:
-            with open(DynamicConfig._getSettingsFile(), "r") as f:
+            with open(DynamicConfig._getSettingsFile()) as f:
                 for k, v in json.load(f).items():
                     if isinstance(v, dict):
                         self[k] = DynamicConfig._toLayer(v)
@@ -33,7 +33,7 @@ class DynamicConfig(PropertyLayer):
     @staticmethod
     def _getSettingsFile():
         coreConfig = CoreConfig()
-        return "{data_directory}/settings.json".format(data_directory=coreConfig.get_data_directory())
+        return f"{coreConfig.get_data_directory()}/settings.json"
 
     def store(self):
         # has passwords and access keys of other sites
@@ -45,14 +45,12 @@ class DynamicConfig(PropertyLayer):
     def __contains__(self, item):
         if not super().__contains__(item):
             return False
-        if super().__getitem__(item) is PropertyDeleted:
-            return False
-        return True
+        return super().__getitem__(item) is not PropertyDeleted
 
     def __getitem__(self, item):
         if self.__contains__(item):
             return super().__getitem__(item)
-        raise KeyError('Key "{key}" does not exist'.format(key=item))
+        raise KeyError(f'Key "{item}" does not exist')
 
     def __dict__(self):
         return {k: v for k, v in super().__dict__().items() if v is not PropertyDeleted}

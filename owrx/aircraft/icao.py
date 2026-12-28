@@ -6,7 +6,7 @@
 # working backwards to an algorithm that generates that pattern,
 # spot-checking aircraft to see if it worked.
 # YMMV.
-class IcaoRegistration(object):
+class IcaoRegistration:
 
     @staticmethod
     def find(icao: int):
@@ -139,7 +139,7 @@ class IcaoRegistration(object):
             return LIMITED_ALPHABET[x]
 
 
-class StrideMapping(object):
+class StrideMapping:
     @staticmethod
     def find(icao: int):
         for mapping in STRIDE_MAPPINGS:
@@ -195,7 +195,7 @@ class StrideMapping(object):
             return None
 
 
-class NumericMapping(object):
+class NumericMapping:
     @staticmethod
     def find(icao: int):
         for mapping in NUMERIC_MAPPINGS:
@@ -222,7 +222,7 @@ class NumericMapping(object):
         return self.template[:len(self.template)-len(result)] + result
 
 
-class IcaoCountry(object):
+class IcaoCountry:
     @staticmethod
     def find(icao: int):
         for x in ICAO_COUNTRIES:

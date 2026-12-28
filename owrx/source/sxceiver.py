@@ -2,7 +2,6 @@ from owrx.source.soapy import SoapyConnectorSource, SoapyConnectorDeviceDescript
 from owrx.form.input import Input, NumberInput, DropdownInput
 from owrx.form.input.validator import Range, RangeValidator
 from owrx.property import PropertyStack
-from typing import List
 
 
 class SxceiverSource(SoapyConnectorSource):
@@ -43,7 +42,7 @@ class SxceiverSource(SoapyConnectorSource):
 
     def validateProfiles(self):
         # adding validator for new required clk_prescaler
-        super(SxceiverSource, self).validateProfiles();
+        super().validateProfiles();
         props = PropertyStack()
         props.addLayer(1, self.props)
         for id, p in self.props["profiles"].items():
@@ -103,7 +102,7 @@ class SxceiverDeviceDescription(SoapyConnectorDeviceDescription):
     def supportsPpm(self):
         return False
 
-    def getInputs(self) -> List[Input]:
+    def getInputs(self) -> list[Input]:
         # Drop the sample rate input in favour of prescaler selection
         # Sample rate will be generated when getCommandValue is called
         inputs = super().getInputs()

@@ -14,18 +14,12 @@ from functools import lru_cache
 import re
 
 PHONETIC = {
-    w[0]: w for w in (
-        "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa "
-        "quebec romeo sierra tango uniform victor whiskey xray yankee zulu"
-    ).split()
+    w[0]: w for w in ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "juliet", "kilo", "lima", "mike", "november", "oscar", "papa", "quebec", "romeo", "sierra", "tango", "uniform", "victor", "whiskey", "xray", "yankee", "zulu"]
 }
 
 # Other spelling words that are common on the air
 OTHERS = {
-    w: w[0] for w in (
-        "america boston canada denmark england france germany henry italy japan king london mexico norway "
-        "ontario pacific portugal queen radio santiago sugar tokyo united washington yokohama zanzibar zed"
-    ).split()
+    w: w[0] for w in ["america", "boston", "canada", "denmark", "england", "france", "germany", "henry", "italy", "japan", "king", "london", "mexico", "norway", "ontario", "pacific", "portugal", "queen", "radio", "santiago", "sugar", "tokyo", "united", "washington", "yokohama", "zanzibar", "zed"]
 }
 
 # What speech recognition makes of spelled letters
@@ -35,13 +29,13 @@ MISHEARD = {
     "indian": "i", "indiana": "i", "poppa": "p", "eco": "e", "zeero": "0",
 }
 
-DIGITS = {w: str(i) for i, w in enumerate("zero one two three four five six seven eight nine".split())}
+DIGITS = {w: str(i) for i, w in enumerate(["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"])}
 DIGITS.update({"niner": "9", "fife": "5", "tree": "3"})
 # Only a digit if there are spelled letters around it
 UNSURE_DIGITS = {"to": "2", "too": "2", "for": "4", "won": "1", "ate": "8", "oh": "0"}
 
 # Written like a part of a call sign, but not one
-ABBREVIATIONS = set("CQ DX OK TV PM AM FM RF HF UHF VHF SSB CW DC AC QSL QSO QRZ QRP QRM QRN QSB QTH QSY POTA USA US UK".split())
+ABBREVIATIONS = {"CQ", "DX", "OK", "TV", "PM", "AM", "FM", "RF", "HF", "UHF", "VHF", "SSB", "CW", "DC", "AC", "QSL", "QSO", "QRZ", "QRP", "QRM", "QRN", "QSB", "QTH", "QSY", "POTA", "USA", "US", "UK"}
 
 US_CALLSIGN = re.compile(r"(?:[KNW]|A[A-L]|[KNW][A-Z])[0-9][A-Z]{1,3}")
 CALLSIGN = re.compile(r"(?:[A-Z]{1,2}|[A-Z][0-9])[0-9][A-Z]{2,3}")

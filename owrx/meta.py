@@ -41,7 +41,7 @@ class RadioIDCache(Shared):
         return entry is not None and entry["expires"] > time.monotonic()
 
     def __key(self, mode, radio_id):
-        return "{}-{}".format(mode, radio_id)
+        return f"{mode}-{radio_id}"
 
     def put(self, mode, radio_id, value, seconds=TIMEOUT):
         key = self.__key(mode, radio_id)
@@ -84,7 +84,7 @@ class RadioIDEnricher(Enricher):
 
     def _downloadRadioIdData(self, id):
         logger.debug("requesting radioid metadata for mode=%s and id=%s", self.mode, id)
-        url = "https://www.radioid.net/api/{0}/user/?id={1}".format(self.mode, id)
+        url = f"https://www.radioid.net/api/{self.mode}/user/?id={id}"
         try:
             with request.urlopen(url, timeout=30) as res:
                 data = json.loads(res.read().decode("utf-8"))
@@ -99,7 +99,7 @@ class RadioIDEnricher(Enricher):
         return None
 
     def enrich(self, meta, callback):
-        config_key = "digital_voice_{}_id_lookup".format(self.mode)
+        config_key = f"digital_voice_{self.mode}_id_lookup"
         if not Config.get()[config_key]:
             return meta
         if "source" not in meta:

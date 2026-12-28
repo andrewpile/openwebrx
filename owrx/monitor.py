@@ -16,11 +16,7 @@ class Monitor(threading.Thread):
     @staticmethod
     def getNewPathName(prefix: str = "openwebrx") -> str:
         # Generate new pathname
-        pathName = "{tmp_dir}/{prefix}_{uid}".format(
-            tmp_dir = CoreConfig().get_temporary_directory(),
-            prefix = prefix,
-            uid = str(uuid.uuid4())[:8]
-        )
+        pathName = f"{CoreConfig().get_temporary_directory()}/{prefix}_{str(uuid.uuid4())[:8]}"
         # Remove existing file or socket, if present
         if os.path.exists(pathName):
             try:

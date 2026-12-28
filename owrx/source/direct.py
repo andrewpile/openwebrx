@@ -15,7 +15,7 @@ class DirectSource(SdrSource, metaclass=ABCMeta):
         if self.monitor is None:
             # will pick up the changes when started
             return
-        self.logger.debug("restarting sdr source due to property changes: {0}".format(changes))
+        self.logger.debug(f"restarting sdr source due to property changes: {changes}")
         self.stop()
         self.sleepOnRestart()
         self.start()

@@ -19,7 +19,7 @@ class MetricsController(Controller):
             elif isinstance(metric, DirectMetric):
                 pass
             else:
-                raise ValueError("Unexpected metric type for metric {}".format(repr(metric)))
+                raise ValueError(f"Unexpected metric type for metric {repr(metric)}")
 
             return "{key} {value}".format(key=re.sub('[^a-zA-Z0-9:_]', '_', key), value=value)
 

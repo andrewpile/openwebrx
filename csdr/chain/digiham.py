@@ -25,9 +25,9 @@ class DigihamChain(BaseDemodulatorChain, FixedIfSampleRateChain, FixedAudioRateC
         try:
             mbeSynthesizer = MbeSynthesizer(mbeMode, codecserver)
         except ConnectionError as ce:
-            raise DemodulatorError("Connection to codecserver failed: {}".format(ce))
+            raise DemodulatorError(f"Connection to codecserver failed: {ce}")
         except ServerError as se:
-            raise DemodulatorError("Codecserver error: {}".format(se))
+            raise DemodulatorError(f"Codecserver error: {se}")
         except RuntimeError:
             logger.exception("Codecserver error while instantiating MbeSynthesizer:")
             raise DemodulatorError("Fatal codecserver error. Please check receiver logs.")

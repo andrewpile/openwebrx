@@ -2,7 +2,7 @@ from owrx.client import ClientRegistry
 from owrx.shared import Shared
 
 
-class Metric(object):
+class Metric:
     def getValue(self):
         return 0
 

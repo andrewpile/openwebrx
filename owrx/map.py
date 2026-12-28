@@ -20,7 +20,7 @@ def isValidPosition(lat, lon) -> bool:
         return False
 
 
-class Location(object):
+class Location:
     def getTTL(self) -> timedelta:
         pm = Config.get()
         return timedelta(seconds=pm["map_position_retention_time"])
@@ -200,7 +200,7 @@ class Map(Shared):
     def rebuildPositions(self):
         logger.debug("rebuilding map storage; size before: %i", sys.getsizeof(self.positions))
         with self.positionsLock:
-            p = {key: value for key, value in self.positions.items()}
+            p = dict(self.positions)
             self.positions = p
         logger.debug("rebuild complete; size after: %i", sys.getsizeof(self.positions))
 

@@ -6,7 +6,6 @@ import wave
 import os
 from datetime import datetime, timedelta
 from queue import Full
-from typing import List
 
 import logging
 
@@ -14,7 +13,7 @@ logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
 
-class WaveFile(object):
+class WaveFile:
     def __init__(self, writer_id):
         self.timestamp = datetime.utcnow()
         self.writer_id = writer_id
@@ -53,8 +52,8 @@ class WaveFile(object):
         self.waveFile = None
 
 
-class AudioWriter(object):
-    def __init__(self, chopper, interval, profiles: List[AudioChopperProfile]):
+class AudioWriter:
+    def __init__(self, chopper, interval, profiles: list[AudioChopperProfile]):
         self.chopper = chopper
         self.interval = interval
         self.profiles = profiles
@@ -73,7 +72,7 @@ class AudioWriter(object):
         delta = t - zeroed
         seconds = (int(delta.total_seconds() / self.interval) + 1) * self.interval
         t = zeroed + timedelta(seconds=seconds)
-        logger.debug("scheduling: {0}".format(t))
+        logger.debug(f"scheduling: {t}")
         return t
 
     def cancelTimer(self):
@@ -101,11 +100,7 @@ class AudioWriter(object):
 
         for profile in self.profiles:
             # create hardlinks for the individual profiles
-            filename = "{tmp_dir}/openwebrx-audiochopper-{pid}-{timestamp}.wav".format(
-                tmp_dir=tmp_dir,
-                pid=id(profile),
-                timestamp=file.getTimestamp().strftime(profile.getFileTimestampFormat()),
-            )
+            filename = f"{tmp_dir}/openwebrx-audiochopper-{id(profile)}-{file.getTimestamp().strftime(profile.getFileTimestampFormat())}.wav"
             try:
                 os.link(file.getFileName(), filename)
             except OSError:

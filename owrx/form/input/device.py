@@ -110,18 +110,18 @@ class GainInput(Input):
 
     def parse(self, data):
         def getStageValue(stage):
-            input_id = "{id}-{stage}".format(id=self.id, stage=stage)
+            input_id = f"{self.id}-{stage}"
             if input_id in data:
                 return data[input_id][0]
             else:
                 return None
 
-        select_id = "{id}-select".format(id=self.id)
+        select_id = f"{self.id}-select"
         if select_id in data:
             if self.has_agc and data[select_id][0] == "auto":
                 return {self.id: "auto"}
             if data[select_id][0] == "manual":
-                input_id = "{id}-manual".format(id=self.id)
+                input_id = f"{self.id}-manual"
                 value = 0.0
                 if input_id in data:
                     try:
@@ -206,7 +206,7 @@ class SchedulerInput(Input):
                 {options}
             </select> 
         """,
-            id="{}-{}".format(self.id, stage),
+            id=f"{self.id}-{stage}",
             classes=self.input_classes(errors),
             extra_classes=extra_classes,
             disabled=self.disabledAttribute,
@@ -215,7 +215,7 @@ class SchedulerInput(Input):
 
     def render_static_entires(self, value, errors):
         def render_time_inputs(v):
-            values = ["{}:{}".format(x[0:2], x[2:4]) for x in [v[0:4], v[5:9]]]
+            values = [f"{x[0:2]}:{x[2:4]}" for x in [v[0:4], v[5:9]]]
             return join((
                 render("""
                     <input type="time" class="{classes}" id="{id}" name="{id}" {disabled} value="{value}">
@@ -324,7 +324,7 @@ class SchedulerInput(Input):
 
     def parse(self, data):
         def getStageValue(stage):
-            input_id = "{id}-{stage}".format(id=self.id, stage=stage)
+            input_id = f"{self.id}-{stage}"
             if input_id in data:
                 # special treatment for the "off" option
                 if data[input_id][0] == "None":
@@ -333,13 +333,13 @@ class SchedulerInput(Input):
             else:
                 return None
 
-        select_id = "{id}-select".format(id=self.id)
+        select_id = f"{self.id}-select"
         if select_id in data:
             if data[select_id][0] == "static":
-                keys = ["{}-{}".format(self.id, x) for x in ["time-start", "time-end", "profile"]]
+                keys = [f"{self.id}-{x}" for x in ["time-start", "time-end", "profile"]]
                 lists = [data[key] for key in keys if key in data]
                 settings_dict = {
-                    "{}{}-{}{}".format(start[0:2], start[3:5], end[0:2], end[3:5]): profile
+                    f"{start[0:2]}{start[3:5]}-{end[0:2]}{end[3:5]}": profile
                     for start, end, profile in zip(*lists)
                 }
                 # only apply scheduler if any slots are available
@@ -405,7 +405,7 @@ class WaterfallLevelsInput(Input):
 
     def parse(self, data):
         def getValue(name):
-            key = "{}-{}".format(self.id, name)
+            key = f"{self.id}-{name}"
             if key in data:
                 return {name: float(data[key][0])}
             raise KeyError("waterfall key not found")

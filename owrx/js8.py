@@ -9,7 +9,6 @@ from owrx.config import Config
 from abc import ABCMeta, abstractmethod
 from owrx.reporting import ReportingEngine
 from owrx.bands import Bandplan
-from typing import List
 
 import logging
 
@@ -37,16 +36,16 @@ class Js8Profile(AudioChopperProfile, metaclass=ABCMeta):
 
 
 class Js8ProfileSource(ConfigWiredProfileSource):
-    def getPropertiesToWire(self) -> List[str]:
+    def getPropertiesToWire(self) -> list[str]:
         return ["js8_enabled_profiles"]
 
-    def getProfiles(self) -> List[AudioChopperProfile]:
+    def getProfiles(self) -> list[AudioChopperProfile]:
         config = Config.get()
         profiles = config["js8_enabled_profiles"] if "js8_enabled_profiles" in config else []
         return [self._loadProfile(p) for p in profiles]
 
     def _loadProfile(self, profileName):
-        className = "Js8{0}Profile".format(profileName[0].upper() + profileName[1:].lower())
+        className = f"Js8{profileName[0].upper() + profileName[1:].lower()}Profile"
         return globals()[className]()
 
 
@@ -101,7 +100,7 @@ class Js8Parser(AudioChopperParser):
 
             self.pushDecode(band)
 
-            if (isinstance(frame, Js8FrameHeartbeat) or isinstance(frame, Js8FrameCompound)) and frame.grid:
+            if (isinstance(frame, (Js8FrameHeartbeat, Js8FrameCompound))) and frame.grid:
                 Map.getSharedInstance().updateLocation(
                     frame.callsign, LocatorLocation(frame.grid), "JS8", band
                 )
@@ -138,5 +137,5 @@ class Js8Parser(AudioChopperParser):
         if band is not None:
             bandName = band.getName()
 
-        name = "js8call.decodes.{band}.JS8".format(band=bandName)
+        name = f"js8call.decodes.{bandName}.JS8"
         Metrics.getSharedInstance().getCounter(name).inc()

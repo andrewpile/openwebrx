@@ -52,7 +52,7 @@ class Chain(Module):
 
     def replace(self, index, newWorker):
         if index >= len(self.workers):
-            raise IndexError("Index {} does not exist".format(index))
+            raise IndexError(f"Index {index} does not exist")
 
         self.workers[index].stop()
         self.workers[index] = newWorker
@@ -152,12 +152,12 @@ class Chain(Module):
             raise BufferError("getOutputFormat on empty chain")
 
     def printWorkers(self, prefix: str = ""):
-        logger.debug("{0}{1}".format(prefix, self))
+        logger.debug(f"{prefix}{self}")
         for w in self.workers:
             if isinstance(w, Chain):
                 w.printWorkers(prefix + "  ")
             else:
-                logger.debug("{0}  {1}".format(prefix, w))
+                logger.debug(f"{prefix}  {w}")
 
     def __str__(self):
-        return "{0}({1} workers)".format(type(self).__name__, len(self.workers))
+        return f"{type(self).__name__}({len(self.workers)} workers)"

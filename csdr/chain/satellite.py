@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 class SatDumpDemodulator(ServiceDemodulator):
     def __init__(self, mode: str, name: str, sampleRate: int, options: Optional[dict] = None, **kwargs):
         d = datetime.utcnow()
-        self.outFolder = "{0}/satdump/{1}-{2}".format(
+        self.outFolder = "{}/satdump/{}-{}".format(
             CoreConfig().get_temporary_directory(),
             name,
             d.strftime('%y%m%d-%H%M%S')
@@ -37,7 +37,7 @@ class SatDumpDemodulator(ServiceDemodulator):
 
 class NoaaAptDemodulator(SatDumpDemodulator):
     def __init__(self, satellite: int = 19, service: bool = False):
-        super().__init__("noaa_apt", "NOAA{0}".format(satellite), 50000, options = { "satellite_number" : satellite })
+        super().__init__("noaa_apt", f"NOAA{satellite}", 50000, options = { "satellite_number" : satellite })
 
 
 class MeteorLrptDemodulator(SatDumpDemodulator):

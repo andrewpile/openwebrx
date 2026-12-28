@@ -29,7 +29,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-class Listener(object):
+class Listener:
     """Listens to one band until stopped."""
 
     # Conversations to record at the same time
@@ -229,7 +229,7 @@ class VoiceMonitor(SdrSourceEventClient):
         return listener.getActive() if listener else []
 
 
-class VoiceService(object):
+class VoiceService:
     monitors = {}
     transcriber = None
 

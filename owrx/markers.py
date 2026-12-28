@@ -58,7 +58,7 @@ class Markers(Shared):
     @staticmethod
     def _getCachedMarkersFile():
         coreConfig = CoreConfig()
-        return "{data_directory}/markers.json".format(data_directory=coreConfig.get_data_directory())
+        return f"{coreConfig.get_data_directory()}/markers.json"
 
     def __init__(self):
         self.event = threading.Event()
@@ -169,14 +169,14 @@ class Markers(Shared):
 
     # Load markers from a given file
     def loadMarkers(self, file: str):
-        logger.info("Loading markers from '{0}'...".format(file))
+        logger.info(f"Loading markers from '{file}'...")
         # Load markers list from JSON file
         try:
-            with open(file, "r") as f:
+            with open(file) as f:
                 db = json.load(f)
                 f.close()
         except Exception as e:
-            logger.error("loadMarkers() exception: {0}".format(e))
+            logger.error(f"loadMarkers() exception: {e}")
             return {}
         # Process markers list
         result = {}
@@ -184,7 +184,7 @@ class Markers(Shared):
             attrs = db[key]
             result[key] = MarkerLocation(attrs)
         # Done
-        logger.info("Loaded {0} markers from '{1}'.".format(len(result), file))
+        logger.info(f"Loaded {len(result)} markers from '{file}'.")
         return result
 
     # Update given markers on the map
@@ -230,7 +230,7 @@ class Markers(Shared):
             rl = MarkerLocation(entry)
             result[rl.getId()] = rl
         # Done
-        logger.info("Loaded {0} receivers.".format(len(result)))
+        logger.info(f"Loaded {len(result)} receivers.")
         return result
 
     # Returns repeaters inside given range. Will query online database
@@ -258,7 +258,7 @@ class Markers(Shared):
             })
             result[rl.getId()] = rl
         # Done
-        logger.info("Loaded {0} repeaters.".format(len(result)))
+        logger.info(f"Loaded {len(result)} repeaters.")
         return result
 
     # Returns currently broadcasting transmitters. Will load a new
@@ -302,5 +302,5 @@ class Markers(Shared):
             result[rl.getId()] = rl
 
         # Done
-        logger.info("Loaded {0} transmitters from EIBI.".format(len(result)))
+        logger.info(f"Loaded {len(result)} transmitters from EIBI.")
         return result

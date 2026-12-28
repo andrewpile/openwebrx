@@ -2,7 +2,6 @@ from owrx.source.direct import DirectSource, DirectSourceDeviceDescription
 from owrx.command import Option, Flag
 from owrx.form.input import Input, DropdownEnum, DropdownInput, CheckboxInput
 from owrx.form.input.validator import Range
-from typing import List
 
 
 #
@@ -47,7 +46,7 @@ class AttenuatorOptions(DropdownEnum):
     ATTENUATOR_30 = -30
 
     def __str__(self):
-        return "{value} dB".format(value=self.value)
+        return f"{self.value} dB"
 
 
 class PerseussdrDeviceDescription(DirectSourceDeviceDescription):
@@ -58,7 +57,7 @@ class PerseussdrDeviceDescription(DirectSourceDeviceDescription):
         # not currently mapped, and not available as an option to "perseustest"
         return False
 
-    def getInputs(self) -> List[Input]:
+    def getInputs(self) -> list[Input]:
         return super().getInputs() + [
             DropdownInput("attenuator", "Attenuator", options=AttenuatorOptions),
             CheckboxInput("adc_preamp", "Activate ADC preamp"),
@@ -83,7 +82,7 @@ class PerseussdrDeviceDescription(DirectSourceDeviceDescription):
             "wideband",
         ]
 
-    def getSampleRateRanges(self) -> List[Range]:
+    def getSampleRateRanges(self) -> list[Range]:
         return [
             Range(48000),
             Range(95000),

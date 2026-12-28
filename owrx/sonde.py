@@ -26,7 +26,7 @@ class SondeLocation(LatLngLocation):
         self.data = data
 
     def __dict__(self):
-        res = super(SondeLocation, self).__dict__()
+        res = super().__dict__()
         for key in ["symbol", "comment", "course", "speed", "vspeed", "altitude", "weather", "device", "battery", "freq"]:
             if key in self.data:
                 res[key] = self.data[key]

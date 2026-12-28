@@ -61,7 +61,7 @@ class PskReporter(FilteredReporter):
     def spotEquals(self, s1, s2):
         keys = ["callsign", "timestamp", "mode", "msg"]
 
-        return reduce(and_, map(lambda key: s1[key] == s2[key], keys))
+        return reduce(and_, (s1[key] == s2[key] for key in keys))
 
     def spotValid(self, spot):
         # filter out "RR73", since it is not really a locator
@@ -98,7 +98,7 @@ class PskReporter(FilteredReporter):
             self.timer.cancel()
 
 
-class Uploader(object):
+class Uploader:
     receieverDelimiter = [0x99, 0x92]
     senderDelimiter = [0x99, 0x93]
 
@@ -308,7 +308,7 @@ class Uploader(object):
         return bytes(Uploader.senderDelimiter) + sInfoLength.to_bytes(2, "big") + sInfo
 
     def pad(self, b, l):
-        return b + [0x00 for _ in range(0, -1 * len(b) % l)]
+        return b + [0x00 for _ in range(-1 * len(b) % l)]
 
     def padBytes(self, b, l):
-        return b + bytes([0x00 for _ in range(0, -1 * len(b) % l)])
+        return b + bytes([0x00 for _ in range(-1 * len(b) % l)])

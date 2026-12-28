@@ -69,7 +69,7 @@ class BookmarksController(AuthorizationMixin, BreadcrumbMixin, WebpageController
             if exp in suffixes:
                 num = freq / 10 ** exp
                 suffix = suffixes[exp]
-            return "{num:.7g} {suffix}Hz".format(num=num, suffix=suffix)
+            return f"{num:.7g} {suffix}Hz"
 
         scan  = bookmark.isScannable()
         name1 = bookmark.getModulation()

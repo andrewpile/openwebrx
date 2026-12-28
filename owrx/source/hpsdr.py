@@ -2,7 +2,6 @@ from owrx.source.connector import ConnectorSource, ConnectorDeviceDescription
 from owrx.command import Option, Flag
 from owrx.form.input import Input, NumberInput, TextInput, CheckboxInput
 from owrx.form.input.validator import RangeValidator, Range
-from typing import List
 
 # These are the command line options available:
 #  --frequency uint
@@ -63,7 +62,7 @@ class HpsdrDeviceDescription(ConnectorDeviceDescription):
     def getName(self):
         return "HPSDR devices (Hermes / Hermes Lite 2 / Red Pitaya)"
 
-    def getInputs(self) -> List[Input]:
+    def getInputs(self) -> list[Input]:
         return super().getInputs() + [
             RemoteInput(), 
             NumberInput(
@@ -90,7 +89,7 @@ class HpsdrDeviceDescription(ConnectorDeviceDescription):
     def getProfileOptionalKeys(self):
         return list(filter(lambda x : x != "iqswap", super().getProfileOptionalKeys()))
 
-    def getSampleRateRanges(self) -> List[Range]:
+    def getSampleRateRanges(self) -> list[Range]:
         return [
             Range(48000),
             Range(96000),

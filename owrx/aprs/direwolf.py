@@ -108,8 +108,8 @@ AGWPORT off
                 direction_we = "E" if lon > 0 else "W"
                 lat = abs(lat)
                 lon = abs(lon)
-                lat = "{0:02d}^{1:05.2f}{2}".format(int(lat), (lat - int(lat)) * 60, direction_ns)
-                lon = "{0:03d}^{1:05.2f}{2}".format(int(lon), (lon - int(lon)) * 60, direction_we)
+                lat = f"{int(lat):02d}^{(lat - int(lat)) * 60:05.2f}{direction_ns}"
+                lon = f"{int(lon):03d}^{(lon - int(lon)) * 60:05.2f}{direction_we}"
 
                 # Convert height from meters to feet if specified
                 height = ""
@@ -155,9 +155,7 @@ class DirewolfModule(AutoStartModule, DirewolfConfigSubscriber):
         self.tcpSource = None
         self.service = service
         self.ais = ais
-        self.direwolfConfigPath = "{tmp_dir}/openwebrx_direwolf_{myid}.conf".format(
-            tmp_dir=CoreConfig().get_temporary_directory(), myid=id(self)
-        )
+        self.direwolfConfigPath = f"{CoreConfig().get_temporary_directory()}/openwebrx_direwolf_{id(self)}.conf"
         self.direwolfConfig = None
         super().__init__()
 
