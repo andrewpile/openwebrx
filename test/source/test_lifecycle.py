@@ -113,7 +113,8 @@ class LifecycleTest(LifecycleTestCase):
     def testFailedStreamIsOpenedAgain(self):
         source = self.create()
         opened = Mock()
-        with patch("owrx.source.Buffer"), patch.object(source, "_getTcpSource", side_effect=[ConnectionRefusedError(), opened]):
+        with patch("owrx.source.Buffer"), patch("owrx.source.Format"), \
+                patch.object(source, "_getTcpSource", side_effect=[ConnectionRefusedError(), opened]):
             with self.assertRaises(ConnectionRefusedError):
                 source.getBuffer()
             opened.setWriter.assert_not_called()
