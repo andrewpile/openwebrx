@@ -17,6 +17,9 @@ logger = logging.getLogger(__name__)
 MAX_DISTANCE = 200
 
 class Repeaters(WebAgent):
+    # There may be none nearby
+    MAY_BE_EMPTY = True
+
     sharedInstance = None
     creationLock = threading.Lock()
 

@@ -42,10 +42,10 @@ class Receivers(WebAgent):
                 success = True
                 receivers.update({ k: { **v, "source": source } for k, v in result.items() })
             else:
-                # Keep what we have got from there before. Older files do not tell the source.
+                # Keep what we have got from there before. Older files only have the mode.
                 logger.warning("No receivers from {0} website, keeping the old ones.".format(source))
                 for x in self.data:
-                    if x.get("source", source) == source:
+                    if x.get("source", x.get("mode")) == source:
                         receivers.setdefault(x["id"], { **x, "source": source })
         return list(receivers.values()) if success else None
 
