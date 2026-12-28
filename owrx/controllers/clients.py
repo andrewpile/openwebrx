@@ -2,10 +2,10 @@ from owrx.controllers.admin import AuthorizationMixin
 from owrx.controllers.template import WebpageController
 from owrx.client import ClientRegistry
 from owrx.config import Config
+from owrx.markup import join, render
 
 from datetime import datetime
 
-import html
 import json
 
 import logging
@@ -24,7 +24,7 @@ class ClientController(AuthorizationMixin, WebpageController):
 
     @staticmethod
     def renderClients():
-        return """
+        return render("""
                 <table class='table'>
                     <tr>
                         <th>IP Address</th>
@@ -53,18 +53,18 @@ class ClientController(AuthorizationMixin, WebpageController):
                         </td>
                     </tr>
                 </table>
-        """.format(
-            clients="".join(ClientController.renderClient(c) for c in ClientRegistry.getSharedInstance().listAll())
+        """,
+            clients=join(ClientController.renderClient(c) for c in ClientRegistry.getSharedInstance().listAll())
         )
 
     @staticmethod
     def renderClient(c):
         dt = datetime.now() - c["ts"]
         ts = c["ts"].strftime("%H:%M:%S") if abs(dt.days) <= 1 else "long time"
-        return "<tr><td>{0}</td><td>{1}</td><td>{2}</td><td>{3} {4}</td><td>{5}</td></tr>".format(
+        return render("<tr><td>{0}</td><td>{1}</td><td>{2}</td><td>{3} {4}</td><td>{5}</td></tr>",
             ClientController.renderIp(c["ip"]),
-            html.escape(c["name"]) if "name" in c else "",
-            "banned" if c["ban"] else html.escape(c["sdr"] + " " + c["band"]) if "sdr" in c else "n/a",
+            c["name"] if "name" in c else "",
+            "banned" if c["ban"] else c["sdr"] + " " + c["band"] if "sdr" in c else "n/a",
             "until" if c["ban"] else "since",
             ts,
             ClientController.renderButtons(c)
@@ -73,16 +73,16 @@ class ClientController(AuthorizationMixin, WebpageController):
     @staticmethod
     def renderIp(ip):
         pm = Config.get()
-        return """
+        return render("""
             <a href="{0}" target="_blank" rel="noopener">{1}</a>
-        """.format(html.escape(pm["geoip_url"].format(ip)), html.escape(ip))
+        """, pm["geoip_url"].format(ip), ip)
 
     @staticmethod
     def renderButtons(c):
         action = "unban" if c["ban"] else "ban"
-        return """
+        return render("""
             <button type="button" class="btn btn-sm btn-danger client-{0}" value="{1}">{2}</button>
-        """.format(action, html.escape(c["ip"]), action)
+        """, action, c["ip"], action)
 
     def ban(self):
         try:

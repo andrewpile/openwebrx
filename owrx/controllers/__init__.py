@@ -31,7 +31,7 @@ class Controller(object):
         if self.responseCookies is not None:
             self.handler.send_header("Set-Cookie", self.responseCookies.output(header=""))
         self.handler.end_headers()
-        if type(content) == str:
+        if isinstance(content, str):
             content = content.encode()
         while len(content):
             try:

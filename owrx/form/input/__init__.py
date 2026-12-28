@@ -2,12 +2,14 @@ from abc import ABC
 from owrx.modes import Modes
 from owrx.form.input.validator import Validator
 from owrx.form.input.converter import Converter, NullConverter, IntConverter, FloatConverter, EnumConverter, TextConverter
+from owrx.markup import Markup, join, render
 from pycsdr.types import AgcProfile
 from enum import Enum
 
-import html
 
 class Input(ABC):
+    inputClass = "form-control"
+
     def __init__(self, id, label, infotext=None, converter: Converter = None, validator: Validator = None, disabled=False, removable=False):
         self.id = id
         self.label = label
@@ -27,7 +29,7 @@ class Input(ABC):
         return NullConverter()
 
     def bootstrap_decorate(self, input):
-        return """
+        return render("""
             <div class="form-group row" data-field="{id}">
                 <label class="col-form-label col-form-label-sm col-3" for="{id}">{label}</label>
                 <div class="col-9 p-0 removable-group {removable}">
@@ -38,19 +40,24 @@ class Input(ABC):
                     {removebutton}
                 </div>
             </div>
-        """.format(
+        """,
             id=self.id,
             label=self.label,
             input=input,
-            infotext="<small>{text}</small>".format(text=self.infotext) if self.infotext else "",
+            # these come with links in them
+            infotext=render("<small>{text}</small>", text=Markup(self.infotext)) if self.infotext else "",
             removable="removable" if self.removable else "",
-            removebutton='<button type="button" class="btn btn-sm btn-danger option-remove-button">Remove</button>'
+            removebutton=Markup('<button type="button" class="btn btn-sm btn-danger option-remove-button">Remove</button>')
             if self.removable
             else "",
         )
 
+    @property
+    def disabledAttribute(self):
+        return "disabled" if self.disabled else ""
+
     def input_classes(self, errors):
-        classes = ["form-control", "form-control-sm"]
+        classes = [self.inputClass, "form-control-sm"]
         if errors:
             classes.append("is-invalid")
         return " ".join(classes)
@@ -68,22 +75,22 @@ class Input(ABC):
         return props
 
     def render_input_properties(self, value, error):
-        return " ".join('{}="{}"'.format(prop, html.escape(value)) for prop, value in self.input_properties(value, error).items())
+        return join(render(' {}="{}"', prop, value) for prop, value in self.input_properties(value, error).items())
 
     def render_errors(self, errors):
-        return "".join("""<div class="invalid-feedback">{msg}</div>""".format(msg=e) for e in errors)
+        return join(render("""<div class="invalid-feedback">{msg}</div>""", msg=e) for e in errors)
 
     def render_input_group(self, value, errors):
-        return """
+        return render("""
             {input}
             {errors}
-        """.format(
+        """,
             input=self.render_input(value, errors),
             errors=self.render_errors(errors)
         )
 
     def render_input(self, value, errors):
-        return "<input {properties} />".format(properties=self.render_input_properties(value, errors))
+        return render("<input {properties} />", properties=self.render_input_properties(value, errors))
 
     def render(self, config, errors):
         value = config[self.id] if self.id in config else None
@@ -147,23 +154,23 @@ class NumberInput(Input):
 
     def render_input_group(self, value, errors):
         if self.append:
-            append = """
+            append = render("""
                 <div class="input-group-append">
                     <span class="input-group-text">{append}</span>
                 </div>
-            """.format(
+            """,
                 append=self.append
             )
         else:
             append = ""
 
-        return """
+        return render("""
             <div class="input-group input-group-sm">
                 {input}
                 {append}
                 {errors}
             </div>
-        """.format(
+        """,
             input=self.render_input(value, errors),
             append=append,
             errors=self.render_errors(errors)
@@ -181,9 +188,9 @@ class FloatInput(NumberInput):
 
 class TextAreaInput(Input):
     def render_input(self, value, errors):
-        return """
+        return render("""
             <textarea {properties}>{value}</textarea>
-        """.format(
+        """,
             properties=self.render_input_properties(value, errors),
             value=value,
         )
@@ -197,12 +204,14 @@ class TextAreaInput(Input):
 
 
 class CheckboxInput(Input):
+    inputClass = "form-check"
+
     def __init__(self, id, checkboxText, infotext=None, converter: Converter = None):
         super().__init__(id, "", infotext=infotext, converter=converter)
         self.checkboxText = checkboxText
 
     def render_input(self, value, errors):
-        return """
+        return render("""
             <div class="{classes}">
                 <input type="hidden" name="{id}" value="0" {disabled}>
                 <input class="form-check-input" type="checkbox" id="{id}" name="{id}" value="1" {checked} {disabled}>
@@ -210,19 +219,13 @@ class CheckboxInput(Input):
                     {checkboxText}
                 </label>
             </div>
-        """.format(
+        """,
             id=self.id,
             classes=self.input_classes(errors),
             checked="checked" if value else "",
-            disabled="disabled" if self.disabled else "",
+            disabled=self.disabledAttribute,
             checkboxText=self.checkboxText,
         )
-
-    def input_classes(self, error):
-        classes = ["form-check", "form-control-sm"]
-        if error:
-            classes.append("is-invalid")
-        return " ".join(classes)
 
     def parse(self, data):
         if self.id in data:
@@ -241,30 +244,32 @@ class Option(object):
 
 
 class MultiCheckboxInput(Input):
+    inputClass = "form-check"
+
     def __init__(self, id, label, options, infotext=None):
         super().__init__(id, label, infotext=infotext)
         self.options = options
 
     def render_input(self, value, errors):
-        return "".join(self.render_checkbox(o, value, errors) for o in self.options)
+        return join(self.render_checkbox(o, value, errors) for o in self.options)
 
     def checkbox_id(self, option):
         return "{0}-{1}".format(self.id, option.value)
 
     def render_checkbox(self, option, value, errors):
-        return """
+        return render("""
           <div class="{classes}">
             <input class="form-check-input" type="checkbox" id="{id}" name="{id}" {checked} {disabled}>
             <label class="form-check-label" for="{id}">
               {checkboxText}
             </label>
           </div>
-        """.format(
+        """,
             id=self.checkbox_id(option),
             classes=self.input_classes(errors),
             checked="checked" if option.value in value else "",
             checkboxText=option.text,
-            disabled="disabled" if self.disabled else "",
+            disabled=self.disabledAttribute,
         )
 
     def parse(self, data):
@@ -273,12 +278,6 @@ class MultiCheckboxInput(Input):
             return boxid in data and data[boxid][0] == "on"
 
         return {self.id: [o.value for o in self.options if in_response(o)]}
-
-    def input_classes(self, error):
-        classes = ["form-check", "form-control-sm"]
-        if error:
-            classes.append("is-invalid")
-        return " ".join(classes)
 
 
 class ServicesCheckboxInput(MultiCheckboxInput):
@@ -315,32 +314,45 @@ class DropdownInput(Input):
         super().__init__(id, label, infotext=infotext, converter=converter)
 
     def render_input(self, value, errors):
-        return """
+        return render("""
             <select class="{classes}" id="{id}" name="{id}" {disabled}>{options}</select>
-        """.format(
+        """,
             classes=self.input_classes(errors),
             id=self.id,
             options=self.render_options(value),
-            disabled="disabled" if self.disabled else "",
+            disabled=self.disabledAttribute,
         )
 
     def render_options(self, value):
         options = [
-            """
+            render("""
                 <option value="{value}" {selected}>{text}</option>
-            """.format(
+            """,
                 text=o.text,
                 value=o.value,
                 selected="selected" if o.value == value else "",
             )
             for o in self.options
         ]
-        return "".join(options)
+        return join(options)
 
 
 class DropdownEnum(Enum):
     def toOption(self):
         return Option(self.name, str(self))
+
+
+class DescribedEnum(DropdownEnum):
+    """Members are pairs of a value and the text that the user gets to see."""
+
+    def __new__(cls, value, description):
+        obj = object.__new__(cls)
+        obj._value_ = value
+        obj.description = description
+        return obj
+
+    def __str__(self):
+        return self.description
 
 
 class ModesInput(DropdownInput):
@@ -387,7 +399,7 @@ class ExponentialInput(Input):
         return props
 
     def render_input_group(self, value, errors):
-        append = """
+        append = render("""
             <div class="input-group-append">
                 <select class="input-group-text exponent" name="{id}-exponent" tabindex="-1" {disabled}>
                     <option value="0">{unit}</option>
@@ -397,19 +409,19 @@ class ExponentialInput(Input):
                     <option value="12">T{unit}</option>
                 </select>
             </div>
-        """.format(
+        """,
             id=self.id,
-            disabled="disabled" if self.disabled else "",
+            disabled=self.disabledAttribute,
             unit=self.unit,
         )
 
-        return """
+        return render("""
             <div class="input-group input-group-sm exponential-input">
                 {input}
                 {append}
                 {errors}
             </div>
-        """.format(
+        """,
             input=self.render_input(value, errors),
             append=append,
             errors=self.render_errors(errors)

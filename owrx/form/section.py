@@ -1,5 +1,6 @@
 from owrx.form.error import FormError
 from owrx.form.input import Input
+from owrx.markup import join, render
 from typing import List
 
 
@@ -12,20 +13,20 @@ class Section(object):
         return input.render(data, errors)
 
     def render_inputs(self, data, errors):
-        return "".join([self.render_input(i, data, errors) for i in self.inputs])
+        return join([self.render_input(i, data, errors) for i in self.inputs])
 
     def classes(self):
         return ["col-12", "settings-section"]
 
     def render(self, data, errors):
-        return """
+        return render("""
             <div class="{classes}">
                 <h3 class="settings-header">
                     {title}
                 </h3>
                 {inputs}
             </div>
-        """.format(
+        """,
             classes=" ".join(self.classes()), title=self.title, inputs=self.render_inputs(data, errors)
         )
 
@@ -62,7 +63,7 @@ class OptionalSection(Section):
         return input.id in self.optional
 
     def render_optional_select(self):
-        return """
+        return render("""
             <hr class="row" />
             <div class="form-group row">
                 <label class="col-form-label col-form-label-sm col-3">
@@ -77,11 +78,11 @@ class OptionalSection(Section):
                     <button type="button" class="btn btn-sm btn-success option-add-button">Add</button>
                 </div>
             </div>
-        """.format(
-            options="".join(
-                """
+        """,
+            options=join(
+                render("""
                     <option value="{value}">{name}</option>
-                """.format(
+                """,
                     value=input.id,
                     name=input.getLabel(),
                 )
@@ -90,12 +91,12 @@ class OptionalSection(Section):
         )
 
     def render_optional_inputs(self, data, errors):
-        return """
+        return render("""
             <div class="optional-inputs" style="display: none;">
                 {inputs}
             </div>
-        """.format(
-            inputs="".join(self.render_input(input, data, errors) for input in self.optional_inputs)
+        """,
+            inputs=join(self.render_input(input, data, errors) for input in self.optional_inputs)
         )
 
     def render_inputs(self, data, errors):

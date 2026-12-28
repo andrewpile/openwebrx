@@ -2,6 +2,7 @@ from owrx.form.input import Input
 from owrx.form.input.validator import Validator
 from owrx.form.error import ValidationError
 from owrx.config import Config
+from owrx.markup import join, render
 
 import logging
 
@@ -24,7 +25,7 @@ class LocationInput(Input):
         super().__init__(id, label, validator=validator)
 
     def render_input_group(self, value, errors):
-        return """
+        return render("""
             <div class="row {rowclass}">
                 {inputs}
             </div>
@@ -32,7 +33,7 @@ class LocationInput(Input):
             <div class="row">
                 <div class="col map-input" data-key="{key}" for="{id}"></div>
             </div>
-        """.format(
+        """,
             id=self.id,
             rowclass="is-invalid" if errors else "",
             inputs=self.render_input(value, errors),
@@ -41,20 +42,20 @@ class LocationInput(Input):
         )
 
     def render_input(self, value, errors):
-        return "".join(self.render_sub_input(value, id, errors) for id in ["lat", "lon"])
+        return join(self.render_sub_input(value, id, errors) for id in ["lat", "lon"])
 
     def render_sub_input(self, value, id, errors):
-        return """
+        return render("""
             <div class="col">
                 <input type="number" class="{classes}" id="{id}" name="{id}" placeholder="{label}" value="{value}"
                 step="any" {disabled}>
             </div>
-        """.format(
+        """,
             id="{0}-{1}".format(self.id, id),
             label=self.label,
             classes=self.input_classes(errors),
             value=value[id],
-            disabled="disabled" if self.disabled else "",
+            disabled=self.disabledAttribute,
         )
 
     def parse(self, data):

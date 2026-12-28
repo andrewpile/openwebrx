@@ -4,6 +4,7 @@ from owrx.service import Services
 from owrx.web.receivers import Receivers
 from owrx.web.repeaters import Repeaters
 from owrx.web.eibi import EIBI
+from owrx.markup import join, render
 from datetime import datetime
 
 import time
@@ -27,7 +28,7 @@ class ServiceController(AuthorizationMixin, WebpageController):
 
     @staticmethod
     def renderServices():
-        return """
+        return render("""
                 <table class='table'>
                     <tr>
                         <th>Service</th>
@@ -39,8 +40,8 @@ class ServiceController(AuthorizationMixin, WebpageController):
                         <td colspan=3>{status}</td>
                     </tr>
                 </table>
-        """.format(
-            services="".join(ServiceController.renderService(c) for c in Services.listAll()),
+        """,
+            services=join(ServiceController.renderService(c) for c in Services.listAll()),
             status=ServiceController.renderStatus()
         )
 
@@ -66,34 +67,23 @@ class ServiceController(AuthorizationMixin, WebpageController):
 
     @staticmethod
     def renderStatus():
-        result = ""
-        ts = ServiceController.lastBooted()
-        if ts > 0:
-            ts = ServiceController.renderTime(ts)
-            result += "<div style='color:#00FF00;text-align:center;'>System booted at {0}.</div>\n".format(ts)
-        ts = ServiceController.lastStarted()
-        if ts > 0:
-            ts = ServiceController.renderTime(ts)
-            result += "<div style='color:#00FF00;text-align:center;'>Server started at {0}.</div>\n".format(ts)
-        ts = EIBI.getSharedInstance().lastDownloaded()
-        if ts > 0:
-            ts = ServiceController.renderTime(ts)
-            result += "<div style='color:#00FF00;text-align:center;'>Shortwave schedule downloaded at {0}.</div>\n".format(ts)
-        else:
-            result += "<div style='color:#FF0000;text-align:center;'>Shortwave schedule not downloaded.</div>\n"
-        ts = Repeaters.getSharedInstance().lastDownloaded()
-        if ts > 0:
-            ts = ServiceController.renderTime(ts)
-            result += "<div style='color:#00FF00;text-align:center;'>Repeaters database downloaded at {0}.</div>\n".format(ts)
-        else:
-            result += "<div style='color:#FF0000;text-align:center;'>Repeaters database not downloaded.</div>\n"
-        ts = Receivers.getSharedInstance().lastDownloaded()
-        if ts > 0:
-            ts = ServiceController.renderTime(ts)
-            result += "<div style='color:#00FF00;text-align:center;'>Receivers database downloaded at {0}.</div>\n".format(ts)
-        else:
-            result += "<div style='color:#FF0000;text-align:center;'>Receivers database not downloaded.</div>\n"
-        return result
+        def line(text, good):
+            color = "#00FF00" if good else "#FF0000"
+            return render("<div style='color:{0};text-align:center;'>{1}</div>\n", color, text)
+
+        def started(what, ts):
+            return line("{0} at {1}.".format(what, ServiceController.renderTime(ts)), True) if ts > 0 else ""
+
+        def downloaded(what, ts):
+            return started(what + " downloaded", ts) or line(what + " not downloaded.", False)
+
+        return join([
+            started("System booted", ServiceController.lastBooted()),
+            started("Server started", ServiceController.lastStarted()),
+            downloaded("Shortwave schedule", EIBI.getSharedInstance().lastDownloaded()),
+            downloaded("Repeaters database", Repeaters.getSharedInstance().lastDownloaded()),
+            downloaded("Receivers database", Receivers.getSharedInstance().lastDownloaded()),
+        ])
 
     @staticmethod
     def renderService(c):
@@ -113,6 +103,6 @@ class ServiceController(AuthorizationMixin, WebpageController):
         # Removing trailing zeros, converting mode to upper case
         freq = re.sub(r"\.?0+$", "", "{0}".format(freq))
         # Format row
-        return "<tr><td>{0}</td><td>{1} {2}</td><td>{3}{4}</td></tr>".format(
+        return render("<tr><td>{0}</td><td>{1} {2}</td><td>{3}{4}</td></tr>",
             c["mode"].upper(), c["sdr"], c["band"], freq, unit
         )
