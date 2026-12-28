@@ -8,7 +8,8 @@ from owrx.controllers.api import ApiController
 from owrx.controllers.metrics import MetricsController
 from owrx.controllers.file import FilesController, FileController
 from owrx.controllers.recordings import (
-    RecordingController, RecordingsController, StationsController, TranscriptController
+    PicturesController, RecordingController, RecordingsController, StationsController, TalkingController,
+    TranscriptController
 )
 from owrx.controllers.clients import ClientController
 from owrx.controllers.services import ServiceController
@@ -228,6 +229,8 @@ class Router(object):
             StaticRoute("/recordings", RecordingsController),
             StaticRoute("/recordings.json", RecordingsController, options={"action": "listAction"}),
             StaticRoute("/stations.json", StationsController),
+            StaticRoute("/pictures.json", PicturesController),
+            StaticRoute("/talking.json", TalkingController),
             RegexRoute("^/recordings/(%s)\\.mp3$" % VoiceLibrary.namePattern, RecordingController),
             RegexRoute("^/recordings/(%s)\\.json$" % VoiceLibrary.namePattern, TranscriptController),
             StaticRoute("/policy", PolicyController),
@@ -287,9 +290,10 @@ class Router(object):
         return self.bannedNets and ip and not ip.is_private and any(ip in net for net in self.bannedNets)
 
     def _setBannedAgents(self, banned: Union[str, None]):
-        # convert comma-separated list of banned agent strings to a regular expression
-        # leaving out empty ones, as these would match every agent
-        agents = [re.escape(x.strip()) for x in (banned or "").split(",") if x.strip()]
+        # clean comma-separated list of banned agent strings
+        # and convert it to a regular expression
+        agents = [re.sub(r"[^a-zA-Z0-9@_\-]", "", x) for x in (banned or "").split(",")]
+        agents = [x for x in agents if x]
         self.bannedAgents = re.compile("|".join(agents)) if agents else None
 
     def _setBannedNets(self, banned: Union[str, None]):

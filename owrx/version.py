@@ -1,6 +1,6 @@
 import re
 
-openwebrx_version = "v1.2.134"
+openwebrx_version = "v1.2.135"
 
 
 def parseVersion(text: str) -> tuple:

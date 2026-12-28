@@ -152,6 +152,7 @@ class CompiledAssetsController(GzipMixin, ModificationAwareController):
             "lib/Utils.js",
             "lib/Clock.js",
             "lib/Chat.js",
+            "lib/SoundTurn.js",
             "lib/UI.js",
         ],
         "map-google.js": [
