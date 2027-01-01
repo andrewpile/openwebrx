@@ -12,6 +12,7 @@ function Spectrum(el) {
     this.data  = [];
     this.shown = null;
     this.drawn = 0;
+    this.due   = 0;
     this.peaks = new SpectrumPeaks();
 
     // Make sure canvas fills the container
@@ -22,6 +23,9 @@ function Spectrum(el) {
 // The line rises at once, and falls slower, so that short signals can be seen
 Spectrum.RISE_MSEC = 25;
 Spectrum.FALL_MSEC = 220;
+
+// Fast screens refresh 120 times a second or more, which the eye does not need here
+Spectrum.FRAME_MSEC = 1000 / 60;
 
 Spectrum.prototype.update = function(data) {
     // Do not update if not drawing or no canvas
@@ -116,6 +120,9 @@ Spectrum.prototype.open = function() {
     var me = this;
     var frame = function(now) {
         me.timer = requestAnimationFrame(frame);
+        // Frames never come exactly on time, so take one that is a little early
+        if (now < me.due - 2) return;
+        me.due = Math.max(me.due + Spectrum.FRAME_MSEC, now);
         me.draw(now);
     };
     this.timer = requestAnimationFrame(frame);
