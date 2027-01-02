@@ -190,12 +190,13 @@ body.mobile #webrx-page-container select {
 }
 
 body.mobile #openwebrx-swatches {
+    grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
     flex: 0 1 262px;
     margin-left: 8px;
 }
 
 body.mobile .openwebrx-swatch {
-    flex: 1;
+    width: auto;
     height: 34px;
 }
 

@@ -1,9 +1,9 @@
 import re
 
-openwebrx_version = "v1.2.135"
+_versionstring = "1.2.135"
+openwebrx_version = "v{0}".format(_versionstring)
 
 
-def parseVersion(text: str) -> tuple:
-    """Numbers of a version, to compare it with others. Ignores what comes before and after, as in "v2.7.0-rc1"."""
+def parseVersion(text):
     match = re.search(r"\d+(\.\d+)*", text)
     return tuple(int(n) for n in match.group(0).split(".")) if match else ()

@@ -1,10 +1,17 @@
 from glob import glob
-from setuptools import find_namespace_packages, setup
-from owrx.version import openwebrx_version
+from setuptools import setup
+from owrx.version import _versionstring
+
+try:
+    from setuptools import find_namespace_packages
+except ImportError:
+    from setuptools import PEP420PackageFinder
+
+    find_namespace_packages = PEP420PackageFinder.find
 
 setup(
     name="OpenWebRX",
-    version=openwebrx_version.lstrip("v"),
+    version=_versionstring,
     packages=find_namespace_packages(
         include=[
             "owrx*",
