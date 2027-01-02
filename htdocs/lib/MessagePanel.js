@@ -4,11 +4,46 @@ function MessagePanel(el) {
     this.initClearButton();
 }
 
+// Modes shown by this panel.
+MessagePanel.prototype.modes = [];
+
+// Table columns. Name is the CSS class, while optional style and span
+// only apply to the table body.
+MessagePanel.prototype.columns = [];
+
 MessagePanel.prototype.supportsMessage = function(message) {
-    return false;
+    return this.modes.includes(message.mode);
 };
 
 MessagePanel.prototype.render = function() {
+    var titles = this.columns.map((c) => Utils.html`<th class="${c.name}">${c.title}</th>`);
+    $(this.el).append('<table><thead><tr>' + titles.join('') + '</tr></thead><tbody></tbody></table>');
+};
+
+// Make table cells out of values, one per column. The values are text,
+// unless they are ready-made markup (see Utils.html).
+MessagePanel.prototype.makeCells = function(values) {
+    return new Html(this.columns.map(function(c, i) {
+        var style = c.style? Utils.html` style="${c.style}"` : '';
+        var span  = c.span? Utils.html` colspan="${c.span}"` : '';
+        return Utils.html`<td class="${c.name}"${style}${span}>${values[i]}</td>`;
+    }).join(''));
+};
+
+// Make a dotted line with an attribute name and its value.
+MessagePanel.prototype.makeAttr = function(name, value) {
+    return Utils.html`<div style="border-bottom:1px dotted;"><span style="float:left;">${name
+        }</span><span style="float:right;word-break:break-all;">${value}</span></div>`;
+};
+
+// Append a table row with given cells.
+MessagePanel.prototype.addRow = function(cells) {
+    return $('<tr>' + cells + '</tr>').appendTo($(this.el).find('tbody'));
+};
+
+// Append a table row starting a message, marked with the sender's color.
+MessagePanel.prototype.addHead = function(values, color) {
+    this.addRow(this.makeCells(values)).addClass('head').css('--sender', color || '');
 };
 
 MessagePanel.prototype.pushMessage = function(message) {
@@ -66,27 +101,15 @@ function WsjtMessagePanel(el) {
 
 WsjtMessagePanel.prototype = Object.create(MessagePanel.prototype);
 
-WsjtMessagePanel.prototype.supportsMessage = function(message) {
-    return this.modes.indexOf(message['mode']) >= 0;
-};
-
-WsjtMessagePanel.prototype.render = function() {
-    $(this.el).append($(
-        '<table>' +
-            '<thead><tr>' +
-                '<th class="time">UTC</th>' +
-                '<th class="decimal">dB</th>' +
-                '<th class="decimal">DT</th>' +
-                '<th class="decimal freq">Freq</th>' +
-                '<th class="message">Message</th>' +
-            '</tr></thead>' +
-            '<tbody></tbody>' +
-        '</table>'
-    ));
-};
+WsjtMessagePanel.prototype.columns = [
+    { title: 'UTC', name: 'time' },
+    { title: 'dB', name: 'decimal' },
+    { title: 'DT', name: 'decimal' },
+    { title: 'Freq', name: 'decimal freq' },
+    { title: 'Message', name: 'message', style: 'font-family:monospace;' }
+];
 
 WsjtMessagePanel.prototype.pushMessage = function(msg) {
-    var $b = $(this.el).find('tbody');
     var linkedmsg = msg['msg'];
     var matches;
 
@@ -97,70 +120,37 @@ WsjtMessagePanel.prototype.pushMessage = function(msg) {
                 Utils.linkifyCallsign(matches[2]) : matches[2];
             var locator = matches[5] && matches[5]!=='RR73'?
                 Utils.linkifyLocator(matches[5]) : matches[4];
-            linkedmsg = Utils.htmlEscape(matches[1]) + destination
-                + ' ' + Utils.linkifyCallsign(matches[3])
-                + ' ' + locator;
-        } else {
-            linkedmsg = Utils.htmlEscape(linkedmsg);
+            linkedmsg = Utils.html`${matches[1]}${destination} ${Utils.linkifyCallsign(matches[3])} ${locator}`;
         }
     } else if (this.beaconModes.indexOf(msg['mode']) >= 0) {
         matches = linkedmsg.match(/([A-Z0-9]+)\s([A-R]{2}[0-9]{2})\s([0-9]+)/);
         if (matches) {
-            linkedmsg = Utils.linkifyCallsign(matches[1])
-                + ' ' + Utils.linkifyLocator(matches[2])
-                + ' ' + Utils.htmlEscape(matches[3]);
-        } else {
-            linkedmsg = Utils.htmlEscape(linkedmsg);
+            linkedmsg = Utils.html`${Utils.linkifyCallsign(matches[1])} ${Utils.linkifyLocator(matches[2])} ${matches[3]}`;
         }
     }
-    $b.append($(
-        '<tr data-timestamp="' + msg['timestamp'] + '">' +
-        '<td class="time">' + Utils.HHMMSS(msg['timestamp']) + '</td>' +
-        '<td class="decimal">' + msg['db'] + '</td>' +
-        '<td class="decimal">' + msg['dt'] + '</td>' +
-        '<td class="decimal freq">' + msg['freq'] + '</td>' +
-        '<td class="message" style="font-family:monospace;">' + linkedmsg + '</td>' +
-        '</tr>'
-    ));
+    this.addRow(this.makeCells([
+        Utils.HHMMSS(msg['timestamp']), msg['db'], msg['dt'], msg['freq'], linkedmsg
+    ])).attr('data-timestamp', msg['timestamp']);
     this.scrollToBottom();
 }
-
-$.fn.wsjtMessagePanel = function(){
-    if (!this.data('panel')) {
-        this.data('panel', new WsjtMessagePanel(this));
-    }
-    return this.data('panel');
-};
 
 function PacketMessagePanel(el) {
     MessagePanel.call(this, el);
     this.initClearTimer();
-    this.modes = ['APRS', 'AIS', 'SONDE'];
 }
 
 PacketMessagePanel.prototype = Object.create(MessagePanel.prototype);
 
-PacketMessagePanel.prototype.supportsMessage = function(message) {
-    return this.modes.indexOf(message['mode']) >= 0;
-};
+PacketMessagePanel.prototype.modes = ['APRS', 'AIS', 'SONDE'];
 
-PacketMessagePanel.prototype.render = function() {
-    $(this.el).append($(
-        '<table>' +
-            '<thead><tr>' +
-                '<th class="time">UTC</th>' +
-                '<th class="callsign">Callsign</th>' +
-                '<th class="coord">Coord</th>' +
-                '<th class="message">Comment</th>' +
-            '</tr></thead>' +
-            '<tbody></tbody>' +
-        '</table>'
-    ));
-};
+PacketMessagePanel.prototype.columns = [
+    { title: 'UTC', name: 'time' },
+    { title: 'Callsign', name: 'callsign' },
+    { title: 'Coord', name: 'coord' },
+    { title: 'Comment', name: 'message' }
+];
 
 PacketMessagePanel.prototype.pushMessage = function(msg) {
-    var $b = $(this.el).find('tbody');
-
     if (msg.type && msg.type === 'thirdparty' && msg.forwarded) {
         msg = msg.forwarded;
     }
@@ -181,7 +171,6 @@ PacketMessagePanel.prototype.pushMessage = function(msg) {
 
     var timestamp = msg.timestamp? Utils.HHMMSS(msg.timestamp) : '';
 
-    var link = '';
     var classes = [];
     var styles = {};
     var overlay = '';
@@ -199,31 +188,23 @@ PacketMessagePanel.prototype.pushMessage = function(msg) {
             var s = {};
             s['background-position-x'] = -(msg.symbol.tableindex % 16) * 15 + 'px';
             s['background-position-y'] = -Math.floor(msg.symbol.tableindex / 16) * 15 + 'px';
-            overlay = '<div class="aprs-symbol aprs-symboltable-overlay" style="' + stylesToString(s) + '"></div>';
+            overlay = Utils.html`<div class="aprs-symbol aprs-symboltable-overlay" style="${stylesToString(s)}"></div>`;
         }
     } else if (msg.lat && msg.lon) {
         classes.push('openwebrx-maps-pin');
-        overlay = '<svg viewBox="0 0 20 35"><use xlink:href="static/gfx/svg-defs.svg#maps-pin"></use></svg>';
+        overlay = Utils.html`<svg viewBox="0 0 20 35"><use xlink:href="static/gfx/svg-defs.svg#maps-pin"></use></svg>`;
     }
-    var attrs = [
-        'class="' + classes.join(' ') + '"',
-        'style="' + stylesToString(styles) + '"'
-    ].join(' ');
-    if (msg.lat && msg.lon) {
-        link = Utils.linkToMap(source, overlay, attrs);
-    } else {
-        link = '<div ' + attrs + '>' + overlay + '</div>'
-    }
+    var attrs = Utils.html`class="${classes.join(' ')}" style="${stylesToString(styles)}"`;
+    var link  = Utils.linkToMap(msg.lat && msg.lon? source : null, overlay, attrs);
 
     // Compose comment
     var comment = msg.comment || msg.message || '';
     if (comment !== '') {
-        // Escape all special characters
-        comment = Utils.htmlEscape(comment);
+        // Show comment as it is
     } else if (msg.weather) {
         // Add weather readings
         if (msg.weather.temperature) {
-            comment += 'Temperature ' + msg.weather.temperature.toFixed(1) + '&deg;C';
+            comment += 'Temperature ' + msg.weather.temperature.toFixed(1) + '°C';
         }
         if (msg.weather.humidity) {
             comment += (comment? ', ':'') + 'Humidity ' + msg.weather.humidity + '%';
@@ -235,8 +216,8 @@ PacketMessagePanel.prototype.pushMessage = function(msg) {
         // Add position readings
         if (msg.altitude) {
             comment += 'Altitude ' + msg.altitude.toFixed(0) + ' m';
-            if (msg.vspeed > 0) comment += ' &uarr;' + msg.vspeed.toFixed(1) + ' m/s';
-            if (msg.vspeed < 0) comment += ' &darr;' + (-msg.vspeed).toFixed(1) + ' m/s';
+            if (msg.vspeed > 0) comment += ' ↑' + msg.vspeed.toFixed(1) + ' m/s';
+            if (msg.vspeed < 0) comment += ' ↓' + (-msg.vspeed).toFixed(1) + ' m/s';
         }
         if (msg.speed) {
             comment += (comment? ', ':'') + 'Speed ' + msg.speed.toFixed(1) + ' km/h';
@@ -244,35 +225,20 @@ PacketMessagePanel.prototype.pushMessage = function(msg) {
         }
     } else if (msg.device) {
         // Add device model and manufacturer
-        comment = msg.device.manufacturer?
-            msg.device.manufacturer + ' ' + msg.device.device : msg.device;
+        comment = Utils.deviceName(msg.device);
     } else if (msg.country) {
         // Add country flag and name in lieu of comment
-        comment = Lookup.cdata2country([msg.ccode, msg.country]);
+        comment = new Html(Lookup.cdata2country([msg.ccode, Utils.htmlEscape(msg.country)]));
     } else if (msg.mode === 'AIS') {
         // Get country flag and name from the MMSI
-        comment = Lookup.mmsi2country(source);
+        comment = new Html(Lookup.mmsi2country(source));
     }
 
     // Linkify source based on what it is (sonde, vessel, or HAM callsign)
     source = Utils.linkifyByMode(msg.mode, source);
 
-    $b.append($(
-        '<tr>' +
-        '<td class="time">' + timestamp + '</td>' +
-        '<td class="callsign">' + source + '</td>' +
-        '<td class="coord">' + link + '</td>' +
-        '<td class="message">' + comment + '</td>' +
-        '</tr>'
-    ));
+    this.addRow(this.makeCells([timestamp, source, link, comment]));
     this.scrollToBottom();
-};
-
-$.fn.packetMessagePanel = function() {
-    if (!this.data('panel')) {
-        this.data('panel', new PacketMessagePanel(this));
-    }
-    return this.data('panel');
 };
 
 PocsagMessagePanel = function(el) {
@@ -282,38 +248,16 @@ PocsagMessagePanel = function(el) {
 
 PocsagMessagePanel.prototype = Object.create(MessagePanel.prototype);
 
-PocsagMessagePanel.prototype.supportsMessage = function(message) {
-    return message['mode'] === 'Pocsag';
-};
+PocsagMessagePanel.prototype.modes = ['Pocsag'];
 
-PocsagMessagePanel.prototype.render = function() {
-    $(this.el).append($(
-        '<table>' +
-            '<thead><tr>' +
-                '<th class="address">Address</th>' +
-                '<th class="message">Message</th>' +
-            '</tr></thead>' +
-            '<tbody></tbody>' +
-        '</table>'
-    ));
-};
+PocsagMessagePanel.prototype.columns = [
+    { title: 'Address', name: 'address' },
+    { title: 'Message', name: 'message' }
+];
 
 PocsagMessagePanel.prototype.pushMessage = function(msg) {
-    var $b = $(this.el).find('tbody');
-    $b.append($(
-        '<tr>' +
-            '<td class="address">' + msg.address + '</td>' +
-            '<td class="message">' + Utils.htmlEscape(msg.message) + '</td>' +
-        '</tr>'
-    ));
+    this.addRow(this.makeCells([msg.address, msg.message]));
     this.scrollToBottom();
-};
-
-$.fn.pocsagMessagePanel = function() {
-    if (!this.data('panel')) {
-        this.data('panel', new PocsagMessagePanel(this));
-    }
-    return this.data('panel');
 };
 
 PageMessagePanel = function(el) {
@@ -323,87 +267,47 @@ PageMessagePanel = function(el) {
 
 PageMessagePanel.prototype = Object.create(MessagePanel.prototype);
 
-PageMessagePanel.prototype.supportsMessage = function(message) {
-    return (message['mode'] === 'FLEX') || (message['mode'] === 'POCSAG');
-};
+PageMessagePanel.prototype.modes = ['FLEX', 'POCSAG'];
 
-PageMessagePanel.prototype.render = function() {
-    $(this.el).append($(
-        '<table>' +
-            '<thead><tr>' +
-                '<th class="address">CapCode</th>' +
-                '<th class="mode">Mode</th>' +
-                '<th class="timestamp">Time</th>' +
-            '</tr></thead>' +
-            '<tbody></tbody>' +
-        '</table>'
-    ));
-};
+PageMessagePanel.prototype.columns = [
+    { title: 'CapCode', name: 'address' },
+    { title: 'Mode', name: 'mode' },
+    { title: 'Time', name: 'timestamp', style: 'text-align:right;' }
+];
 
 PageMessagePanel.prototype.pushMessage = function(msg) {
     // Get channel from the message (FLEX only)
     var channel = msg.hasOwnProperty('channel')? '/' + msg.channel : '';
 
-
     // Append message header (address, time, etc)
-    var $b = $(this.el).find('tbody');
-    $b.append($(
-        '<tr>' +
-            '<td class="address">' + msg.address + '</td>' +
-            '<td class="mode">' + msg.mode + msg.baud + channel + '</td>' +
-            '<td class="timestamp" style="text-align:right;">' + Utils.HHMMSS(msg.timestamp) + '</td>' +
-        '</tr>'
-    ).addClass('head').css('--sender', msg.color || ''));
+    this.addHead([msg.address, msg.mode + msg.baud + channel, Utils.HHMMSS(msg.timestamp)], msg.color);
 
     // Append message body (text)
     if (msg.hasOwnProperty('message')) {
-        $b.append($(
-            '<tr><td class="message" colspan="3">' +
-            Utils.htmlEscape(msg.message) +
-            '</td></tr>'
-        ));
+        this.addRow(Utils.html`<td class="message" colspan="3">${msg.message}</td>`);
     }
 
     // Jump list to the last received message
     this.scrollToBottom();
 };
 
-$.fn.pageMessagePanel = function() {
-    if (!this.data('panel')) {
-        this.data('panel', new PageMessagePanel(this));
-    }
-    return this.data('panel');
-};
-
 HfdlMessagePanel = function(el) {
     MessagePanel.call(this, el);
     this.initClearTimer();
-    this.modes = ['HFDL', 'VDL2', 'ADSB', 'ACARS', 'UAT'];
 }
 
 HfdlMessagePanel.prototype = Object.create(MessagePanel.prototype);
 
-HfdlMessagePanel.prototype.supportsMessage = function(message) {
-    return this.modes.indexOf(message['mode']) >= 0;
-};
+HfdlMessagePanel.prototype.modes = ['HFDL', 'VDL2', 'ADSB', 'ACARS', 'UAT'];
 
-HfdlMessagePanel.prototype.render = function() {
-    $(this.el).append($(
-        '<table>' +
-            '<thead><tr>' +
-                '<th class="timestamp">Time</th>' +
-                '<th class="flight">Flight</th>' +
-                '<th class="aircraft">Aircraft</th>' +
-                '<th class="data">Data</th>' +
-            '</tr></thead>' +
-            '<tbody></tbody>' +
-        '</table>'
-    ));
-};
+HfdlMessagePanel.prototype.columns = [
+    { title: 'Time', name: 'timestamp' },
+    { title: 'Flight', name: 'flight' },
+    { title: 'Aircraft', name: 'aircraft' },
+    { title: 'Data', name: 'data', style: 'text-align:left;' }
+];
 
 HfdlMessagePanel.prototype.pushMessage = function(msg) {
-    var data   = msg.type?   msg.type : '';
-
     // Only linkify ICAO-compliant flight IDs
     var flight =
       !msg.flight? ''
@@ -416,7 +320,7 @@ HfdlMessagePanel.prototype.pushMessage = function(msg) {
     : '';
 
     var tstamp =
-      msg.msgtime?   '<b>' + msg.msgtime + '</b>'
+      msg.msgtime?   Utils.html`<b>${msg.msgtime}</b>`
     : msg.timestamp? Utils.HHMMSS(msg.timestamp)
     : '';
 
@@ -425,12 +329,12 @@ HfdlMessagePanel.prototype.pushMessage = function(msg) {
     if (msg.lat && msg.lon) {
         data += '@' + msg.lat.toFixed(4) + ',' + msg.lon.toFixed(4);
     }
-    if (msg.altitude)    data += ' &UpArrowBar;' + msg.altitude + 'ft';
-    if (msg.vspeed>0)    data += ' &UpperRightArrow;' + msg.vspeed + 'ft/m';
-    if (msg.vspeed<0)    data += ' &LowerRightArrow;' + (-msg.vspeed) + 'ft/m';
-    if (msg.speed)       data += ' &rightarrow;' + msg.speed + 'kt';
-    if (msg.origin)      data += ' &lsh;' + msg.origin;
-    if (msg.destination) data += ' &rdsh;' + msg.destination;
+    if (msg.altitude)    data += ' ⤒' + msg.altitude + 'ft';
+    if (msg.vspeed>0)    data += ' ↗' + msg.vspeed + 'ft/m';
+    if (msg.vspeed<0)    data += ' ↘' + (-msg.vspeed) + 'ft/m';
+    if (msg.speed)       data += ' →' + msg.speed + 'kt';
+    if (msg.origin)      data += ' ↰' + msg.origin;
+    if (msg.destination) data += ' ↳' + msg.destination;
 
     // If no location data in the message, use message type as data
     if (!data.length && msg.type) data = msg.type;
@@ -447,32 +351,15 @@ HfdlMessagePanel.prototype.pushMessage = function(msg) {
     //}
 
     // Append report
-    var $b = $(this.el).find('tbody');
-    $b.append($(
-        '<tr>' +
-            '<td class="timestamp">' + tstamp + '</td>' +
-            '<td class="flight">' + flight + '</td>' +
-            '<td class="aircraft">' + aircraft + '</td>' +
-            '<td class="data" style="text-align:left;">' + data + '</td>' +
-        '</tr>'
-    ).addClass('head').css('--sender', msg.color || ''));
+    this.addHead([tstamp, flight, aircraft, data], msg.color);
 
     // Append messsage if present
     if (msg.message) {
-        $b.append($(
-            '<tr><td class="message" colspan="4">' + Utils.htmlEscape(msg.message) + '</td></tr>'
-        ));
+        this.addRow(Utils.html`<td class="message" colspan="4">${msg.message}</td>`);
     }
 
     // Jump list to the last received message
     this.scrollToBottom();
-};
-
-$.fn.hfdlMessagePanel = function() {
-    if (!this.data('panel')) {
-        this.data('panel', new HfdlMessagePanel(this));
-    }
-    return this.data('panel');
 };
 
 AdsbMessagePanel = function(el) {
@@ -482,36 +369,26 @@ AdsbMessagePanel = function(el) {
 
 AdsbMessagePanel.prototype = Object.create(MessagePanel.prototype);
 
-AdsbMessagePanel.prototype.supportsMessage = function(message) {
-    return message['mode'] === 'ADSB-LIST';
-};
+AdsbMessagePanel.prototype.modes = ['ADSB-LIST'];
 
-AdsbMessagePanel.prototype.render = function() {
-    $(this.el).append($(
-        '<table>' +
-            '<thead><tr>' +
-                '<th class="flight">Flight</th>' +
-                '<th class="aircraft">Aircraft</th>' +
-                '<th class="squawk">Squawk</th>' +
-                '<th class="distance">Dist</th>' +
-                '<th class="altitude">Alt&nbsp;(ft)</th>' +
-                '<th class="speed">Speed&nbsp;(kt)</th>' +
-                '<th class="rssi">Signal</th>' +
-            '</tr></thead>' +
-            '<tbody></tbody>' +
-        '</table>'
-    ));
-};
+AdsbMessagePanel.prototype.columns = [
+    { title: 'Flight', name: 'flight' },
+    { title: 'Aircraft', name: 'aircraft' },
+    { title: 'Squawk', name: 'squawk' },
+    { title: 'Dist', name: 'distance' },
+    { title: 'Alt\u00a0(ft)', name: 'altitude' },
+    { title: 'Speed\u00a0(kt)', name: 'speed' },
+    { title: 'Signal', name: 'rssi' }
+];
 
 AdsbMessagePanel.prototype.pushMessage = function(msg) {
     // Must have list of aircraft
     if (!msg.aircraft) return;
 
     // Create new table body
-    var body = '';
-    msg.aircraft.forEach(entry => {
+    var body = msg.aircraft.map(entry => {
         // Signal strength
-        var rssi = entry.rssi? entry.rssi + '&nbsp;dB' : '';
+        var rssi = entry.rssi? entry.rssi + '\u00a0dB' : '';
 
         // Flight identificators
         var flight =
@@ -524,28 +401,27 @@ AdsbMessagePanel.prototype.pushMessage = function(msg) {
 
         // Add country flag
         var flag = entry.ccode && Lookup.ccode2flag(entry.ccode);
-        if (flag) aircraft = flag + '&nbsp;' + aircraft;
+        if (flag) aircraft = Utils.html`${new Html(flag)}&nbsp;${aircraft}`;
 
         // Altitude and climb / descent
         var alt  = entry.altitude? '' + entry.altitude : '';
         if (entry.vspeed) {
             var vspeed = entry.vspeed;
-            vspeed = vspeed>0? vspeed + '&uarr;' : (-vspeed) + '&darr;';
-            alt    = vspeed + '&nbsp'.repeat(6 - alt.length) + alt;
+            vspeed = vspeed>0? vspeed + '↑' : (-vspeed) + '↓';
+            alt    = vspeed + '\u00a0'.repeat(6 - alt.length) + alt;
         }
 
         // Speed and direction
         var speed = entry.speed? '' + entry.speed : '';
         if (entry.course) {
             var dir = Utils.degToCompass(entry.course);
-            speed = dir + '&nbsp'.repeat(5 - speed.length) + speed;
+            speed = dir + '\u00a0'.repeat(5 - speed.length) + speed;
         }
 
         // Replace squawk with emergency status, if present
         var squawk = entry.squawk? entry.squawk : '';
         if (entry.emergency && (entry.emergency!=='NONE')) {
-            squawk = '<div style="color:white;background-color:red;"><b>&nbsp;'
-                + entry.emergency + '&nbsp;</b></div>';
+            squawk = Utils.html`<div style="color:white;background-color:red;"><b>&nbsp;${entry.emergency}&nbsp;</b></div>`;
         }
 
         // Compute distance to the receiver
@@ -557,30 +433,15 @@ AdsbMessagePanel.prototype.pushMessage = function(msg) {
                    : entry.flight?   entry.flight
                    : null;
 
-            distance = Utils.distanceKm(entry, receiver_pos) + '&nbsp;km';
+            distance = Utils.distanceKm(entry, receiver_pos) + '\u00a0km';
             if (id) distance = Utils.linkToMap(id, distance);
         }
 
-        body += '<tr>'
-            + '<td class="flight">'   + flight   + '</td>'
-            + '<td class="aircraft">' + aircraft + '</td>'
-            + '<td class="squawk">'   + squawk   + '</td>'
-            + '<td class="distance">' + distance + '</td>'
-            + '<td class="altitude">' + alt      + '</td>'
-            + '<td class="speed">'    + speed    + '</td>'
-            + '<td class="rssi">'     + rssi     + '</td>'
-            + '</tr>\n';
+        return '<tr>' + this.makeCells([flight, aircraft, squawk, distance, alt, speed, rssi]) + '</tr>';
     });
 
     // Assign new table body
-    $(this.el).find('tbody').html(body);
-};
-
-$.fn.adsbMessagePanel = function() {
-    if (!this.data('panel')) {
-        this.data('panel', new AdsbMessagePanel(this));
-    }
-    return this.data('panel');
+    $(this.el).find('tbody').html(body.join(''));
 };
 
 DscMessagePanel = function(el) {
@@ -590,23 +451,14 @@ DscMessagePanel = function(el) {
 
 DscMessagePanel.prototype = Object.create(MessagePanel.prototype);
 
-DscMessagePanel.prototype.supportsMessage = function(message) {
-    return message['mode'] === 'DSC';
-};
+DscMessagePanel.prototype.modes = ['DSC'];
 
-DscMessagePanel.prototype.render = function() {
-    $(this.el).append($(
-        '<table>' +
-            '<thead><tr>' +
-                '<th class="timestamp">UTC</th>' +
-                '<th class="src">From</th>' +
-                '<th class="dst">To</th>' +
-                '<th class="data">Data</th>' +
-            '</tr></thead>' +
-            '<tbody></tbody>' +
-        '</table>'
-    ));
-};
+DscMessagePanel.prototype.columns = [
+    { title: 'UTC', name: 'timestamp' },
+    { title: 'From', name: 'src' },
+    { title: 'To', name: 'dst' },
+    { title: 'Data', name: 'data', style: 'text-align:left;' }
+];
 
 DscMessagePanel.prototype.pushMessage = function(msg) {
     var src    = msg.src? Utils.linkifyVessel(msg.src) : '';
@@ -620,56 +472,36 @@ DscMessagePanel.prototype.pushMessage = function(msg) {
 
     // Format timestamp
     var timestamp =
-      msg.time?      '<b>' + msg.time + '</b>'
+      msg.time?      Utils.html`<b>${msg.time}</b>`
     : msg.timestamp? Utils.HHMMSS(msg.timestamp)
     : '';
 
     // Format debugging data
-    var symbols = '';
-    if (msg.data) {
-        symbols = msg.data.replace(
-            /(.*)\|(.*)/, ' $1<span style="opacity:0.5;"> | $2 &hellip;</span>'
-        );
-    }
+    var symbols = Utils.htmlEscape(msg.data).replace(
+        /(.*)\|(.*)/, ' $1<span style="opacity:0.5;"> | $2 &hellip;</span>'
+    );
 
     // Combine remaining attributes into a message
     var message = (
-      (msg.distress? ' ' + msg.distress : '')
-    + (msg.id?     ' SHIP ' + Utils.linkifyVessel(msg.id) : '')
-    + (msg.loc?    ' AT ' + msg.loc : '')
-    + (msg.num?    ' DIAL ' + msg.num : '')
-    + (msg.rxfreq? ' RX ' + Utils.printFreq(msg.rxfreq) : '')
-    + (msg.txfreq? ' TX ' + Utils.printFreq(msg.txfreq) : '')
+      (msg.distress? Utils.html` ${msg.distress}` : '')
+    + (msg.id?     Utils.html` SHIP ${Utils.linkifyVessel(msg.id)}` : '')
+    + (msg.loc?    Utils.html` AT ${msg.loc}` : '')
+    + (msg.num?    Utils.html` DIAL ${msg.num}` : '')
+    + (msg.rxfreq? Utils.html` RX ${Utils.printFreq(msg.rxfreq)}` : '')
+    + (msg.txfreq? Utils.html` TX ${Utils.printFreq(msg.txfreq)}` : '')
     + symbols
     ).trim();
 
     // Append report
-    var $b = $(this.el).find('tbody');
-    $b.append($(
-        '<tr>' +
-            '<td class="timestamp">' + timestamp + '</td>' +
-            '<td class="src">' + src + '</td>' +
-            '<td class="dst">' + dst + '</td>' +
-            '<td class="data" style="text-align:left;">' + data + '</td>' +
-        '</tr>'
-    ).addClass('head').css('--sender', msg.color || ''));
+    this.addHead([timestamp, src, dst, data], msg.color);
 
     // Append messsage if present
     if (message) {
-        $b.append($(
-            '<tr><td class="message" colspan="4">' + message + '</td></tr>'
-        ));
+        this.addRow('<td class="message" colspan="4">' + message + '</td>');
     }
 
     // Jump list to the last received message
     this.scrollToBottom();
-};
-
-$.fn.dscMessagePanel = function() {
-    if (!this.data('panel')) {
-        this.data('panel', new DscMessagePanel(this));
-    }
-    return this.data('panel');
 };
 
 IsmMessagePanel = function(el) {
@@ -681,31 +513,13 @@ IsmMessagePanel = function(el) {
 
 IsmMessagePanel.prototype = Object.create(MessagePanel.prototype);
 
-IsmMessagePanel.prototype.supportsMessage = function(message) {
-    return (message['mode'] === 'ISM') || (message['mode'] === 'WMBUS');
-};
+IsmMessagePanel.prototype.modes = ['ISM', 'WMBUS'];
 
-IsmMessagePanel.prototype.render = function() {
-    $(this.el).append($(
-        '<table>' +
-            '<thead><tr>' +
-                '<th class="address">ID</th>' +
-                '<th class="device">Device</th>' +
-                '<th class="timestamp">Time</th>' +
-            '</tr></thead>' +
-            '<tbody></tbody>' +
-        '</table>'
-    ));
-};
-
-IsmMessagePanel.prototype.formatAttr = function(msg, key) {
-    return('<td class="attr" colspan="2">' +
-        '<div style="border-bottom:1px dotted;">' +
-        '<span style="float:left;">' + Utils.htmlEscape(key) + '</span>' +
-        '<span style="float:right;word-break:break-all;">' + Utils.htmlEscape(msg[key]) + '</span>' +
-        '</div></td>'
-    );
-};
+IsmMessagePanel.prototype.columns = [
+    { title: 'ID', name: 'address' },
+    { title: 'Device', name: 'device' },
+    { title: 'Time', name: 'timestamp', style: 'text-align:right;', span: 2 }
+];
 
 IsmMessagePanel.prototype.pushMessage = function(msg) {
     // Get basic information
@@ -714,175 +528,116 @@ IsmMessagePanel.prototype.pushMessage = function(msg) {
     var tstamp  = msg.timestamp? Utils.HHMMSS(msg.timestamp) : '';
 
     // Append message header (address, time, etc)
-    var $b = $(this.el).find('tbody');
-    $b.append($(
-        '<tr>' +
-            '<td class="address">' + Utils.htmlEscape(address) + '</td>' +
-            '<td class="device">' + Utils.htmlEscape(device) + '</td>' +
-            '<td class="timestamp" style="text-align:right;" colspan="2">' + tstamp + '</td>' +
-        '</tr>'
-    ).addClass('head').css('--sender', msg.color || ''));
+    this.addHead([address, device, tstamp], msg.color);
 
     // Append attributes in pairs, skip basic information
     var last = null;
     for (var key in msg) {
         if (this.basicInfo.indexOf(key) < 0) {
-            var cell = this.formatAttr(msg, key);
+            var cell = Utils.html`<td class="attr" colspan="2">${this.makeAttr(key, msg[key])}</td>`;
             if (!last) {
                 last = cell;
             } else {
-                $b.append($('<tr>' + last + cell + '</tr>'));
+                this.addRow(last + cell);
                 last = null;
             }
         }
     }
 
     // Last row
-    if (last) $b.append($('<tr>' + last + '<td class="attr"/></tr>'));
+    if (last) this.addRow(last + '<td class="attr"/>');
 
     // Jump list to the last received message
     this.scrollToBottom();
 };
 
-$.fn.ismMessagePanel = function() {
-    if (!this.data('panel')) {
-        this.data('panel', new IsmMessagePanel(this));
+// Panel showing pictures as they are being received.
+ImageMessagePanel = function(el) {
+    MessagePanel.call(this, el);
+    this.initClearTimer();
+}
+
+ImageMessagePanel.prototype = Object.create(MessagePanel.prototype);
+
+// Append a new canvas for a picture.
+ImageMessagePanel.prototype.addImage = function(msg, mode) {
+    var f = msg.frequency>0? ' at ' + Math.floor(msg.frequency/1000) + 'kHz' : '';
+    var $row = this.addRow(this.makeCells([
+        Utils.html`<div>${msg.timestamp} ${msg.width}x${msg.height} ${mode}${f}</div><div><canvas class="frame" id="${
+            msg.filename}" width="${msg.width}" height="${msg.height}"></canvas></div>`
+    ]));
+    var $canvas = $row.find('canvas');
+    $canvas.parent().on('click', function() { Utils.saveCanvas(msg.filename); });
+    this.scrollToBottom();
+    // Save canvas context for future use
+    this.ctx = $canvas[0].getContext("2d");
+};
+
+// Draw a line of pixels, either grayscale or BMP BGR.
+ImageMessagePanel.prototype.drawLine = function(msg, pixels, depth) {
+    var img = this.ctx.createImageData(msg.width, 1);
+    // Convert to HTML RGBA pixels
+    for (var x = 0; x < msg.width; x++) {
+        for (var c = 0; c < 3; c++) {
+            img.data[x*4 + c] = pixels.charCodeAt(depth==8? x : x*3 + 2 - c);
+        }
+        img.data[x*4 + 3] = 0xFF;
     }
-    return this.data('panel');
+    // Render scanline
+    this.ctx.putImageData(img, 0, msg.line);
 };
 
 SstvMessagePanel = function(el) {
-    MessagePanel.call(this, el);
-    this.initClearTimer();
+    ImageMessagePanel.call(this, el);
 }
 
-SstvMessagePanel.prototype = Object.create(MessagePanel.prototype);
+SstvMessagePanel.prototype = Object.create(ImageMessagePanel.prototype);
 
-SstvMessagePanel.prototype.supportsMessage = function(message) {
-    return message['mode'] === 'SSTV';
-};
+SstvMessagePanel.prototype.modes = ['SSTV'];
 
-SstvMessagePanel.prototype.render = function() {
-    $(this.el).append($(
-        '<table>' +
-            '<thead><tr>' +
-                '<th class="message">TV</th>' +
-            '</tr></thead>' +
-            '<tbody></tbody>' +
-        '</table>'
-    ));
-};
+SstvMessagePanel.prototype.columns = [{ title: 'TV', name: 'message' }];
 
 SstvMessagePanel.prototype.pushMessage = function(msg) {
-    var $b = $(this.el).find('tbody');
-    if(msg.hasOwnProperty('message')) {
-        // Append a new debug message text
-// See service log for debug output instead
-//        $b.append($('<tr><td class="message">' + msg.message + '</td></tr>'));
-//        this.scrollToBottom();
-    }
-    else if(msg.width>0 && msg.height>0 && !msg.hasOwnProperty('line')) {
-        var f = msg.frequency>0? ' at ' + Math.floor(msg.frequency/1000) + 'kHz' : '';
-        var h = '<div>' + msg.timestamp + ' ' + msg.width + 'x' + msg.height +
-            ' ' + msg.sstvMode + f + '</div>';
-        var c = '<div onclick="Utils.saveCanvas(\'' + msg.filename + '\');">' +
-            '<canvas class="frame" id="' + msg.filename +
-            '" width="' + msg.width + '" height="' + msg.height +
-            '"></canvas></div>';
-        // Append a new canvas
-        $b.append($('<tr><td class="message">' + h + c + '</td></tr>'));
-        $b.scrollTop($b[0].scrollHeight);
-        // Save canvas context and dimensions for future use
-        this.ctx    = $(this.el).find('canvas').get(-1).getContext("2d");
-        this.width  = msg.width;
-        this.height = msg.height;
+    // See service log for debug messages
+    if(msg.hasOwnProperty('message')) return;
+
+    if(msg.width>0 && msg.height>0 && !msg.hasOwnProperty('line')) {
+        this.addImage(msg, msg.sstvMode);
     }
     else if(msg.width>0 && msg.height>0 && msg.line>=0 && msg.hasOwnProperty('pixels')) {
-        // Will copy pixels to img
-        var pixels = atob(msg.pixels);
-        var img = this.ctx.createImageData(msg.width, 1);
-        // Convert BMP BGR pixels into HTML RGBA pixels
-        for (var x = 0; x < msg.width; x++) {
-            img.data[x*4 + 0] = pixels.charCodeAt(x*3 + 2);
-            img.data[x*4 + 1] = pixels.charCodeAt(x*3 + 1);
-            img.data[x*4 + 2] = pixels.charCodeAt(x*3 + 0);
-            img.data[x*4 + 3] = 0xFF;
-        }
-        // Render scanline
-        this.ctx.putImageData(img, 0, msg.line);
+        this.drawLine(msg, atob(msg.pixels), 24);
     }
-};
-
-$.fn.sstvMessagePanel = function() {
-    if (!this.data('panel')) {
-        this.data('panel', new SstvMessagePanel(this));
-    }
-    return this.data('panel');
 };
 
 FaxMessagePanel = function(el) {
-    MessagePanel.call(this, el);
-    this.initClearTimer();
+    ImageMessagePanel.call(this, el);
 }
 
-FaxMessagePanel.prototype = Object.create(MessagePanel.prototype);
+FaxMessagePanel.prototype = Object.create(ImageMessagePanel.prototype);
 
-FaxMessagePanel.prototype.supportsMessage = function(message) {
-    return message['mode'] === 'Fax';
-};
+FaxMessagePanel.prototype.modes = ['Fax'];
 
-FaxMessagePanel.prototype.render = function() {
-    $(this.el).append($(
-        '<table>' +
-            '<thead><tr>' +
-                '<th class="message">Fax</th>' +
-            '</tr></thead>' +
-            '<tbody></tbody>' +
-        '</table>'
-    ));
-};
+FaxMessagePanel.prototype.columns = [{ title: 'Fax', name: 'message' }];
 
 FaxMessagePanel.prototype.pushMessage = function(msg) {
-    var $b = $(this.el).find('tbody');
-    if(msg.hasOwnProperty('message')) {
-        // Append a new debug message text
-// See service log for debug output instead
-//        $b.append($('<tr><td class="message">' + msg.message + '</td></tr>'));
-//        this.scrollToBottom();
-    }
-    else if(msg.width>0 && msg.height>0 && !msg.hasOwnProperty('line')) {
-        var f = msg.frequency>0? ' at ' + Math.floor(msg.frequency/1000) + 'kHz' : '';
-        var h = '<div>' + msg.timestamp + ' ' + msg.width + 'x' + msg.height +
-            ' ' + msg.faxMode + f + '</div>';
-        var c = '<div onclick="Utils.saveCanvas(\'' + msg.filename + '\');">' +
-            '<canvas class="frame" id="' + msg.filename +
-            '" width="' + msg.width + '" height="' + msg.height +
-            '"></canvas></div>';
-        // Append a new canvas
-        $b.append($('<tr><td class="message">' + h + c + '</td></tr>'));
-        this.scrollToBottom();
-        // Save canvas context and dimensions for future use
-        this.ctx    = $(this.el).find('canvas').get(-1).getContext("2d");
-        this.width  = msg.width;
-        this.height = msg.height;
+    // See service log for debug messages
+    if(msg.hasOwnProperty('message')) return;
+
+    if(msg.width>0 && msg.height>0 && !msg.hasOwnProperty('line')) {
+        this.addImage(msg, msg.faxMode);
     }
     else if(msg.width>0 && msg.height>0 && msg.line>=0 && msg.ended) {
-        const canvas  = $(this.el).find('canvas').get(-1);
+        const canvas  = this.ctx.canvas;
         const image   = this.ctx.getImageData(0, 0, canvas.width, canvas.height);
         canvas.height = msg.line;
-        this.height   = msg.line;
         this.ctx.putImageData(image, 0, 0);
     }
     else if(msg.width>0 && msg.height>0 && msg.line>=0 && msg.hasOwnProperty('pixels')) {
-        // Will copy pixels to img
-        var img = this.ctx.createImageData(msg.width, 1);
-        var pixels;
+        var pixels = atob(msg.pixels);
 
         // Unpack RLE-compressed line of pixels
-        if(!msg.rle) {
-            pixels = atob(msg.pixels);
-        } else {
-            var rle = atob(msg.pixels);
+        if(msg.rle) {
+            var rle = pixels;
             pixels = '';
             for(var x=0 ; x<rle.length ; ) {
                 var c = rle.charCodeAt(x);
@@ -896,39 +651,14 @@ FaxMessagePanel.prototype.pushMessage = function(msg) {
             }
         }
 
-        // Convert BMP BGR pixels into HTML RGBA pixels
-        if(msg.depth==8) {
-            for(var x=0, y=0; x<msg.width; x++) {
-                var c = pixels.charCodeAt(x);
-                img.data[y++] = c;
-                img.data[y++] = c;
-                img.data[y++] = c;
-                img.data[y++] = 0xFF;
-            }
-        } else {
-            for (var x = 0; x < msg.width; x++) {
-                img.data[x*4 + 0] = pixels.charCodeAt(x*3 + 2);
-                img.data[x*4 + 1] = pixels.charCodeAt(x*3 + 1);
-                img.data[x*4 + 2] = pixels.charCodeAt(x*3 + 0);
-                img.data[x*4 + 3] = 0xFF;
-            }
-        }
-
-        // Render scanline
-        this.ctx.putImageData(img, 0, msg.line);
+        this.drawLine(msg, pixels, msg.depth);
     }
-};
-
-$.fn.faxMessagePanel = function() {
-    if (!this.data('panel')) {
-        this.data('panel', new FaxMessagePanel(this));
-    }
-    return this.data('panel');
 };
 
 SkimmerMessagePanel = function(el) {
     MessagePanel.call(this, el);
     this.texts = [];
+    $(el).find('table').attr('width', '100%');
 
     // CLEAR button clears underlying texts storage
     var me = this;
@@ -937,21 +667,12 @@ SkimmerMessagePanel = function(el) {
 
 SkimmerMessagePanel.prototype = Object.create(MessagePanel.prototype);
 
-SkimmerMessagePanel.prototype.supportsMessage = function(message) {
-    return (message['mode'] === 'CW') || (message['mode'] === 'RTTY');
-};
+SkimmerMessagePanel.prototype.modes = ['CW', 'RTTY'];
 
-SkimmerMessagePanel.prototype.render = function() {
-    $(this.el).append($(
-        '<table width="100%">' +
-            '<thead><tr>' +
-                '<th class="freq">Freq</th>' +
-                '<th class="text">Text</th>' +
-            '</tr></thead>' +
-            '<tbody></tbody>' +
-        '</table>'
-    ));
-};
+SkimmerMessagePanel.prototype.columns = [
+    { title: 'Freq', name: 'freq' },
+    { title: 'Text', name: 'text' }
+];
 
 SkimmerMessagePanel.prototype.renderLine = function(data) {
     return(
@@ -1029,13 +750,6 @@ SkimmerMessagePanel.prototype.pushMessage = function(msg) {
     }
 };
 
-$.fn.skimmerMessagePanel = function() {
-    if (!this.data('panel')) {
-        this.data('panel', new SkimmerMessagePanel(this));
-    }
-    return this.data('panel');
-};
-
 MeshtasticMessagePanel = function(el) {
     MessagePanel.call(this, el);
     this.initClearTimer();
@@ -1043,23 +757,14 @@ MeshtasticMessagePanel = function(el) {
 
 MeshtasticMessagePanel.prototype = Object.create(MessagePanel.prototype);
 
-MeshtasticMessagePanel.prototype.supportsMessage = function(message) {
-    return message['mode'] === 'Meshtastic';
-};
+MeshtasticMessagePanel.prototype.modes = ['Meshtastic'];
 
-MeshtasticMessagePanel.prototype.render = function() {
-    $(this.el).append($(
-        '<table>' +
-            '<thead><tr>' +
-                '<th class="timestamp">Time</th>' +
-                '<th class="src">From</th>' +
-                '<th class="dst">To</th>' +
-                '<th class="data">Data</th>' +
-            '</tr></thead>' +
-            '<tbody></tbody>' +
-        '</table>'
-    ));
-};
+MeshtasticMessagePanel.prototype.columns = [
+    { title: 'Time', name: 'timestamp' },
+    { title: 'From', name: 'src' },
+    { title: 'To', name: 'dst' },
+    { title: 'Data', name: 'data', style: 'text-align:left;' }
+];
 
 MeshtasticMessagePanel.prototype.makeAddr = function(addr) {
   return '!' + ('0000000' + addr.toString(16)).slice(-8);
@@ -1117,46 +822,29 @@ MeshtasticMessagePanel.prototype.formatAttr = function(data, key, prefix = '') {
     }
 
     // Output regular values as they are
-    return('<tr><td colspan="4">' +
-        '<div style="border-bottom:1px dotted;">' +
-        '<span style="float:left;">' + Utils.htmlEscape(prefix + key) + '</span>' +
-        '<span style="float:right;word-break:break-all;">' + Utils.htmlEscape(v) + '</span>' +
-        '</div></td></tr>'
-    );
+    return Utils.html`<tr><td colspan="4">${this.makeAttr(prefix + key, v)}</td></tr>`;
 };
 
 MeshtasticMessagePanel.prototype.pushMessage = function(msg) {
     var tstamp = msg.timestamp? Utils.HHMMSS(msg.timestamp) : '';
-    var text   = Utils.htmlEscape(msg.type || msg.longName || msg.comment || '');
+    var text   = msg.type || msg.longName || msg.comment || '';
     var id     = this.makeAddr(msg.src);
-    var src    = Utils.linkToMap(id, Utils.htmlEscape(msg.nickName || id));
+    var src    = Utils.linkToMap(id, msg.nickName || id);
     var dst    = msg.dst == 0xFFFFFFFF? 'ALL'
-               : Utils.htmlEscape(msg.dstNickName || this.makeAddr(msg.dst));
+               : msg.dstNickName || this.makeAddr(msg.dst);
 
     // Append report
-    var $b = $(this.el).find('tbody');
-    $b.append($(
-        '<tr>' +
-            '<td class="timestamp">' + tstamp + '</td>' +
-            '<td class="src">' + src + '</td>' +
-            '<td class="dst">' + dst + '</td>' +
-            '<td class="data" style="text-align:left;">' + text + '</td>' +
-        '</tr>'
-    ).addClass('head').css('--sender', msg.color || ''));
+    this.addHead([tstamp, src, dst, text], msg.color);
 
     // Append message
     if (msg.message) {
-        $b.append($(
-            '<tr>' +
-                '<td colspan="4">' + Utils.htmlEscape(msg.message) + '</td>' +
-            '</tr>'
-        ));
+        this.addRow(Utils.html`<td colspan="4">${msg.message}</td>`);
     }
 
     // Append data
     if (msg.data) {
         for (var key in msg.data) {
-            $b.append($(this.formatAttr(msg.data, key)));
+            $(this.el).find('tbody').append(String(this.formatAttr(msg.data, key)));
         }
     }
 
@@ -1164,9 +852,25 @@ MeshtasticMessagePanel.prototype.pushMessage = function(msg) {
     this.scrollToBottom();
 };
 
-$.fn.meshtasticMessagePanel = function() {
-    if (!this.data('panel')) {
-        this.data('panel', new MeshtasticMessagePanel(this));
-    }
-    return this.data('panel');
-};
+// Create $.fn.wsjtMessagePanel() and others, to get the panel of an element.
+Object.entries({
+    wsjt: WsjtMessagePanel,
+    packet: PacketMessagePanel,
+    pocsag: PocsagMessagePanel,
+    page: PageMessagePanel,
+    hfdl: HfdlMessagePanel,
+    adsb: AdsbMessagePanel,
+    dsc: DscMessagePanel,
+    ism: IsmMessagePanel,
+    sstv: SstvMessagePanel,
+    fax: FaxMessagePanel,
+    skimmer: SkimmerMessagePanel,
+    meshtastic: MeshtasticMessagePanel
+}).forEach(function([name, constructor]) {
+    $.fn[name + 'MessagePanel'] = function() {
+        if (!this.data('panel')) {
+            this.data('panel', new constructor(this));
+        }
+        return this.data('panel');
+    };
+});

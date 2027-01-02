@@ -54,10 +54,11 @@ UI.loadAudioSettings = function() {
 // Floating message bubble
 //
 
+// Show given text, or ready-made markup.
 UI.showBubble = function(message) {
     var $bubble = $('#openwebrx-message-bubble');
     if ($bubble) {
-        $bubble.html(message);
+        $bubble.html(String(Utils.htmlEscape(message)));
         $bubble.show();
         $bubble.addClass('shown');
         if (this.bubbleTimeout) {
@@ -173,11 +174,8 @@ UI.tuneBookmark = function(b) {
     UI.setFrequency(b.frequency, false);
 
     // Show bookmark name in a bubble
-    UI.showBubble(
-        '<div style="text-align:center;">' + b.name +
-        (!b.description? '' : '<div style="font-size:75%;">' + b.description + '</div>') +
-        '</div>'
-    );
+    var description = b.description? Utils.html`<div style="font-size:75%;">${b.description}</div>` : '';
+    UI.showBubble(Utils.html`<div style="text-align:center;">${b.name}${description}</div>`);
 
     // Done
     return true;

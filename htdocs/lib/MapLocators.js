@@ -148,12 +148,10 @@ LocatorManager.prototype.updateLegend = function() {
     var keys = this.getSortedKeys(colors);
     var list = $.map(keys, function(key) {
         var value = colors[key]? colors[key] : '#000000';
-        return '<li class="square' + (colors[key]? '' : ' disabled')
-            + '" data-selector="' + key
-            + '"><span class="illustration" style="background-color:'
-            + chroma(value).alpha(LocatorManager.fillOpacity) + ';border-color:'
-            + chroma(value).alpha(LocatorManager.strokeOpacity) + ';"></span>'
-            + key + '</li>';
+        return Utils.html`<li class="square${colors[key]? '' : ' disabled'}" data-selector="${key
+            }"><span class="illustration" style="background-color:${
+            chroma(value).alpha(LocatorManager.fillOpacity)};border-color:${
+            chroma(value).alpha(LocatorManager.strokeOpacity)};"></span>${key}</li>`;
     });
 
     $(".openwebrx-map-legend .content").html('<ul>' + list.join('') + '</ul>');
@@ -303,8 +301,8 @@ Locator.prototype.getInfoHTML = function(locator, pos, receiverMarker = null) {
         var row = '<tr style="background-color:' + (odd? '#E0FFE0':'#FFFFFF') + ';">'
             + '<td>' + Utils.linkifyCallsign(x.callsign) + '</td>'
             + '<td style="color:' + tc + '";>' + moment(x.lastseen).fromNow() + '</td>'
-            + '<td style="color:' + tc + ';background-color:' + mc + ';">' + x.mode + '</td>'
-            + '<td style="background-color:' + bc + ';">' + x.band + '</td>'
+            + '<td style="color:' + tc + ';background-color:' + mc + ';">' + Utils.htmlEscape(x.mode) + '</td>'
+            + '<td style="background-color:' + bc + ';">' + Utils.htmlEscape(x.band) + '</td>'
             + '</tr>';
 
         odd = !odd;
@@ -318,8 +316,8 @@ Locator.prototype.getInfoHTML = function(locator, pos, receiverMarker = null) {
     var lastReport = moment(latest.lastseen).fromNow() + ' using '
         + latest.mode + ( latest.band ? ' on ' + latest.band : '' );
 
-    return '<h3>Locator ' + locator + distance + '</h3>'
-        + '<div align="center">' + lastReport + '</div>'
+    return '<h3>Locator ' + Utils.htmlEscape(locator) + distance + '</h3>'
+        + '<div align="center">' + Utils.htmlEscape(lastReport) + '</div>'
         + Utils.makeListTitle('Active Callsigns')
         + '<table align="center" class="openwebrx-map-info">' + list + '</table>';
 };

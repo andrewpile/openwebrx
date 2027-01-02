@@ -1,5 +1,6 @@
-Js8Thread = function(el){
+Js8Thread = function(el, panel){
     this.messages = [];
+    this.panel = panel;
     this.el = el;
 };
 
@@ -18,11 +19,11 @@ Js8Thread.prototype.pushMessage = function(message) {
 };
 
 Js8Thread.prototype.render = function() {
-    this.el.html(
-        '<td class="time">' + Utils.HHMMSS(this.getLatestTimestamp()) + '</td>' +
-        '<td class="decimal freq">' + Math.round(this.getAverageFrequency()) + '</td>' +
-        '<td class="message" style="font-family:monospace;"><div>' + this.renderMessages() + '</div></td>'
-    );
+    this.el.html(String(this.panel.makeCells([
+        Utils.HHMMSS(this.getLatestTimestamp()),
+        Math.round(this.getAverageFrequency()),
+        Utils.html`<div>${this.renderMessages()}</div>`
+    ])));
 };
 
 Js8Thread.prototype.getLatestTimestamp = function() {
@@ -45,14 +46,14 @@ Js8Thread.prototype.renderMessages = function() {
             res.push(' ... ');
         }
         var matches = msg.msg.match(/^([A-Z0-9]+)(:.*)$/);
-        res.push(matches? Utils.linkifyCallsign(matches[1]) + matches[2] : msg.msg);
+        res.push(matches? Utils.html`${Utils.linkifyCallsign(matches[1])}${matches[2]}` : Utils.htmlEscape(msg.msg));
         if (msg.thread_type & 2) {
             res.push(' ]');
         } else if (i === this.messages.length -1) {
             res.push(' ... ');
         }
     }
-    return res.join('');
+    return new Html(res.join(''));
 };
 
 Js8Thread.prototype.getMessageDuration = function() {
@@ -108,24 +109,15 @@ Js8Threader = function(el){
     }, 15000);
 };
 
-Js8Threader.prototype = new MessagePanel();
+Js8Threader.prototype = Object.create(MessagePanel.prototype);
 
-Js8Threader.prototype.supportsMessage = function(message) {
-    return message['mode'] === 'JS8';
-};
+Js8Threader.prototype.modes = ['JS8'];
 
-Js8Threader.prototype.render = function() {
-    $(this.el).append($(
-        '<table>' +
-            '<thead><tr>' +
-                '<th class="time">UTC</th>' +
-                '<th class="decimal freq">Freq</th>' +
-                '<th class="message">Message</th>' +
-            '</tr></thead>' +
-            '<tbody></tbody>' +
-        '</table>'
-    ));
-};
+Js8Threader.prototype.columns = [
+    { title: 'UTC', name: 'time' },
+    { title: 'Freq', name: 'decimal freq' },
+    { title: 'Message', name: 'message', style: 'font-family:monospace;' }
+];
 
 Js8Threader.prototype.clearMessages = function() {
     this.threads.forEach(function(t) {
@@ -160,7 +152,7 @@ Js8Threader.prototype.pushMessage = function(message) {
     if (!thread) {
         var line = $("<tr></tr>");
         this.tbody.append(line);
-        thread = new Js8Thread(line);
+        thread = new Js8Thread(line, this);
         this.threads.push(thread);
     }
     thread.pushMessage(message);

@@ -1,6 +1,6 @@
 ProgressBar = function(el) {
     this.$el = $(el);
-    this.$innerText = $('<span class="openwebrx-progressbar-text">' + this.getDefaultText() + '</span>');
+    this.$innerText = $('<span class="openwebrx-progressbar-text"></span>').text(this.getDefaultText());
     this.$innerBar = $('<div class="openwebrx-progressbar-bar"></div>');
     this.$el.empty().append(this.$innerText, this.$innerBar);
 };
@@ -22,7 +22,7 @@ ProgressBar.prototype.setValue = function(val) {
 };
 
 ProgressBar.prototype.setText = function(text) {
-    this.$innerText.html(text);
+    this.$innerText.text(text);
 };
 
 ProgressBar.prototype.setOver = function(over) {
@@ -34,10 +34,6 @@ AudioBufferProgressBar = function(el) {
 };
 
 AudioBufferProgressBar.prototype = new ProgressBar();
-
-AudioBufferProgressBar.prototype.getDefaultText = function() {
-    return '';
-};
 
 AudioBufferProgressBar.prototype.setSampleRate = function(sampleRate) {
     this.sampleRate = sampleRate;
@@ -64,10 +60,6 @@ NetworkSpeedProgressBar = function(el) {
 
 NetworkSpeedProgressBar.prototype = new ProgressBar();
 
-NetworkSpeedProgressBar.prototype.getDefaultText = function() {
-    return '';
-};
-
 NetworkSpeedProgressBar.prototype.setSpeed = function(speed) {
     var speedInKilobits = speed * 8 / 1000;
     this.set(speedInKilobits / 2000, speedInKilobits.toFixed(0) + " kbps", false);
@@ -79,10 +71,6 @@ AudioSpeedProgressBar = function(el) {
 
 AudioSpeedProgressBar.prototype = new ProgressBar();
 
-AudioSpeedProgressBar.prototype.getDefaultText = function() {
-    return '';
-};
-
 AudioSpeedProgressBar.prototype.setSpeed = function(speed) {
     this.set(speed / 1000000, "Audio " + (speed / 1000).toFixed(0) + " kbps", false);
 };
@@ -92,10 +80,6 @@ AudioOutputProgressBar = function(el, sampleRate) {
 };
 
 AudioOutputProgressBar.prototype = new ProgressBar();
-
-AudioOutputProgressBar.prototype.getDefaultText = function() {
-    return '';
-};
 
 AudioOutputProgressBar.prototype.setSampleRate = function(sampleRate) {
     this.maxRate = sampleRate * 1.25;
@@ -113,10 +97,6 @@ ClientsProgressBar = function(el) {
 };
 
 ClientsProgressBar.prototype = new ProgressBar();
-
-ClientsProgressBar.prototype.getDefaultText = function() {
-    return '';
-};
 
 ClientsProgressBar.prototype.setClients = function(clients) {
     this.clients = clients;
@@ -138,12 +118,8 @@ CpuProgressBar = function(el) {
 
 CpuProgressBar.prototype = new ProgressBar();
 
-CpuProgressBar.prototype.getDefaultText = function() {
-    return '';
-};
-
 CpuProgressBar.prototype.setUsage = function(usage) {
-    const temp = this.temp? " " + this.temp + "&deg;C" : "";
+    const temp = this.temp? " " + this.temp + "°C" : "";
     this.set(usage, "CPU " + Math.round(usage * 100) + "%" + temp, usage > .85);
 };
 
