@@ -21,7 +21,7 @@ class AprsTimestampTest(TestCase):
                 received = expected + timedelta(seconds=1)
                 local = timezone(timedelta(hours=localOffset))
 
-                def now(tz=None):
+                def now(tz=None, received=received, local=local):
                     if tz is None:
                         return received.astimezone(local).replace(tzinfo=None)
                     return received.astimezone(tz)

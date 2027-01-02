@@ -1,8 +1,5 @@
 from owrx.config.core import CoreConfig
-from owrx.config import Config
-from owrx.version import openwebrx_version
 from owrx.map import Map, Location
-from owrx.aprs import getSymbolData
 from owrx.web.receivers import Receivers
 from owrx.web.repeaters import Repeaters
 from owrx.web.eibi import EIBI
@@ -13,7 +10,6 @@ import urllib
 import threading
 import logging
 import json
-import re
 import os
 
 logger = logging.getLogger(__name__)
@@ -285,8 +281,6 @@ class Markers(object):
         for entry in EIBI.getSharedInstance().currentTransmitters().values():
             # Extract target regions and languages, removing duplicates
             schedule = entry["schedule"]
-            langs   = {}
-            targets = {}
             comment = ""
             langstr = ""
 #            for row in schedule:

@@ -2,7 +2,6 @@ from pycsdr.types import Format
 from pycsdr.modules import ExecModule
 from csdr.module import LineBasedModule
 from owrx.wsjt import WsjtParser, Msk144Profile
-import pickle
 
 import logging
 logger = logging.getLogger(__name__)

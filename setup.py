@@ -27,5 +27,5 @@ setup(
     maintainer="Marat Fayzullin",
     maintainer_email="luarvique@gmail.com",
     license="GAGPL",
-    python_requires=">=3.5",
+    python_requires=">=3.9",
 )

@@ -2,11 +2,9 @@ from paho.mqtt.client import Client, SubscribeOptions, MQTTv5
 from owrx.reporting.reporter import Reporter
 from owrx.config import Config
 from owrx.property import PropertyDeleted
-from owrx.client import ClientRegistry
 from owrx.mqtt import MqttSubscriber
 import json
 import threading
-import time
 
 import logging
 

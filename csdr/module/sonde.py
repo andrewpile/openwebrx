@@ -3,8 +3,8 @@ from pycsdr.types import Format
 
 
 class SondeModule(ExecModule):
-    def __init__(self, type: str = "rs41mod", sampleRate: int = 48000, jsonOutput: bool = False, options = []):
-        cmd = [ type, "-", str(sampleRate), "32", "--IQ", "0" ] + options
+    def __init__(self, type: str = "rs41mod", sampleRate: int = 48000, jsonOutput: bool = False, options = ()):
+        cmd = [ type, "-", str(sampleRate), "32", "--IQ", "0" ] + list(options)
         if jsonOutput:
             cmd += [ "--json"]
         super().__init__(Format.COMPLEX_FLOAT, Format.CHAR, cmd)

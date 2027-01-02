@@ -2,7 +2,6 @@ from owrx.toolbox import TextParser
 from owrx.reporting import ReportingEngine
 from owrx.metrics import Metrics, CounterMetric
 from owrx.lookup import HamCallsign
-from owrx.config import Config
 from owrx.bands import Bandplan
 from datetime import datetime
 import re

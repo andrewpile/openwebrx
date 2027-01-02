@@ -598,7 +598,7 @@ class FeatureDetector(object):
         installing this package.
         """
         try:
-            import js8py
+            import js8py  # noqa: F401
 
             return True
         except ImportError:
@@ -838,7 +838,7 @@ class FeatureDetector(object):
         to restart OpenWebRX after installing this package.
         """
         try:
-            from paho.mqtt import __version__
+            from paho.mqtt import __version__  # noqa: F401
             return True
         except ImportError:
             return False
@@ -942,7 +942,7 @@ class FeatureDetector(object):
         `python3-meshtastic` package from the OpenWebRX+ repositories.
         """
         try:
-            from meshtastic import OUR_APP_VERSION
+            from meshtastic import OUR_APP_VERSION  # noqa: F401
             return True
         except ImportError:
             return False
@@ -987,7 +987,7 @@ class FeatureDetector(object):
         is available in most Linux distributions.
         """
         try:
-            from acme import client
+            from acme import client  # noqa: F401
             return True
         except ImportError:
             return False

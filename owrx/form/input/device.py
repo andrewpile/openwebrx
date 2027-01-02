@@ -29,7 +29,6 @@ class GainInput(Input):
             id=self.id,
             classes=self.input_classes(errors),
             value=display_value,
-            label=self.label,
             options=self.render_options(value),
             stageoption="" if self.gain_stages is None else self.render_stage_option(value, errors),
             disabled="disabled" if self.disabled else "",

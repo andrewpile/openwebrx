@@ -5,7 +5,6 @@ from pycsdr.types import Format
 from datetime import datetime
 import base64
 import pickle
-import os
 
 import logging
 

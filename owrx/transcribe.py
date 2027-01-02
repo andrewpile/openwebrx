@@ -125,8 +125,8 @@ class WhisperTranscriber(ThreadModule, DataRecorder):
         boundary = "----WhisperFormBoundary7MA4YWxkTrZu0gW"
         payload = b"\r\n".join([
             f"--{boundary}".encode("utf-8"),
-            f'Content-Disposition: form-data; name="file"; filename="file"'.encode("utf-8"),
-            f"Content-Type: application/octet-stream\r\n".encode("utf-8"),
+            'Content-Disposition: form-data; name="file"; filename="file"'.encode("utf-8"),
+            "Content-Type: application/octet-stream\r\n".encode("utf-8"),
             self.getWavHeader(len(data)),
             data,
             f"\r\n--{boundary}--\r\n".encode("utf-8")

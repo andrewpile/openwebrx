@@ -7,7 +7,6 @@ from owrx.config import Config
 
 import json
 import os
-import re
 import threading
 
 import logging

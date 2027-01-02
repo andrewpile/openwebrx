@@ -2,7 +2,6 @@ from owrx.source.soapy import SoapyConnectorSource, SoapyConnectorDeviceDescript
 from owrx.form.input import Input, NumberInput, DropdownInput
 from owrx.form.input.validator import Range, RangeValidator
 from owrx.property import PropertyStack
-from owrx.command import Option
 from typing import List
 
 
@@ -62,7 +61,6 @@ class SxceiverSource(SoapyConnectorSource):
 
     def onPropertyChange(self, changes):
         # calculate sample rate when clk_prescaler changes
-        mappings = self.getSoapySettingsMappings()
         forward = {}
         for prop, value in changes.items():
             if prop == "clk_prescaler":
@@ -77,12 +75,12 @@ class SxceiverSource(SoapyConnectorSource):
 class SxceiverClockFrequency:
     def __init__(self, frequency):
         self.value = frequency
-        self.text = f"%.3f MHz" % (frequency / 1000000)
+        self.text = "%.3f MHz" % (frequency / 1000000)
 
 class SxceiverSampleRatePrescaler:
     def __init__(self, prescaler):
         self.value = prescaler
-        self.text = f"Clock divide by %d" % prescaler
+        self.text = "Clock divide by %d" % prescaler
 
 class SxceiverDeviceDescription(SoapyConnectorDeviceDescription):
     def getName(self):

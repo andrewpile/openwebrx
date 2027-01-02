@@ -1,7 +1,7 @@
 from owrx.feature import FeatureDetector
 from owrx.property import PropertyStack
 from owrx.config import Config
-from subprocess import Popen, PIPE, STDOUT, TimeoutExpired
+from subprocess import Popen, PIPE, TimeoutExpired
 
 import threading
 import select
@@ -478,7 +478,7 @@ class RigControl():
                     rsp = pipe.read().strip()
                     logger.debug("STD{0}: {1}".format("ERR" if pipe==self.rigctl.stderr else "OUT", rsp))
             except Exception as e:
-                logger.debug("Failed receiving from RigControl: {1}.".format(str(e)))
+                logger.debug("Failed receiving from RigControl: {0}.".format(str(e)))
 
         # Process stopped
         logger.debug("RigControl process quit ({0}).".format(self.rigctl.poll()))

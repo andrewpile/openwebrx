@@ -1,7 +1,6 @@
 from abc import ABC, ABCMeta, abstractmethod
 from getpass import getpass
 from owrx.users import UserList, User, DefaultPasswordClass
-import sys
 import random
 import string
 import os
