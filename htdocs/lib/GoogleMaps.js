@@ -24,6 +24,16 @@ GMarker.prototype.onAdd = function() {
     panes.overlayImage.appendChild(div);
 };
 
+GMarker.prototype.place = function() {
+    // Project location and place symbol
+    var point = this.getProjection().fromLatLngToDivPixel(this.position);
+    if (point) {
+        var size = this.getSize();
+        this.div.style.left = point.x - size[0] / 2 + 'px';
+        this.div.style.top = point.y - size[1] / 2 + 'px';
+    }
+};
+
 GMarker.prototype.getAnchorPoint = function() {
     var offset = this.getAnchorOffset();
     return new google.maps.Point(offset[0], offset[1]);
@@ -47,36 +57,12 @@ GMarker.prototype.setMarkerPosition = function(title, lat, lon) {
 function GFeatureMarker() { $.extend(this, new FeatureMarker()); }
 GFeatureMarker.prototype = new GMarker();
 
-GFeatureMarker.prototype.place = function() {
-    // Project location and place symbol
-    var div = this.div;
-    if (div) {
-        var point = this.getProjection().fromLatLngToDivPixel(this.position);
-        if (point) {
-            div.style.left = point.x - this.symWidth / 2 + 'px';
-            div.style.top = point.y - this.symHeight / 2 + 'px';
-        }
-    }
-};
-
 //
 // GoogleMaps-Specific AprsMarker
 //
 
 function GAprsMarker() { $.extend(this, new AprsMarker()); }
 GAprsMarker.prototype = new GMarker();
-
-GAprsMarker.prototype.place = function() {
-    // Project location and place symbol
-    var div = this.div;
-    if (div) {
-        var point = this.getProjection().fromLatLngToDivPixel(this.position);
-        if (point) {
-            div.style.left = point.x - 12 + 'px';
-            div.style.top = point.y - 12 + 'px';
-        }
-    }
-};
 
 //
 // GoogleMaps-Specific AircraftMarker
@@ -85,18 +71,6 @@ GAprsMarker.prototype.place = function() {
 function GAircraftMarker() { $.extend(this, new AircraftMarker()); }
 GAircraftMarker.prototype = new GMarker();
 
-GAircraftMarker.prototype.place = function() {
-    // Project location and place symbol
-    var div = this.div;
-    if (div) {
-        var point = this.getProjection().fromLatLngToDivPixel(this.position);
-        if (point) {
-            div.style.left = point.x - 36 + 'px';
-            div.style.top = point.y - 36 + 'px';
-        }
-    }
-};
-
 //
 // GoogleMaps-Specific SimpleMarker
 //
@@ -104,21 +78,9 @@ GAircraftMarker.prototype.place = function() {
 function GSimpleMarker() { $.extend(this, new AprsMarker()); }
 GSimpleMarker.prototype = new google.maps.Marker();
 
-GSimpleMarker.prototype.setMarkerOpacity = function(opacity) {
-    this.setOptions({ opacity: opacity });
-};
-
-GSimpleMarker.prototype.setMarkerPosition = function(title, lat, lon) {
-    this.setOptions({
-        title    : title,
-        position : new google.maps.LatLng(lat, lon)
-    });
-};
-
-GSimpleMarker.prototype.setMarkerOptions = function(options) {
-    this.setOptions(options);
-    this.draw();
-};
+GSimpleMarker.prototype.setMarkerOpacity = GMarker.prototype.setMarkerOpacity;
+GSimpleMarker.prototype.setMarkerPosition = GMarker.prototype.setMarkerPosition;
+GSimpleMarker.prototype.setMarkerOptions = GMarker.prototype.setMarkerOptions;
 
 //
 // GoogleMaps-Specific Locator
@@ -137,6 +99,10 @@ GLocator.prototype = new Locator();
 
 GLocator.prototype.setMap = function(map = null) {
     this.rect.setMap(map);
+};
+
+GLocator.prototype.addListener = function(e, f) {
+    this.rect.addListener(e, f);
 };
 
 GLocator.prototype.setCenter = function(lat, lon) {

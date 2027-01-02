@@ -19,6 +19,8 @@ LMarker.prototype.onAdd = function() {
 
 LMarker.prototype.setMarkerOptions = function(options) {
     $.extend(this, options);
+    // Markers look like a pin until they have a symbol
+    if (this.symbol && !this.div) this.onAdd();
     if (typeof this.draw !== 'undefined') {
         this.draw();
     }
@@ -30,10 +32,6 @@ LMarker.prototype.setMap = function (map = null) {
 
 LMarker.prototype.addListener = function (e, f) {
     this._marker.on(e, f);
-};
-
-LMarker.prototype.getPos = function () {
-    return [this.position.lat(), this.position.lng()];
 };
 
 LMarker.prototype.setMarkerOpacity = function(opacity) {
@@ -89,7 +87,7 @@ LLocator.prototype.setMap = function(map = null) {
 };
 
 LLocator.prototype.setCenter = function(lat, lon) {
-    this.center = [lat, lon];
+    this.center = new posObj([lat, lon]);
     this._rect.setBounds([[lat - 0.5, lon - 1], [lat + 0.5, lon + 1]]);
 };
 

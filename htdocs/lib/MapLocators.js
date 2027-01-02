@@ -300,7 +300,7 @@ Locator.prototype.getInfoHTML = function(locator, pos, receiverMarker = null) {
 
         var row = '<tr style="background-color:' + (odd? '#E0FFE0':'#FFFFFF') + ';">'
             + '<td>' + Utils.linkifyCallsign(x.callsign) + '</td>'
-            + '<td style="color:' + tc + '";>' + moment(x.lastseen).fromNow() + '</td>'
+            + '<td style="color:' + tc + '";>' + fromNow(x.lastseen) + '</td>'
             + '<td style="color:' + tc + ';background-color:' + mc + ';">' + Utils.htmlEscape(x.mode) + '</td>'
             + '<td style="background-color:' + bc + ';">' + Utils.htmlEscape(x.band) + '</td>'
             + '</tr>';
@@ -313,7 +313,7 @@ Locator.prototype.getInfoHTML = function(locator, pos, receiverMarker = null) {
         " at " + Utils.distanceKm(receiverMarker.position, pos) + " km" : "";
 
     var latest = inLocator[0];
-    var lastReport = moment(latest.lastseen).fromNow() + ' using '
+    var lastReport = fromNow(latest.lastseen) + ' using '
         + latest.mode + ( latest.band ? ' on ' + latest.band : '' );
 
     return '<h3>Locator ' + Utils.htmlEscape(locator) + distance + '</h3>'
