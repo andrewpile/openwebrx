@@ -863,10 +863,10 @@ b {
 }
 
 #openwebrx-swatches {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    max-width: 188px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, 28px);
+    justify-content: end;
+    flex: 0 1 220px;
     gap: 4px;
 }
 

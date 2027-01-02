@@ -15,7 +15,7 @@ conversations in these pictures are made up.
 - **60 fps spectrum** with the peaks of the past minute fading out behind it
 - **One menu** that searches bands, modes, stations, pages and commands
 - **Phone and tablet layout** with a tuning dial, swiping and pinching
-- **Eleven themes** for controls and waterfall alike, four of them multicolored
+- **31 themes** for controls and waterfall alike, 17 dark and 14 light
 - **Recordings** of the conversations on the tuned band, searchable, and transcribed on your own machine by NVIDIA's
   Parakeet speech model
 - **Maps** of voices, digital modes and places, built in and working offline
@@ -77,6 +77,22 @@ for station names and past peaks. The line of the spectrum changes color with th
 | <img src="docs/images/theme-ice.webp" width="400" alt="Ice theme"><br>Ice | <img src="docs/images/theme-violet.webp" width="400" alt="Violet theme"><br>Violet |
 | <img src="docs/images/theme-night.webp" width="400" alt="Red night theme"><br>Red night | <img src="docs/images/theme-mono.webp" width="400" alt="Mono theme"><br>Mono |
 | <img src="docs/images/theme-daylight.webp" width="400" alt="Daylight theme"><br>Daylight |  |
+
+These twenty use the colors of [20 gradient palettes](https://www.threads.com/@griffinwooldridge1/post/DhikH9BDqtC) by Griffin
+Wooldridge. The gradient colors the waterfall, from the weakest signal to the strongest one.
+
+|  |  |
+| --- | --- |
+| <img src="docs/images/theme-irisember.webp" width="400" alt="Iris Ember theme"><br>Iris Ember | <img src="docs/images/theme-ultraviolet.webp" width="400" alt="Ultraviolet theme"><br>Ultraviolet |
+| <img src="docs/images/theme-tangerinesky.webp" width="400" alt="Tangerine Sky theme"><br>Tangerine Sky | <img src="docs/images/theme-emeraldnight.webp" width="400" alt="Emerald Night theme"><br>Emerald Night |
+| <img src="docs/images/theme-infrared.webp" width="400" alt="Infrared theme"><br>Infrared | <img src="docs/images/theme-persimmonteal.webp" width="400" alt="Persimmon Teal theme"><br>Persimmon Teal |
+| <img src="docs/images/theme-alpinedusk.webp" width="400" alt="Alpine Dusk theme"><br>Alpine Dusk | <img src="docs/images/theme-bloodorange.webp" width="400" alt="Blood Orange theme"><br>Blood Orange |
+| <img src="docs/images/theme-limecobalt.webp" width="400" alt="Lime Cobalt theme"><br>Lime Cobalt | <img src="docs/images/theme-glaciermint.webp" width="400" alt="Glacier Mint theme"><br>Glacier Mint |
+| <img src="docs/images/theme-blackplum.webp" width="400" alt="Black Plum theme"><br>Black Plum | <img src="docs/images/theme-buttercocoa.webp" width="400" alt="Butter Cocoa theme"><br>Butter Cocoa |
+| <img src="docs/images/theme-rosewater.webp" width="400" alt="Rosewater theme"><br>Rosewater | <img src="docs/images/theme-coldplunge.webp" width="400" alt="Cold Plunge theme"><br>Cold Plunge |
+| <img src="docs/images/theme-goldenhour.webp" width="400" alt="Golden Hour theme"><br>Golden Hour | <img src="docs/images/theme-olivegrove.webp" width="400" alt="Olive Grove theme"><br>Olive Grove |
+| <img src="docs/images/theme-orchidsky.webp" width="400" alt="Orchid Sky theme"><br>Orchid Sky | <img src="docs/images/theme-acidmoss.webp" width="400" alt="Acid Moss theme"><br>Acid Moss |
+| <img src="docs/images/theme-washeddenim.webp" width="400" alt="Washed Denim theme"><br>Washed Denim | <img src="docs/images/theme-warmstone.webp" width="400" alt="Warm Stone theme"><br>Warm Stone |
 
 ### Recordings
 

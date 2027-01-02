@@ -7,6 +7,7 @@ class OwrxAudioProcessor extends AudioWorkletProcessor {
         this.inPos = 0;
         this.outPos = 0;
         this.samplesProcessed = 0;
+        this.collected = 0;
         this.stereo = false;
         this.port.addEventListener('message', (m) => {
             if (typeof(m.data) === 'string') {
@@ -37,7 +38,11 @@ class OwrxAudioProcessor extends AudioWorkletProcessor {
         this.port.start();
     }
     process(inputs, outputs) {
-        if (this.remaining() < 128) {
+        const empty = this.remaining() < 128;
+        // Goes by time, as a short transmission may never fill the cushion
+        if (empty) this.collected = 0;
+        if (empty || this.collected < OwrxAudioProcessor.CUSHION * sampleRate) {
+            if (!empty) this.collected += 128;
             outputs[0].forEach(output => output.fill(0));
             return true;
         }
@@ -61,5 +66,9 @@ class OwrxAudioProcessor extends AudioWorkletProcessor {
         this.samplesProcessed = 0;
     }
 }
+
+// Seconds to collect sound before playing it, for when the page is too busy to
+// deliver more
+OwrxAudioProcessor.CUSHION = 0.2;
 
 registerProcessor('openwebrx-audio-processor', OwrxAudioProcessor);

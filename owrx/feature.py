@@ -2,7 +2,6 @@ import subprocess
 from functools import reduce
 from operator import and_
 import re
-from importlib.metadata import version as installed_version
 import inspect
 from owrx.version import parseVersion
 from owrx.config.core import CoreConfig
@@ -224,7 +223,7 @@ class FeatureDetector(object):
         the OpenWebRX repositories, should be all you need. Do not forget
         to restart OpenWebRX after installing this package.
         """
-        required_version = (0, 18, 0)
+        required_version = parseVersion("0.18.0")
 
         try:
             from pycsdr.modules import csdr_version
@@ -274,7 +273,7 @@ class FeatureDetector(object):
         repositories, should be all you need. Do not forget to
         restart OpenWebRX after installing this package.
         """
-        required_version = (0, 6)
+        required_version = parseVersion("0.6")
 
         try:
             from digiham.modules import digiham_version as digiham_version
@@ -302,7 +301,7 @@ class FeatureDetector(object):
             return False
 
     def _check_owrx_connector(self, command):
-        return self._check_connector(command, (0, 5))
+        return self._check_connector(command, parseVersion("0.5"))
 
     def has_rtl_connector(self):
         """
@@ -558,7 +557,7 @@ class FeatureDetector(object):
         [WSJT-X](https://wsjt.sourceforge.io/) version 2.3 or higher.
         Use the latest `wsjtx` package available in your Linux distribution.
         """
-        return self.has_wsjtx() and self._has_wsjtx_version((2, 3))
+        return self.has_wsjtx() and self._has_wsjtx_version(parseVersion("2.3"))
 
     def has_wsjtx_2_4(self):
         """
@@ -566,7 +565,7 @@ class FeatureDetector(object):
         [WSJT-X](https://wsjt.sourceforge.io/) version 2.4 or higher.
         Use the latest `wsjtx` package available in your Linux distribution.
         """
-        return self.has_wsjtx() and self._has_wsjtx_version((2, 4))
+        return self.has_wsjtx() and self._has_wsjtx_version(parseVersion("2.4"))
 
     def has_msk144decoder(self):
         """
@@ -601,7 +600,7 @@ class FeatureDetector(object):
         try:
             import js8py  # noqa: F401
 
-            return parseVersion(installed_version("js8py")) >= (0, 1)
+            return True
         except ImportError:
             return False
 
@@ -690,7 +689,7 @@ class FeatureDetector(object):
         allows connectivity with SDR devices powered by the `libsddc`
         library, such as RX666, RX888, HF103, etc.
         """
-        return self._check_connector("sddc_connector", (0, 1))
+        return self._check_connector("sddc_connector", parseVersion("0.1"))
 
     def has_soapy_sddc(self):
         """
@@ -718,7 +717,7 @@ class FeatureDetector(object):
         The [RunDS Connector](https://github.com/jketterl/runds_connector)
         allows using R&S radios via EB200 or Ammos.
         """
-        return self._check_connector("runds_connector", (0, 2))
+        return self._check_connector("runds_connector", parseVersion("0.2"))
 
     def has_codecserver_ambe(self):
         """
@@ -809,7 +808,7 @@ class FeatureDetector(object):
         should be all you need. Do not forget to restart OpenWebRX after
         installing this package.
         """
-        required_version = (0, 0, 11)
+        required_version = parseVersion("0.0.11")
 
         try:
             from csdreti.modules import csdreti_version
@@ -868,7 +867,7 @@ class FeatureDetector(object):
         [AcarsDec](https://github.com/f00b4r0/acarsdec) decoder. You can
         install the `acarsdec` package from the OpenWebRX+ repositories.
         """
-        return self._has_acarsdec_version((4,))
+        return self._has_acarsdec_version(parseVersion("4"))
 
     def has_imagemagick(self):
         """

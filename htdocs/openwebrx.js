@@ -321,7 +321,7 @@ function scale_canvas_mouseup(evt) {
 }
 
 function scale_canvas_mousewheel(evt) {
-    var dir = (evt.deltaY / Math.abs(evt.deltaY)) > 0;
+    var dir = wheel_delta(evt) > 0;
     var adjustWidth = scale_canvas_drag_params.mouse2_down || evt.shiftKey;
     var demodulators = getDemodulators();
     var event_handled = false;
@@ -734,24 +734,38 @@ function get_relative_x(evt) {
     return relativeX - zoom_offset_px;
 }
 
+// Macs turn the wheel of a mouse sideways while shift is held
+function wheel_delta(evt) {
+    return evt.deltaY || evt.deltaX || 0;
+}
+
+var wheel_modified = false;
+var wheel_last_time = 0;
+
 function canvas_mousewheel(evt) {
     if (!waterfall_setup_done) return;
+    evt.preventDefault();
 
-    // Wheel direction
-    var dir = evt.deltaY / Math.abs(evt.deltaY) > 0;
+    var delta = wheel_delta(evt);
+    if (!delta) return;
+    var dir = delta > 0;
+
+    // Scrolling goes on for a moment after the fingers are lifted. Letting go
+    // of the key meanwhile must not turn zooming into tuning.
+    var now = performance.now();
+    var gliding = wheel_modified && now - wheel_last_time < 200;
+    wheel_modified = canvas_mouse2_down > 0 || evt.shiftKey || gliding;
+    wheel_last_time = now;
 
     // Zoom when mouse button down, tune otherwise
     // (optionally, invert this behavior)
-    var zoom_me = (canvas_mouse2_down > 0) || evt.shiftKey?
-        !UI.getWheelSwap() : UI.getWheelSwap();
+    var zoom_me = wheel_modified? !UI.getWheelSwap() : UI.getWheelSwap();
 
     if (zoom_me) {
         zoom_step(dir, get_relative_x(evt), zoom_center_where_calc(evt.pageX));
     } else {
         tuneBySteps(dir? -1:1);
     }
-
-    evt.preventDefault();
 }
 
 
@@ -1437,21 +1451,33 @@ function waterfall_paint(canvas, top, lines) {
     canvas.getContext('2d').putImageData(image, 0, top);
 }
 
-// Draw the waterfall in more or less detail after zooming
+var waterfall_refining = false;
+
+// Draw the waterfall in more or less detail after zooming. Does one canvas per
+// frame, newest first, as the sound stops when the page is busy for too long.
 function waterfall_refine() {
-    if (!canvases.length || canvases[canvases.length - 1].width === waterfall_columns()) return;
-    canvases.forEach((canvas) => { canvas.width = waterfall_columns(); });
-    waterfall_recolor();
+    if (waterfall_refining) return;
+    var columns = waterfall_columns();
+    var canvas = canvases.findLast((canvas) => canvas.width !== columns);
+    if (!canvas) return;
+    canvas.width = columns;
+    waterfall_repaint(canvas);
+    waterfall_refining = true;
+    requestAnimationFrame(function() {
+        waterfall_refining = false;
+        waterfall_refine();
+    });
 }
 
 // Repaint what is already on the screen, after the colors have changed
 function waterfall_recolor() {
-    canvases.forEach(function(canvas, i) {
-        // The last canvas is still being filled, from the bottom up
-        var top = i === canvases.length - 1? canvas_actual_line : 0;
-        if (top >= canvas.height) return;
-        waterfall_paint(canvas, top, canvas.height - top);
-    });
+    canvases.forEach(waterfall_repaint);
+}
+
+function waterfall_repaint(canvas) {
+    // The last canvas is still being filled, from the bottom up
+    var top = canvas === canvases[canvases.length - 1]? canvas_actual_line : 0;
+    if (top < canvas.height) waterfall_paint(canvas, top, canvas.height - top);
 }
 
 function waterfall_clear() {
