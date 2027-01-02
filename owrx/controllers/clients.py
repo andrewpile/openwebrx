@@ -5,8 +5,8 @@ from owrx.config import Config
 
 from datetime import datetime
 
+import html
 import json
-import re
 
 import logging
 
@@ -63,8 +63,8 @@ class ClientController(AuthorizationMixin, WebpageController):
         ts = c["ts"].strftime("%H:%M:%S") if abs(dt.days) <= 1 else "long time"
         return "<tr><td>{0}</td><td>{1}</td><td>{2}</td><td>{3} {4}</td><td>{5}</td></tr>".format(
             ClientController.renderIp(c["ip"]),
-            c["name"] if "name" in c else "",
-            "banned" if c["ban"] else c["sdr"] + " " + c["band"] if "sdr" in c else "n/a",
+            html.escape(c["name"]) if "name" in c else "",
+            "banned" if c["ban"] else html.escape(c["sdr"] + " " + c["band"]) if "sdr" in c else "n/a",
             "until" if c["ban"] else "since",
             ts,
             ClientController.renderButtons(c)
@@ -73,17 +73,16 @@ class ClientController(AuthorizationMixin, WebpageController):
     @staticmethod
     def renderIp(ip):
         pm = Config.get()
-        ip = re.sub("^::ffff:", "", ip)
         return """
-            <a href="{0}" target="_blank">{1}</a>
-        """.format(pm["geoip_url"].format(ip), ip)
+            <a href="{0}" target="_blank" rel="noopener">{1}</a>
+        """.format(html.escape(pm["geoip_url"].format(ip)), html.escape(ip))
 
     @staticmethod
     def renderButtons(c):
         action = "unban" if c["ban"] else "ban"
         return """
             <button type="button" class="btn btn-sm btn-danger client-{0}" value="{1}">{2}</button>
-        """.format(action, c["ip"], action)
+        """.format(action, html.escape(c["ip"]), action)
 
     def ban(self):
         try:

@@ -1,3 +1,4 @@
+from owrx.config import Config
 from owrx.controllers.session import SessionStorage
 from owrx.users import UserList
 from urllib import parse
@@ -12,21 +13,33 @@ class Authentication(object):
     def getUser(self, request):
         if "owrx-session" not in request.cookies:
             return None
+        if not request.isLocal() and not Config.get()["allow_remote_config"]:
+            return None
         session_id = request.cookies["owrx-session"].value
         storage = SessionStorage.getSharedInstance()
         session = storage.getSession(session_id)
         if session is None:
             return None
-        if "user" not in session:
-            return None
-        userList = UserList.getSharedInstance()
-        user = None
         try:
-            user = userList[session["user"]]
-            storage.prolongSession(session_id)
+            user = UserList.getSharedInstance()[session["user"]]
         except KeyError:
-            pass
+            return None
+        # changing the password ends all sessions started with the old one
+        if session["password"] != user.password.toJson():
+            storage.dropSession(session_id)
+            return None
+        storage.updateSession(session_id, session)
         return user
+
+    def keepSession(self, request, user):
+        """Lets the session that changed the password of its user go on."""
+        SessionStorage.getSharedInstance().updateSession(
+            request.cookies["owrx-session"].value, {"user": user.name, "password": user.password.toJson()}
+        )
+
+    @staticmethod
+    def isAdmin(user) -> bool:
+        return user is not None and user.is_enabled() and not user.must_change_password
 
 
 class AuthorizationMixin(object):
@@ -36,7 +49,7 @@ class AuthorizationMixin(object):
         super().__init__(handler, request, options)
 
     def isAuthorized(self):
-        return self.user is not None and self.user.is_enabled() and not self.user.must_change_password
+        return Authentication.isAdmin(self.user)
 
     def handle_request(self):
         if self.isAuthorized():

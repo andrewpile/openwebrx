@@ -3,6 +3,7 @@ from owrx.config.core import CoreConfig
 from datetime import datetime, timezone
 import json
 import hashlib
+import hmac
 import os
 import stat
 
@@ -45,7 +46,7 @@ class CleartextPassword(Password):
             raise ValueError("invalid argument to ClearTextPassword()")
 
     def is_valid(self, inp: str) -> bool:
-        return self._value == inp
+        return hmac.compare_digest(self._value.encode(), inp.encode())
 
     def toJson(self) -> dict:
         return {
@@ -77,7 +78,7 @@ class HashedPassword(Password):
 
     def is_valid(self, inp: str) -> bool:
         dk = hashlib.pbkdf2_hmac(self._algorithm, inp.encode(), self._salt, self.iterations)
-        return dk.hex() == self._hash
+        return hmac.compare_digest(dk.hex(), self._hash)
 
     def toJson(self) -> dict:
         return {
@@ -139,6 +140,7 @@ class UserList(object):
     def __init__(self):
         self.file_modified = None
         self.users = {}
+        self.unknownPassword = DefaultPasswordClass("")
 
     def refresh(self):
         if self.file_modified is None or self._getUsersFileModifiedTimestamp() > self.file_modified:
@@ -179,9 +181,6 @@ class UserList(object):
             logger.exception("error while processing users from %s", usersFile)
             return {}
 
-    def _userToJson(self, u):
-        return u.toJson()
-
     def store(self):
         usersFile = self._getUsersFile()
         users = [u.toJson() for u in self.values()]
@@ -203,6 +202,13 @@ class UserList(object):
             return user
         else:
             raise ValueError("invalid user type")
+
+    def authenticate(self, name: str, password: str):
+        """User with this name and password, or None."""
+        user = self[name] if name in self else None
+        # check some password in any case, so that the time taken does not tell which names exist
+        valid = (self.unknownPassword if user is None else user.password).is_valid(password)
+        return user if user is not None and valid and user.is_enabled() else None
 
     def addUser(self, user: User):
         self[user.name] = user

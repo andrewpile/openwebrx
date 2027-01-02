@@ -120,9 +120,9 @@ class OptionalSection(Section):
         return super().render(data, errors)
 
     def parse(self, data):
-        data, errors = super().parse(data)
+        parsed, errors = super().parse(data)
         # remove optional keys if they have been removed from the form by setting them to None
         for k in self.optional:
-            if k not in data:
-                data[k] = None
-        return data, errors
+            if k not in parsed and k not in data:
+                parsed[k] = None
+        return parsed, errors

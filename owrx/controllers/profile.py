@@ -1,5 +1,6 @@
 from owrx.controllers.template import WebpageController
 from owrx.controllers.admin import AuthorizationMixin
+from owrx.controllers.session import localTarget
 from owrx.users import UserList, DefaultPasswordClass
 from urllib.parse import parse_qs
 
@@ -18,7 +19,8 @@ class ProfileController(AuthorizationMixin, WebpageController):
         if "password" in data and "confirm" in data and data["password"] == data["confirm"]:
             self.user.setPassword(DefaultPasswordClass(data["password"]), must_change_password=False)
             userlist.store()
-            target = self.request.query["ref"][0] if "ref" in self.request.query else "/settings"
+            self.authentication.keepSession(self.request, self.user)
+            target = localTarget(self.request.query.get("ref", [None])[0])
         else:
             target = "/pwchange"
         self.send_redirect(target)
